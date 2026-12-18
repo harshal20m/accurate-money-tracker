@@ -2,19 +2,28 @@ package com.androidwalesir.accuratemoneytracker.ui.feature.home
 
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.pager.HorizontalPager
+import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.Close
+import androidx.compose.material.icons.filled.Search
 import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.ExtendedFloatingActionButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.ListItem
@@ -25,83 +34,219 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
-import androidx.lifecycle.ViewModel
-import androidx.lifecycle.viewModelScope
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.androidwalesir.accuratemoneytracker.R
-import com.androidwalesir.accuratemoneytracker.core.time.Periods
+import com.androidwalesir.accuratemoneytracker.core.money.CurrencyCode
+import com.androidwalesir.accuratemoneytracker.core.money.Money
 import com.androidwalesir.accuratemoneytracker.data.prefs.SetupItem
 import com.androidwalesir.accuratemoneytracker.data.prefs.UserPrefs
-import com.androidwalesir.accuratemoneytracker.data.prefs.UserPrefsRepository
+import com.androidwalesir.accuratemoneytracker.domain.CalendarMath
 import com.androidwalesir.accuratemoneytracker.ui.LocalFormatting
-import dagger.hilt.android.lifecycle.HiltViewModel
+import com.androidwalesir.accuratemoneytracker.ui.components.MoneyText
+import com.androidwalesir.accuratemoneytracker.ui.theme.expenseColor
+import com.androidwalesir.accuratemoneytracker.ui.theme.incomeColor
 import kotlinx.coroutines.launch
 import java.time.LocalDate
+import java.time.YearMonth
 import java.time.format.DateTimeFormatter
-import java.time.format.FormatStyle
-import javax.inject.Inject
+import java.time.temporal.ChronoUnit
 
-@HiltViewModel
-class HomeViewModel @Inject constructor(private val prefs: UserPrefsRepository) : ViewModel() {
-    fun markDone(item: SetupItem) = viewModelScope.launch { prefs.markSetupDone(item) }
-    fun dismissChecklist() = viewModelScope.launch { prefs.dismissChecklist() }
-}
+private const val PAGES = 2400
+private const val CENTER = PAGES / 2
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun HomeScreen(
     prefs: UserPrefs,
+    onAdd: (LocalDate) -> Unit,
+    onOpenTx: (Long) -> Unit,
+    onDuplicateTx: (Long) -> Unit,
+    onDeleteTx: (Long) -> Unit,
     onOpenAccounts: () -> Unit,
     onOpenSettings: () -> Unit,
     onOpenCategories: () -> Unit,
-    vm: HomeViewModel = hiltViewModel(),
+    onOpenSearch: () -> Unit,
+    vm: CalendarViewModel = hiltViewModel(),
 ) {
+    val settings by vm.settings.collectAsStateWithLifecycle()
     val locale = LocalFormatting.current.locale
-    val today = LocalDate.now()
-    val period = Periods.monthContaining(today, prefs.monthStartDay)
-    val dateFmt = DateTimeFormatter.ofLocalizedDate(FormatStyle.MEDIUM).withLocale(locale)
-    val monthTitle = DateTimeFormatter.ofPattern("LLLL yyyy", locale).format(today)
+    val today = remember { LocalDate.now() }
+    val thisMonth = YearMonth.from(today)
+    val thisWeek = CalendarMath.weekStart(today, settings.firstDayOfWeek)
+    var selectedEpoch by rememberSaveable { mutableStateOf(today.toEpochDay()) }
+    val selected = LocalDate.ofEpochDay(selectedEpoch)
+    var sheetDayEpoch by rememberSaveable { mutableStateOf<Long?>(null) }
+    val monthPager = rememberPagerState(initialPage = CENTER) { PAGES }
+    val weekPager = rememberPagerState(initialPage = CENTER) { PAGES }
+    val scope = rememberCoroutineScope()
+
+    val shownMonth = thisMonth.plusMonths((monthPager.currentPage - CENTER).toLong())
+    val shownWeek = thisWeek.plusWeeks((weekPager.currentPage - CENTER).toLong())
+    val headerFrom = if (settings.weekMode) shownWeek else shownMonth.atDay(1)
+    val headerTo = if (settings.weekMode) shownWeek.plusDays(6) else shownMonth.atEndOfMonth()
+    val header by remember(headerFrom, headerTo) { vm.totals(headerFrom, headerTo) }.collectAsState(RangeTotals())
+    val onCurrent = if (settings.weekMode) shownWeek == thisWeek else shownMonth == thisMonth
 
     Scaffold(
         topBar = {
             TopAppBar(
-                title = { Text(monthTitle) },
-                actions = { IconButton(onClick = onOpenSettings) { Icon(Icons.Filled.Settings, stringResource(R.string.settings_title)) } },
+                title = {
+                    Text(
+                        if (settings.weekMode) DateTimeFormatter.ofPattern("d MMM", locale).format(shownWeek) + " – " +
+                            DateTimeFormatter.ofPattern("d MMM", locale).format(shownWeek.plusDays(6))
+                        else DateTimeFormatter.ofPattern("LLLL yyyy", locale).format(shownMonth),
+                    )
+                },
+                actions = {
+                    if (!onCurrent) TextButton(onClick = {
+                        scope.launch {
+                            if (settings.weekMode) weekPager.animateScrollToPage(CENTER) else monthPager.animateScrollToPage(CENTER)
+                        }
+                        selectedEpoch = today.toEpochDay()
+                    }) { Text(stringResource(R.string.cal_today)) }
+                    IconButton(onClick = {
+                        // Keep the same period in view when switching modes.
+                        if (settings.weekMode) {
+                            scope.launch { monthPager.scrollToPage(CENTER + ChronoUnit.MONTHS.between(thisMonth, YearMonth.from(selected)).toInt()) }
+                        } else {
+                            val target = if (YearMonth.from(selected) == shownMonth) selected else shownMonth.atDay(1)
+                            scope.launch { weekPager.scrollToPage(CENTER + ChronoUnit.WEEKS.between(thisWeek, CalendarMath.weekStart(target, settings.firstDayOfWeek)).toInt()) }
+                            selectedEpoch = target.toEpochDay()
+                        }
+                        vm.toggleWeekMode()
+                    }) {
+                        Icon(
+                            if (settings.weekMode) painterResource(R.drawable.ic_calendar_month) else painterResource(R.drawable.ic_calendar_week),
+                            stringResource(if (settings.weekMode) R.string.cal_month_view else R.string.cal_week_view),
+                        )
+                    }
+                    IconButton(onClick = onOpenSearch) { Icon(Icons.Filled.Search, stringResource(R.string.action_search)) }
+                    IconButton(onClick = onOpenSettings) { Icon(Icons.Filled.Settings, stringResource(R.string.settings_title)) }
+                },
+            )
+        },
+        floatingActionButton = {
+            ExtendedFloatingActionButton(
+                onClick = { onAdd(if (settings.weekMode || YearMonth.from(selected) == shownMonth) selected else if (onCurrent) today else shownMonth.atDay(1)) },
+                icon = { Icon(Icons.Filled.Add, null) },
+                text = { Text(stringResource(R.string.tx_add)) },
+                modifier = Modifier.testTag("fab_add"),
             )
         },
     ) { padding ->
         Column(
-            Modifier.padding(padding).fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp),
-            verticalArrangement = Arrangement.spacedBy(16.dp),
+            Modifier.padding(padding).fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 12.dp),
+            horizontalAlignment = Alignment.CenterHorizontally,
         ) {
-            val pending = SetupItem.entries.filterNot { it in prefs.setupCompleted }
-            if (!prefs.setupChecklistDismissed && pending.isNotEmpty()) {
-                SetupChecklistCard(
-                    pending = pending,
-                    onOpen = { item ->
-                        vm.markDone(item)
-                        when (item) {
-                            SetupItem.ACCOUNTS -> onOpenAccounts()
-                            SetupItem.PERIODS -> onOpenSettings()
-                            SetupItem.CATEGORIES -> onOpenCategories()
-                        }
-                    },
-                    onSkip = vm::markDone,
-                    onDismiss = vm::dismissChecklist,
-                )
-            }
-            Card(Modifier.fillMaxWidth()) {
-                Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Text(stringResource(R.string.home_period, dateFmt.format(period.start), dateFmt.format(period.endInclusive)), style = MaterialTheme.typography.titleMedium)
-                    Text(stringResource(R.string.home_calendar_soon), style = MaterialTheme.typography.bodyMedium)
+            Column(Modifier.widthIn(max = 720.dp).fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                val pending = SetupItem.entries.filterNot { it in prefs.setupCompleted }
+                if (!prefs.setupChecklistDismissed && pending.isNotEmpty()) {
+                    SetupChecklistCard(
+                        pending = pending,
+                        onOpen = { item ->
+                            vm.markSetupDone(item)
+                            when (item) {
+                                SetupItem.ACCOUNTS -> onOpenAccounts()
+                                SetupItem.PERIODS -> onOpenSettings()
+                                SetupItem.CATEGORIES -> onOpenCategories()
+                            }
+                        },
+                        onSkip = { vm.markSetupDone(it) },
+                        onDismiss = { vm.dismissChecklist() },
+                    )
                 }
+                settings.baseCurrency?.let { SummaryHeader(header, it) }
+                WeekdayHeader(settings.firstDayOfWeek)
+
+                if (!settings.weekMode) {
+                    HorizontalPager(monthPager, beyondViewportPageCount = 1, verticalAlignment = Alignment.Top) { page ->
+                        val month = thisMonth.plusMonths((page - CENTER).toLong())
+                        val totals by remember(month) { vm.monthTotals(month) }.collectAsState(RangeTotals())
+                        MonthGrid(
+                            cells = remember(month, settings.firstDayOfWeek) { CalendarMath.monthCells(month, settings.firstDayOfWeek) },
+                            totals = totals,
+                            base = settings.baseCurrency,
+                            today = today,
+                            selected = null,
+                            onDayClick = { d -> selectedEpoch = d.toEpochDay(); sheetDayEpoch = d.toEpochDay() },
+                        )
+                    }
+                } else {
+                    HorizontalPager(weekPager, verticalAlignment = Alignment.Top) { page ->
+                        val start = thisWeek.plusWeeks((page - CENTER).toLong())
+                        val totals by remember(start) { vm.totals(start, start.plusDays(6)) }.collectAsState(RangeTotals())
+                        WeekRow(start, totals, settings.baseCurrency, today, selected) { d -> selectedEpoch = d.toEpochDay() }
+                    }
+                    DayContent(
+                        date = selected,
+                        vm = vm,
+                        base = settings.baseCurrency,
+                        onOpenTx = onOpenTx,
+                        onDuplicateTx = onDuplicateTx,
+                        onDeleteTx = onDeleteTx,
+                        onAdd = { onAdd(selected) },
+                        inline = true,
+                    )
+                }
+                Spacer(Modifier.height(96.dp))
             }
         }
+    }
+
+    sheetDayEpoch?.let { epoch ->
+        DaySheet(
+            date = LocalDate.ofEpochDay(epoch),
+            vm = vm,
+            base = settings.baseCurrency,
+            onDismiss = { sheetDayEpoch = null },
+            onOpenTx = onOpenTx,
+            onDuplicateTx = onDuplicateTx,
+            onDeleteTx = onDeleteTx,
+            onAdd = { onAdd(LocalDate.ofEpochDay(epoch)) },
+        )
+    }
+}
+
+@Composable
+private fun SummaryHeader(t: RangeTotals, base: CurrencyCode) {
+    Card(Modifier.fillMaxWidth()) {
+        Row(Modifier.fillMaxWidth().padding(16.dp), horizontalArrangement = Arrangement.SpaceBetween) {
+            Stat(stringResource(R.string.cal_spent), Money(t.expenseMinor, base), expenseColor())
+            Stat(stringResource(R.string.cal_income), Money(t.incomeMinor, base), incomeColor())
+            Stat(stringResource(R.string.cal_net), Money(t.incomeMinor - t.expenseMinor, base), Color.Unspecified)
+        }
+        if (t.unconverted > 0) {
+            Text(
+                pluralStringResource(R.plurals.cal_unconverted_note_plural, t.unconverted, t.unconverted),
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier.padding(start = 16.dp, end = 16.dp, bottom = 12.dp),
+            )
+        }
+    }
+}
+
+@Composable
+private fun Stat(label: String, value: Money, color: Color) {
+    Column {
+        Text(label, style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        MoneyText(value, style = MaterialTheme.typography.titleMedium, color = color)
     }
 }
 
@@ -128,6 +273,7 @@ private fun SetupChecklistCard(
                 modifier = Modifier.clickable { onOpen(item) },
             )
         }
+        Box(Modifier.height(4.dp))
     }
 }
 

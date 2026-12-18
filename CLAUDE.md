@@ -6,7 +6,8 @@ The product spec is `theorder.md` and the approved Phase 0 plan is `PLAN.md`. Wo
 ## Status
 - Phase 0 (plan): done.
 - Phase 1 (foundation): done. Covers project setup, theme, the money/currency/locale layer, Room v1, onboarding with the checklist, accounts and categories CRUD, and Settings.
-- Next is Phase 2: calendar home, day sheet, fast add/edit/delete, transfers, search.
+- Phase 2 (core tracking): done. Covers the calendar home (month/week), day sheet, add/edit sheet with keypad, transfers (incl. cross-currency), soft delete with Undo, search with filters, account detail (two-pane on expanded width), and the "Add expense" launcher shortcut.
+- Next is Phase 3.
 
 ## Commands (Windows; use Git Bash or PowerShell)
 ```
@@ -58,9 +59,21 @@ The product spec is `theorder.md` and the approved Phase 0 plan is `PLAN.md`. Wo
 - **Lint**: in composables, read locale and resources through `LocalConfiguration`/`LocalResources`, not `Locale.getDefault()` or `LocalContext.resources`.
 - **Release signing**: release builds are currently signed with the debug key. Replace this with a real upload key before any store release.
 
+## Phase 2 structure
+- The add/edit sheet (`ui/feature/addtx`) is hosted once in `MainScaffold`, driven by `AddTxViewModel.open(AddRequest)`. Screens get `onOpenTx` / `onDuplicateTx` / `onDeleteTx` lambdas; they never host their own sheet.
+- Deletes are soft (`isDeleted`), and the Undo snackbar comes from `AddTxEvent.Deleted` through the global `SnackbarHostState` (`LocalSnackbar`).
+- Validation and amount/base/fx math live in `domain/TransactionBuilder` (unit-tested), not in the ViewModel.
+- Calendar totals come from one aggregated query per visible month/week (`TransactionDao.observeDayTotals`). They exclude transfers and count foreign entries without a rate as `unconverted`.
+- Test tags: `fab_add`, `key_<char>`, `category_chip`, `save_tx`, `day_<yyyyMMdd>`, `day_sheet`, `day_add`, `tx_row`. `testTagsAsResourceId` is on at the root and in both sheets (sheets are separate windows), so UI Automator can find them.
+- Instrumented tests run under the Android Test Orchestrator with `clearPackageData`, because Hilt singletons keep DataStore/Room open across tests in one process.
+
 ## Decisions log
 - Phase 1: all Phase 1–4 tables are created in Room v1. Phase 5 and 6 tables will arrive through migrations.
 - Phase 1: the account list-detail pane is deferred to Phase 2, when account detail has content (transactions).
 - Phase 1: net worth sums base-currency accounts only. Other currencies are listed per currency until FX rates exist (Phase 3).
 - Phase 1: the Room migration test is instrumented, because Robolectric unit tests can't read the schema assets.
 - Phase 1: an account's currency is locked after creation, to keep history consistent.
+- Phase 2: the launcher shortcut is dynamic (`ShortcutManagerCompat`), not `shortcuts.xml`, because static shortcuts need a fixed target package and `foss` has a suffix.
+- Phase 2: a foreign-currency expense without a rate is saved with a null base amount. It shows "Not converted" and is left out of totals, with a note in the header. Phase 3 FX rates will fill these in.
+- Phase 2: search matches note, merchant and category name with LIKE. Text starting with `#` searches by tag. FTS is not needed at this scale.
+- Phase 2: no budget ring on the calendar header yet; that arrives with budgets in Phase 3.

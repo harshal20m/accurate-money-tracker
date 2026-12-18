@@ -18,7 +18,7 @@ import javax.inject.Singleton
 
 @Module
 @InstallIn(SingletonComponent::class)
-object AppModule {
+object  AppModule {
 
     @Provides @Singleton
     fun database(@ApplicationContext context: Context): AppDatabase =
@@ -29,6 +29,7 @@ object AppModule {
     @Provides fun accountDao(db: AppDatabase) = db.accountDao()
     @Provides fun categoryDao(db: AppDatabase) = db.categoryDao()
     @Provides fun transactionDao(db: AppDatabase) = db.transactionDao()
+    @Provides fun tagDao(db: AppDatabase) = db.tagDao()
 
     @Provides @Singleton
     fun dataStore(@ApplicationContext context: Context): DataStore<Preferences> =

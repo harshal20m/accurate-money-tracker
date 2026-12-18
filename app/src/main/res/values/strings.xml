@@ -172,4 +172,80 @@
     <string name="theme_light">Light</string>
     <string name="theme_dark">Dark</string>
     <string name="theme_amoled">Black (AMOLED)</string>
+    <!-- Phase 2: transactions -->
+    <string name="type_transfer">Transfer</string>
+    <string name="tx_add">Add</string>
+    <string name="tx_transfer_to">Transfer to %1$s</string>
+    <string name="tx_uncategorized">Uncategorized</string>
+    <string name="tx_unconverted">Not converted</string>
+    <string name="tx_choose_account">Choose account</string>
+    <string name="tx_from">From %1$s</string>
+    <string name="tx_to">To %1$s</string>
+    <string name="tx_choose_to_account">To which account?</string>
+    <string name="tx_more">More</string>
+    <string name="tx_amount_received">Amount received (%1$s)</string>
+    <string name="tx_amount_received_hint">What arrived in the other account, after conversion and fees</string>
+    <string name="tx_quick_entry">Quick entry</string>
+    <string name="tx_quick_entry_hint">e.g. 250 coffee yesterday card</string>
+    <string name="tx_merchant">Merchant or payee</string>
+    <string name="tx_note">Note</string>
+    <string name="tx_payment_mode">Payment mode</string>
+    <string name="tx_tags">Tags</string>
+    <string name="tx_tags_hint">Separate with commas</string>
+    <string name="tx_rate_to_base">1 %1$s = ? %2$s</string>
+    <string name="tx_rate_hint">Optional. Without a rate this amount is left out of totals.</string>
+    <string name="tx_error_amount">Enter an amount</string>
+    <string name="tx_error_account">Choose an account</string>
+    <string name="tx_error_same_account">Choose two different accounts</string>
+    <string name="tx_error_to_amount">Enter the amount received</string>
+    <string name="tx_error_category">Choose a category</string>
+    <string name="tx_deleted">Transaction deleted</string>
+    <string name="action_undo">Undo</string>
+    <string name="action_duplicate">Duplicate</string>
+    <string name="action_apply">Apply</string>
+    <string name="action_clear">Clear</string>
+    <string name="action_edit">Edit</string>
+    <string name="action_ok">OK</string>
+    <string name="date_today">Today</string>
+    <string name="date_yesterday">Yesterday</string>
+    <string name="cd_backspace">Delete last digit. Long-press to clear.</string>
+    <string name="cd_decimal">Decimal point</string>
+    <string name="cd_spent">spent %1$s</string>
+    <string name="cd_received">received %1$s</string>
+    <string name="pm_upi">UPI</string>
+    <string name="pm_pix">Pix</string>
+    <string name="pm_ideal">iDEAL</string>
+    <string name="pm_mobile_money">Mobile money</string>
+    <string name="pm_alipay_wechat">Alipay / WeChat Pay</string>
+    <string name="pm_cash">Cash</string>
+    <string name="pm_card">Card</string>
+    <string name="pm_bank_transfer">Bank transfer</string>
+    <string name="pm_wallet">Wallet</string>
+    <string name="pm_other">Other</string>
+
+    <!-- Phase 2: calendar and day -->
+    <string name="cal_today">Today</string>
+    <string name="cal_month_view">Month view</string>
+    <string name="cal_week_view">Week view</string>
+    <string name="cal_spent">Spent</string>
+    <string name="cal_income">Income</string>
+    <string name="cal_net">Net</string>
+    <plurals name="cal_unconverted_note_plural">
+        <item quantity="one">%1$d foreign-currency entry has no rate and is not in these totals</item>
+        <item quantity="other">%1$d foreign-currency entries have no rate and are not in these totals</item>
+    </plurals>
+    <string name="day_totals">Spent %1$s · Income %2$s</string>
+    <string name="day_add">Add</string>
+    <string name="day_empty">Nothing recorded on this day.</string>
+
+    <!-- Phase 2: accounts, search, shortcut -->
+    <string name="account_balance">Balance</string>
+    <string name="account_no_transactions">No transactions yet.</string>
+    <string name="account_select_hint">Select an account to see its transactions.</string>
+    <string name="search_hint">Search notes, merchants or #tag</string>
+    <string name="search_accounts">Accounts</string>
+    <string name="search_categories">Categories</string>
+    <string name="search_dates">Dates</string>
+    <string name="search_empty">No matching transactions.</string>
+    <string name="shortcut_add_expense">Add expense</string>
 </resources>

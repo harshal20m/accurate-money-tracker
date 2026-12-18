@@ -62,4 +62,11 @@ class MoneyFormatterTest {
         assertEquals(',', fmt("de-DE").decimalSeparator)
         assertEquals('.', fmt("en-IN").decimalSeparator)
     }
+
+    @Test fun compact() {
+        assertEquals("1.2K", fmt("en-US").formatCompact(Money(123_456, CurrencyCode("USD"))))
+        assertEquals("950", fmt("en-US").formatCompact(Money(95_000, CurrencyCode("USD"))))
+        val lakh = fmt("en-IN").formatCompact(Money(25_000_000, CurrencyCode("INR")))
+        assertTrue(lakh, lakh.startsWith("2.5"))
+    }
 }

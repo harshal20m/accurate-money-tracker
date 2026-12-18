@@ -1,0 +1,79 @@
+package com.androidwalesir.accuratemoneytracker.ui
+
+import android.content.Context
+import androidx.compose.ui.test.ExperimentalTestApi
+import androidx.compose.ui.test.hasTestTag
+import androidx.compose.ui.test.hasText
+import androidx.compose.ui.test.junit4.createEmptyComposeRule
+import androidx.compose.ui.test.onAllNodesWithTag
+import androidx.compose.ui.test.onNodeWithContentDescription
+import androidx.compose.ui.test.onNodeWithTag
+import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.performClick
+import androidx.test.core.app.ActivityScenario
+import androidx.test.ext.junit.runners.AndroidJUnit4
+import androidx.test.platform.app.InstrumentationRegistry
+import com.androidwalesir.accuratemoneytracker.MainActivity
+import com.androidwalesir.accuratemoneytracker.R
+import com.androidwalesir.accuratemoneytracker.core.time.DayKey
+import com.androidwalesir.accuratemoneytracker.data.db.AppDatabase
+import org.junit.Before
+import org.junit.Rule
+import org.junit.Test
+import org.junit.runner.RunWith
+import java.io.File
+import java.time.LocalDate
+
+/**
+ * Fast-entry path: FAB → keypad 2 5 0 → category → Save. That is 2 taps after the amount.
+ * Then delete from the edit sheet and undo from the snackbar.
+ */
+@OptIn(ExperimentalTestApi::class)
+@RunWith(AndroidJUnit4::class)
+class AddTransactionFlowTest {
+    @get:Rule val compose = createEmptyComposeRule()
+    private val ctx: Context = InstrumentationRegistry.getInstrumentation().targetContext
+    private fun s(id: Int) = ctx.getString(id)
+
+    @Before fun wipe() {
+        ctx.deleteDatabase(AppDatabase.NAME)
+        File(ctx.filesDir, "datastore").deleteRecursively()
+    }
+
+    @Test fun addExpenseInTwoTapsAfterAmount_thenDeleteAndUndo() {
+        ActivityScenario.launch(MainActivity::class.java).use {
+            // Onboarding with defaults.
+            compose.waitUntilAtLeastOneExists(hasText(s(R.string.onboarding_welcome_title)), 10_000)
+            compose.onNodeWithTag("onboarding_continue").performClick()
+            compose.onNodeWithTag("onboarding_continue").performClick()
+            compose.onNodeWithTag("onboarding_use_default").performClick()
+            compose.waitUntilAtLeastOneExists(hasTestTag("fab_add"), 10_000)
+
+            compose.onNodeWithTag("fab_add").performClick()
+            compose.waitUntilAtLeastOneExists(hasTestTag("key_2"), 5_000)
+            compose.onNodeWithTag("key_2").performClick()
+            compose.onNodeWithTag("key_5").performClick()
+            compose.onNodeWithTag("key_0").performClick()
+
+            var taps = 0
+            compose.onAllNodesWithTag("category_chip")[0].performClick(); taps++
+            compose.onNodeWithTag("save_tx").performClick(); taps++
+            assert(taps <= 3)
+
+            // Today's cell shows the compact amount.
+            val today = "day_${DayKey.of(LocalDate.now())}"
+            compose.waitUntilAtLeastOneExists(hasTestTag(today) and hasText("250", substring = true), 5_000)
+
+            // Open the day, edit the row, delete it, then undo from the snackbar.
+            compose.onNodeWithTag(today).performClick()
+            compose.waitUntilAtLeastOneExists(hasTestTag("tx_row"), 5_000)
+            compose.onNodeWithTag("tx_row").performClick()
+            compose.waitUntilAtLeastOneExists(hasTestTag("save_tx"), 5_000)
+            compose.onNodeWithContentDescription(s(R.string.action_delete)).performClick()
+            compose.waitUntilAtLeastOneExists(hasText(s(R.string.action_undo)), 5_000)
+            compose.waitUntilDoesNotExist(hasTestTag(today) and hasText("250", substring = true), 5_000)
+            compose.onNodeWithText(s(R.string.action_undo)).performClick()
+            compose.waitUntilAtLeastOneExists(hasTestTag(today) and hasText("250", substring = true), 5_000)
+        }
+    }
+}

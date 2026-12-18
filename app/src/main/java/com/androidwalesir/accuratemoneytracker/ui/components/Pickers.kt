@@ -154,3 +154,36 @@ fun ValueRow(label: String, value: String, onClick: () -> Unit, modifier: Modifi
         modifier = modifier.heightIn(min = 56.dp).clickable(enabled = enabled, onClick = onClick),
     )
 }
+
+/** Multi-choice dialog with checkboxes. */
+@Composable
+fun <T> MultiOptionDialog(
+    title: String,
+    options: List<T>,
+    selected: Set<T>,
+    label: @Composable (T) -> String,
+    onDone: (Set<T>) -> Unit,
+    onDismiss: () -> Unit,
+) {
+    var current by remember { mutableStateOf(selected) }
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text(title) },
+        text = {
+            LazyColumn {
+                items(options) { o ->
+                    val on = o in current
+                    ListItem(
+                        headlineContent = { Text(label(o)) },
+                        leadingContent = { androidx.compose.material3.Checkbox(checked = on, onCheckedChange = null) },
+                        modifier = Modifier.heightIn(min = 48.dp).selectable(on, role = Role.Checkbox) {
+                            current = if (on) current - o else current + o
+                        },
+                    )
+                }
+            }
+        },
+        confirmButton = { TextButton(onClick = { onDone(current); onDismiss() }) { Text(stringResource(R.string.action_apply)) } },
+        dismissButton = { TextButton(onClick = { onDone(emptySet()); onDismiss() }) { Text(stringResource(R.string.action_clear)) } },
+    )
+}

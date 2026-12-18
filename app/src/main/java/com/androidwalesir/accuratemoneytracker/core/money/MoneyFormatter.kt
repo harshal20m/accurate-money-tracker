@@ -29,6 +29,19 @@ class MoneyFormatter(private val locale: Locale) {
         return nf.format(money.toMajor())
     }
 
+    /** Short form without symbol for small spaces, e.g. "1.2K" (en-US) or "1.2L" (en-IN). */
+    fun formatCompact(money: Money): String {
+        val major = money.toMajor()
+        if (major.abs() < java.math.BigDecimal(1000)) {
+            val nf = NumberFormat.getNumberInstance(uLocale)
+            nf.maximumFractionDigits = 0
+            return nf.format(major)
+        }
+        val cf = android.icu.text.CompactDecimalFormat.getInstance(uLocale, android.icu.text.CompactDecimalFormat.CompactStyle.SHORT)
+        cf.maximumFractionDigits = 1
+        return cf.format(major)
+    }
+
     /** Words for screen readers, e.g. "250.00 Indian rupees". */
     fun formatSpoken(money: Money): String =
         MeasureFormat.getInstance(uLocale, MeasureFormat.FormatWidth.WIDE)

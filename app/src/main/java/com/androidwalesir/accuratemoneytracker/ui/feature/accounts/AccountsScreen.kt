@@ -42,7 +42,7 @@ import com.androidwalesir.accuratemoneytracker.ui.theme.expenseColor
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun AccountsScreen(onOpen: (Long) -> Unit, onAdd: () -> Unit, vm: AccountsViewModel = hiltViewModel()) {
+fun AccountsScreen(onOpen: (Long) -> Unit, onAdd: () -> Unit, selectedId: Long = 0, vm: AccountsViewModel = hiltViewModel()) {
     val s by vm.state.collectAsStateWithLifecycle()
     Scaffold(
         topBar = { TopAppBar(title = { Text(stringResource(R.string.nav_accounts)) }) },
@@ -66,7 +66,7 @@ fun AccountsScreen(onOpen: (Long) -> Unit, onAdd: () -> Unit, vm: AccountsViewMo
             val (archived, active) = s.accounts.partition { it.account.isArchived }
             active.groupBy { it.account.type }.toSortedMap().forEach { (type, list) ->
                 item(key = "h$type") { SectionHeader(stringResource(type.labelRes())) }
-                items(list, key = { it.account.id }) { AccountRow(it, onOpen) }
+                items(list, key = { it.account.id }) { AccountRow(it, it.account.id == selectedId, onOpen) }
             }
             item {
                 TextButton(onClick = vm::toggleArchived, modifier = Modifier.padding(horizontal = 8.dp)) {
@@ -75,7 +75,7 @@ fun AccountsScreen(onOpen: (Long) -> Unit, onAdd: () -> Unit, vm: AccountsViewMo
             }
             if (s.showArchived && archived.isNotEmpty()) {
                 item { SectionHeader(stringResource(R.string.accounts_archived)) }
-                items(archived, key = { it.account.id }) { AccountRow(it, onOpen) }
+                items(archived, key = { it.account.id }) { AccountRow(it, it.account.id == selectedId, onOpen) }
             }
             item { Spacer(Modifier.height(88.dp)) }
         }
@@ -83,7 +83,7 @@ fun AccountsScreen(onOpen: (Long) -> Unit, onAdd: () -> Unit, vm: AccountsViewMo
 }
 
 @Composable
-private fun AccountRow(item: AccountWithBalance, onOpen: (Long) -> Unit) {
+private fun AccountRow(item: AccountWithBalance, selected: Boolean, onOpen: (Long) -> Unit) {
     val a = item.account
     val currency = CurrencyCode(a.currency)
     val balance = Money(item.balanceMinor, currency)
@@ -103,6 +103,8 @@ private fun AccountRow(item: AccountWithBalance, onOpen: (Long) -> Unit) {
             }
         },
         trailingContent = { MoneyText(balance, color = if (balance.isNegative) expenseColor() else androidx.compose.ui.graphics.Color.Unspecified) },
+        colors = if (selected) androidx.compose.material3.ListItemDefaults.colors(containerColor = MaterialTheme.colorScheme.secondaryContainer)
+            else androidx.compose.material3.ListItemDefaults.colors(),
         modifier = Modifier.clickable { onOpen(a.id) },
     )
 }

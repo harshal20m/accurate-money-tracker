@@ -1,0 +1,92 @@
+package com.androidwalesir.accuratemoneytracker.data.repo
+
+import androidx.room.withTransaction
+import androidx.sqlite.db.SimpleSQLiteQuery
+import com.androidwalesir.accuratemoneytracker.data.db.AppDatabase
+import com.androidwalesir.accuratemoneytracker.data.db.dao.DayTotal
+import com.androidwalesir.accuratemoneytracker.data.db.dao.TagDao
+import com.androidwalesir.accuratemoneytracker.data.db.dao.TransactionDao
+import com.androidwalesir.accuratemoneytracker.data.db.dao.TransactionRow
+import com.androidwalesir.accuratemoneytracker.data.db.entity.TagEntity
+import com.androidwalesir.accuratemoneytracker.data.db.entity.TransactionEntity
+import com.androidwalesir.accuratemoneytracker.data.db.entity.TransactionTagEntity
+import com.androidwalesir.accuratemoneytracker.data.db.entity.TransactionType
+import kotlinx.coroutines.flow.Flow
+import java.time.Clock
+import javax.inject.Inject
+import javax.inject.Singleton
+
+data class TransactionFilter(
+    val text: String = "",
+    val types: Set<TransactionType> = emptySet(),
+    val accountIds: Set<Long> = emptySet(),
+    /** Selecting a parent category also matches its subcategories. */
+    val categoryIds: Set<Long> = emptySet(),
+    val fromDay: Int? = null,
+    val toDay: Int? = null,
+    val tag: String = "",
+) {
+    val isEmpty get() = text.isBlank() && types.isEmpty() && accountIds.isEmpty() && categoryIds.isEmpty() &&
+        fromDay == null && toDay == null && tag.isBlank()
+}
+
+@Singleton
+class TransactionRepository @Inject constructor(
+    private val db: AppDatabase,
+    private val dao: TransactionDao,
+    private val tags: TagDao,
+    private val clock: Clock,
+) {
+    fun observeDayTotals(fromDay: Int, toDay: Int): Flow<List<DayTotal>> = dao.observeDayTotals(fromDay, toDay)
+    fun observeDay(day: Int): Flow<List<TransactionRow>> = dao.observeDay(day)
+    fun observeByAccount(accountId: Long): Flow<List<TransactionRow>> = dao.observeByAccount(accountId)
+    fun observeRecentCategoryIds(type: TransactionType): Flow<List<Long>> = dao.observeRecentCategoryIds(type)
+
+    fun search(f: TransactionFilter, limit: Int = 500): Flow<List<TransactionRow>> {
+        val where = mutableListOf("t.isDeleted = 0")
+        val args = mutableListOf<Any>()
+        if (f.text.isNotBlank()) {
+            where += "(t.note LIKE ? OR t.merchant LIKE ? OR c.name LIKE ? OR a.name LIKE ?)"
+            val like = "%${f.text.trim().replace("%", "").replace("_", "")}%"
+            repeat(4) { args += like }
+        }
+        if (f.types.isNotEmpty()) where += "t.type IN (${f.types.joinToString { "'${it.name}'" }})"
+        if (f.accountIds.isNotEmpty()) {
+            val ids = f.accountIds.joinToString()
+            where += "(t.accountId IN ($ids) OR t.toAccountId IN ($ids))"
+        }
+        if (f.categoryIds.isNotEmpty()) {
+            val ids = f.categoryIds.joinToString()
+            where += "(t.categoryId IN ($ids) OR c.parentId IN ($ids))"
+        }
+        f.fromDay?.let { where += "t.localDate >= ?"; args += it }
+        f.toDay?.let { where += "t.localDate <= ?"; args += it }
+        if (f.tag.isNotBlank()) {
+            where += "t.id IN (SELECT x.transactionId FROM transaction_tags x JOIN tags g ON g.id = x.tagId WHERE g.name = ? COLLATE NOCASE)"
+            args += f.tag.trim()
+        }
+        val sql = "${TransactionDao.ROW_SELECT} WHERE ${where.joinToString(" AND ")} " +
+            "ORDER BY t.localDate DESC, t.dateTime DESC, t.id DESC LIMIT $limit"
+        return dao.observeRaw(SimpleSQLiteQuery(sql, args.toTypedArray()))
+    }
+
+    suspend fun get(id: Long) = dao.get(id)
+    suspend fun tagsFor(id: Long) = tags.namesFor(id)
+
+    /** Inserts (id == 0) or updates, and replaces the transaction's tags. Returns the id. */
+    suspend fun save(tx: TransactionEntity, tagNames: List<String> = emptyList()): Long = db.withTransaction {
+        val now = clock.millis()
+        val id = if (tx.id == 0L) dao.insert(tx.copy(createdAt = now, updatedAt = now))
+        else { dao.update(tx.copy(updatedAt = now)); tx.id }
+        tags.clearFor(id)
+        tagNames.map { it.trim() }.filter { it.isNotEmpty() }.distinctBy { it.lowercase() }.forEach { name ->
+            val tagId = tags.idOf(name) ?: tags.insertTag(TagEntity(name = name))
+            tags.link(TransactionTagEntity(id, tagId))
+        }
+        id
+    }
+
+    /** Soft delete, so it can be undone. */
+    suspend fun delete(id: Long) = dao.setDeleted(id, true, clock.millis())
+    suspend fun restore(id: Long) = dao.setDeleted(id, false, clock.millis())
+}

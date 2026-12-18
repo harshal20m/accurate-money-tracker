@@ -1,0 +1,169 @@
+package com.androidwalesir.accuratemoneytracker.ui.feature.home
+
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Add
+import androidx.compose.material.icons.filled.Delete
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.FilledTonalButton
+import androidx.compose.material3.Icon
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.ModalBottomSheet
+import androidx.compose.material3.SwipeToDismissBox
+import androidx.compose.material3.SwipeToDismissBoxValue
+import androidx.compose.material3.Text
+import androidx.compose.material3.rememberSwipeToDismissBoxState
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
+import androidx.compose.runtime.remember
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.CustomAccessibilityAction
+import androidx.compose.ui.semantics.customActions
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.testTagsAsResourceId
+import androidx.compose.ui.unit.dp
+import com.androidwalesir.accuratemoneytracker.R
+import com.androidwalesir.accuratemoneytracker.core.money.CurrencyCode
+import com.androidwalesir.accuratemoneytracker.core.money.Money
+import com.androidwalesir.accuratemoneytracker.data.db.dao.TransactionRow
+import com.androidwalesir.accuratemoneytracker.data.db.entity.TransactionType
+import com.androidwalesir.accuratemoneytracker.ui.LocalFormatting
+import com.androidwalesir.accuratemoneytracker.ui.components.TransactionItem
+import java.time.LocalDate
+import java.time.format.DateTimeFormatter
+import java.time.format.FormatStyle
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+fun DaySheet(
+    date: LocalDate,
+    vm: CalendarViewModel,
+    base: CurrencyCode?,
+    onDismiss: () -> Unit,
+    onOpenTx: (Long) -> Unit,
+    onDuplicateTx: (Long) -> Unit,
+    onDeleteTx: (Long) -> Unit,
+    onAdd: () -> Unit,
+) {
+    ModalBottomSheet(onDismissRequest = onDismiss, modifier = Modifier.testTag("day_sheet")) {
+        Column(Modifier.semantics { testTagsAsResourceId = true }.navigationBarsPadding().verticalScroll(rememberScrollState())) {
+            DayContent(
+                date, vm, base,
+                onOpenTx = { onDismiss(); onOpenTx(it) },
+                onDuplicateTx = { onDismiss(); onDuplicateTx(it) },
+                onDeleteTx = onDeleteTx,
+                onAdd = { onDismiss(); onAdd() },
+                inline = false,
+            )
+        }
+    }
+}
+
+/** A day's transactions with totals; used in the day sheet and inline in week view. */
+@Composable
+fun DayContent(
+    date: LocalDate,
+    vm: CalendarViewModel,
+    base: CurrencyCode?,
+    onOpenTx: (Long) -> Unit,
+    onDuplicateTx: (Long) -> Unit,
+    onDeleteTx: (Long) -> Unit,
+    onAdd: () -> Unit,
+    inline: Boolean,
+) {
+    val rows by remember(date) { vm.day(date) }.collectAsState(emptyList())
+    val f = LocalFormatting.current
+    val expense = rows.filter { it.tx.type == TransactionType.EXPENSE }.sumOf { it.tx.baseAmountMinor ?: 0 }
+    val income = rows.filter { it.tx.type == TransactionType.INCOME }.sumOf { it.tx.baseAmountMinor ?: 0 }
+
+    Column(Modifier.fillMaxWidth().padding(vertical = if (inline) 8.dp else 0.dp)) {
+        Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp), verticalAlignment = Alignment.CenterVertically) {
+            Column(Modifier.weight(1f)) {
+                Text(
+                    DateTimeFormatter.ofLocalizedDate(FormatStyle.FULL).withLocale(f.locale).format(date),
+                    style = MaterialTheme.typography.titleMedium,
+                    modifier = Modifier.semantics { heading() },
+                )
+                if (base != null && rows.isNotEmpty()) {
+                    Text(
+                        stringResource(R.string.day_totals, f.money.format(Money(expense, base)), f.money.format(Money(income, base))),
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                }
+            }
+            FilledTonalButton(onClick = onAdd, modifier = Modifier.testTag("day_add")) {
+                Icon(Icons.Filled.Add, null)
+                Text(stringResource(R.string.day_add))
+            }
+        }
+        if (rows.isEmpty()) {
+            Text(
+                stringResource(R.string.day_empty),
+                style = MaterialTheme.typography.bodyMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier.padding(16.dp),
+            )
+        }
+        rows.forEach { row -> key(row.tx.id) { SwipeableRow(row, base, onOpenTx, onDuplicateTx, onDeleteTx) } }
+        if (!inline) Box(Modifier.heightIn(min = 16.dp))
+    }
+}
+
+/** Swipe either way to delete (with Undo in the snackbar); long-press to duplicate. */
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+fun SwipeableRow(
+    row: TransactionRow,
+    base: CurrencyCode?,
+    onOpenTx: (Long) -> Unit,
+    onDuplicateTx: (Long) -> Unit,
+    onDeleteTx: (Long) -> Unit,
+    perspectiveAccountId: Long? = null,
+) {
+    val state = rememberSwipeToDismissBoxState()
+    val deleteLabel = stringResource(R.string.action_delete)
+    val duplicateLabel = stringResource(R.string.action_duplicate)
+    SwipeToDismissBox(
+        state = state,
+        onDismiss = { if (it != SwipeToDismissBoxValue.Settled) onDeleteTx(row.tx.id) },
+        backgroundContent = {
+            Box(
+                Modifier.fillMaxSize().background(MaterialTheme.colorScheme.errorContainer).padding(horizontal = 24.dp),
+                contentAlignment = if (state.dismissDirection == SwipeToDismissBoxValue.StartToEnd) Alignment.CenterStart else Alignment.CenterEnd,
+            ) { Icon(Icons.Filled.Delete, null, tint = MaterialTheme.colorScheme.onErrorContainer) }
+        },
+        modifier = Modifier.semantics {
+            customActions = listOf(
+                CustomAccessibilityAction(deleteLabel) { onDeleteTx(row.tx.id); true },
+                CustomAccessibilityAction(duplicateLabel) { onDuplicateTx(row.tx.id); true },
+            )
+        },
+    ) {
+        TransactionItem(
+            row = row,
+            baseCurrency = base,
+            onClick = { onOpenTx(row.tx.id) },
+            onLongClick = { onDuplicateTx(row.tx.id) },
+            perspectiveAccountId = perspectiveAccountId,
+            modifier = Modifier.background(MaterialTheme.colorScheme.surfaceContainerLow),
+        )
+    }
+}

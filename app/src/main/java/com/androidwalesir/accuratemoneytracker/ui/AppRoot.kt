@@ -6,6 +6,6 @@ import com.androidwalesir.accuratemoneytracker.ui.feature.onboarding.OnboardingS
 import com.androidwalesir.accuratemoneytracker.ui.navigation.MainScaffold
 
 @Composable
-fun AppRoot(prefs: UserPrefs) {
-    if (!prefs.onboardingDone) OnboardingScreen() else MainScaffold(prefs)
+fun AppRoot(prefs: UserPrefs, addRequests: Int = 0) {
+    if (!prefs.onboardingDone) OnboardingScreen() else MainScaffold(prefs, addRequests)
 }

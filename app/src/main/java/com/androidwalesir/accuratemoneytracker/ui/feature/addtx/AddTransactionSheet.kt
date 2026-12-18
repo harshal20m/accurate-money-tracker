@@ -1,0 +1,370 @@
+package com.androidwalesir.accuratemoneytracker.ui.feature.addtx
+
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.imePadding
+import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.lazy.grid.GridCells
+import androidx.compose.foundation.lazy.grid.LazyHorizontalGrid
+import androidx.compose.foundation.lazy.grid.items
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.text.KeyboardActions
+import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Delete
+import androidx.compose.material.icons.filled.KeyboardArrowDown
+import androidx.compose.material.icons.filled.KeyboardArrowUp
+import androidx.compose.material3.AssistChip
+import androidx.compose.material3.Button
+import androidx.compose.material3.DatePicker
+import androidx.compose.material3.DatePickerDialog
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.FilterChip
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.ModalBottomSheet
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.SegmentedButton
+import androidx.compose.material3.SegmentedButtonDefaults
+import androidx.compose.material3.SingleChoiceSegmentedButtonRow
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.material3.rememberDatePickerState
+import androidx.compose.material3.rememberModalBottomSheetState
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalResources
+import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.LiveRegionMode
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.liveRegion
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.testTagsAsResourceId
+import androidx.compose.ui.text.input.ImeAction
+import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.unit.dp
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.androidwalesir.accuratemoneytracker.R
+import com.androidwalesir.accuratemoneytracker.core.money.CurrencyCode
+import com.androidwalesir.accuratemoneytracker.core.money.KeypadExpression
+import com.androidwalesir.accuratemoneytracker.core.money.Money
+import com.androidwalesir.accuratemoneytracker.data.db.entity.AccountEntity
+import com.androidwalesir.accuratemoneytracker.data.db.entity.CategoryEntity
+import com.androidwalesir.accuratemoneytracker.data.db.entity.TransactionType
+import com.androidwalesir.accuratemoneytracker.domain.BuildResult
+import com.androidwalesir.accuratemoneytracker.ui.LocalFormatting
+import com.androidwalesir.accuratemoneytracker.ui.components.OptionDialog
+import com.androidwalesir.accuratemoneytracker.ui.feature.categories.categoryName
+import java.time.Instant
+import java.time.LocalDate
+import java.time.ZoneOffset
+import java.time.format.DateTimeFormatter
+import java.time.format.FormatStyle
+
+/**
+ * Fast entry: type the amount on the keypad, tap a category, tap Save.
+ * The account defaults to the last used one and the date to the selected calendar day.
+ */
+@OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class)
+@Composable
+fun AddTransactionSheet(vm: AddTxViewModel) {
+    val form by vm.form.collectAsStateWithLifecycle()
+    if (!form.visible) return
+    val refs by vm.refs.collectAsStateWithLifecycle()
+    val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
+    val separator = LocalFormatting.current.money.decimalSeparator
+    var dialog by rememberSaveable { mutableStateOf<String?>(null) }
+
+    val currency = vm.currencyOf(form.accountId)
+    val toCurrency = vm.currencyOf(form.toAccountId)
+    val transfer = form.type == TransactionType.TRANSFER
+
+    ModalBottomSheet(onDismissRequest = vm::close, sheetState = sheetState, modifier = Modifier.testTag("add_sheet")) {
+        if (!form.ready) {
+            Box(Modifier.height(200.dp)); return@ModalBottomSheet
+        }
+        Column(
+            Modifier.semantics { testTagsAsResourceId = true }
+                .fillMaxWidth()
+                .imePadding()
+                .navigationBarsPadding()
+                .verticalScroll(rememberScrollState())
+                .padding(horizontal = 16.dp),
+            verticalArrangement = Arrangement.spacedBy(8.dp),
+        ) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                SingleChoiceSegmentedButtonRow(Modifier.weight(1f)) {
+                    TransactionType.entries.forEachIndexed { i, t ->
+                        SegmentedButton(
+                            selected = form.type == t,
+                            onClick = { vm.setType(t) },
+                            shape = SegmentedButtonDefaults.itemShape(i, TransactionType.entries.size),
+                        ) { Text(stringResource(t.labelRes()), maxLines = 1) }
+                    }
+                }
+                if (form.id != 0L) {
+                    IconButton(onClick = vm::delete) { Icon(Icons.Filled.Delete, stringResource(R.string.action_delete)) }
+                }
+            }
+
+            AmountDisplay(form.expr, currency)
+
+            if (!transfer) {
+                CategoryGrid(refs.categories.filterNot { it.isArchived }, form.categoryId) { id -> vm.update { it.copy(categoryId = id) } }
+            }
+
+            FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                val from = refs.accounts.firstOrNull { it.id == form.accountId }
+                val fromLabel = from?.let { "${it.icon} ${it.name}" } ?: stringResource(R.string.tx_choose_account)
+                AssistChip(
+                    onClick = { dialog = "from" },
+                    label = { Text(if (transfer) stringResource(R.string.tx_from, fromLabel) else fromLabel) },
+                    modifier = Modifier.testTag("chip_account"),
+                )
+                if (transfer) {
+                    val to = refs.accounts.firstOrNull { it.id == form.toAccountId }
+                    AssistChip(
+                        onClick = { dialog = "to" },
+                        label = { Text(to?.let { stringResource(R.string.tx_to, "${it.icon} ${it.name}") } ?: stringResource(R.string.tx_choose_to_account)) },
+                        modifier = Modifier.testTag("chip_to_account"),
+                    )
+                }
+                AssistChip(onClick = { dialog = "date" }, label = { Text(dateLabel(form.date)) })
+                AssistChip(
+                    onClick = { vm.update { it.copy(showMore = !it.showMore) } },
+                    label = { Text(stringResource(R.string.tx_more)) },
+                    trailingIcon = { Icon(if (form.showMore) Icons.Filled.KeyboardArrowUp else Icons.Filled.KeyboardArrowDown, null) },
+                )
+            }
+
+            if (transfer && toCurrency != null && currency != null && toCurrency != currency) {
+                OutlinedTextField(
+                    value = form.toAmountText,
+                    onValueChange = { v -> vm.update { it.copy(toAmountText = v) } },
+                    label = { Text(stringResource(R.string.tx_amount_received, toCurrency.code)) },
+                    supportingText = { Text(stringResource(R.string.tx_amount_received_hint)) },
+                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
+                    singleLine = true,
+                    modifier = Modifier.fillMaxWidth(),
+                )
+            }
+
+            AnimatedVisibility(form.showMore) {
+                MoreFields(vm, form, refs, currency, transfer)
+            }
+
+            form.error?.let { Text(stringResource(it.messageRes()), color = MaterialTheme.colorScheme.error) }
+
+            Keypad(minorUnits = currency?.minorUnits ?: 2, decimalSeparator = separator, onKey = vm::key, onClear = vm::clearAmount)
+            Button(
+                onClick = { vm.save(separator) },
+                modifier = Modifier.fillMaxWidth().heightIn(min = 56.dp).testTag("save_tx"),
+            ) { Text(stringResource(R.string.action_save)) }
+            Box(Modifier.height(8.dp))
+        }
+    }
+
+    when (dialog) {
+        "from", "to" -> {
+            val isFrom = dialog == "from"
+            OptionDialog(
+                stringResource(R.string.tx_choose_account),
+                refs.accounts,
+                refs.accounts.firstOrNull { it.id == if (isFrom) form.accountId else form.toAccountId },
+                { a: AccountEntity -> "${a.icon} ${a.name} · ${a.currency}" },
+                { a -> vm.update { if (isFrom) it.copy(accountId = a.id) else it.copy(toAccountId = a.id) } },
+                { dialog = null },
+            )
+        }
+        "date" -> {
+            val state = rememberDatePickerState(initialSelectedDateMillis = form.date.atStartOfDay(ZoneOffset.UTC).toInstant().toEpochMilli())
+            DatePickerDialog(
+                onDismissRequest = { dialog = null },
+                confirmButton = {
+                    TextButton(onClick = {
+                        state.selectedDateMillis?.let { ms ->
+                            val d = Instant.ofEpochMilli(ms).atZone(ZoneOffset.UTC).toLocalDate()
+                            vm.update { it.copy(date = d, time = if (d == it.date) it.time else null) }
+                        }
+                        dialog = null
+                    }) { Text(stringResource(R.string.action_ok)) }
+                },
+                dismissButton = { TextButton(onClick = { dialog = null }) { Text(stringResource(R.string.action_cancel)) } },
+            ) { DatePicker(state) }
+        }
+    }
+}
+
+@Composable
+fun dateLabel(date: LocalDate): String {
+    val today = LocalDate.now()
+    return when (date) {
+        today -> stringResource(R.string.date_today)
+        today.minusDays(1) -> stringResource(R.string.date_yesterday)
+        else -> DateTimeFormatter.ofLocalizedDate(FormatStyle.MEDIUM).withLocale(LocalFormatting.current.locale).format(date)
+    }
+}
+
+@Composable
+private fun AmountDisplay(expr: String, currency: CurrencyCode?) {
+    val f = LocalFormatting.current.money
+    val value = currency?.let { KeypadExpression.evaluate(expr, it) }
+    val main = when {
+        currency == null -> expr
+        value != null -> f.format(value)
+        expr.isEmpty() -> f.format(Money.zero(currency))
+        else -> expr
+    }
+    val spoken = value?.let { f.formatSpoken(it) }
+    Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.End) {
+        if (KeypadExpression.hasOperator(expr)) {
+            Text(expr, style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        }
+        Text(
+            main,
+            style = MaterialTheme.typography.displaySmall,
+            textAlign = TextAlign.End,
+            modifier = Modifier.testTag("amount_display").semantics {
+                liveRegion = LiveRegionMode.Polite
+                if (spoken != null) contentDescription = spoken
+            },
+        )
+    }
+}
+
+@Composable
+private fun CategoryGrid(categories: List<CategoryEntity>, selected: Long?, onSelect: (Long) -> Unit) {
+    LazyHorizontalGrid(
+        rows = GridCells.Fixed(2),
+        modifier = Modifier.fillMaxWidth().height(112.dp),
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
+        verticalArrangement = Arrangement.spacedBy(4.dp),
+    ) {
+        items(categories, key = { it.id }) { c ->
+            FilterChip(
+                selected = c.id == selected,
+                onClick = { onSelect(c.id) },
+                label = { Text("${c.icon} ${categoryName(c)}", maxLines = 1) },
+                modifier = Modifier.testTag("category_chip"),
+            )
+        }
+    }
+}
+
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+private fun MoreFields(vm: AddTxViewModel, form: AddTxForm, refs: AddTxRefs, currency: CurrencyCode?, transfer: Boolean) {
+    val res = LocalResources.current
+    var quick by rememberSaveable { mutableStateOf("") }
+    fun applyQuick() {
+        vm.applyQuick(quick, refs.categories.associate { it.id to categoryName(it, res) }); quick = ""
+    }
+    val base = refs.baseCurrency
+    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        if (!transfer) {
+            OutlinedTextField(
+                value = quick,
+                onValueChange = { quick = it },
+                label = { Text(stringResource(R.string.tx_quick_entry)) },
+                placeholder = { Text(stringResource(R.string.tx_quick_entry_hint)) },
+                singleLine = true,
+                keyboardOptions = KeyboardOptions(imeAction = ImeAction.Done),
+                keyboardActions = KeyboardActions(onDone = { applyQuick() }),
+                trailingIcon = { TextButton(onClick = ::applyQuick, enabled = quick.isNotBlank()) { Text(stringResource(R.string.action_apply)) } },
+                modifier = Modifier.fillMaxWidth(),
+            )
+            OutlinedTextField(
+                value = form.merchant,
+                onValueChange = { v -> vm.update { it.copy(merchant = v) } },
+                label = { Text(stringResource(R.string.tx_merchant)) },
+                singleLine = true,
+                modifier = Modifier.fillMaxWidth(),
+            )
+        }
+        OutlinedTextField(
+            value = form.note,
+            onValueChange = { v -> vm.update { it.copy(note = v) } },
+            label = { Text(stringResource(R.string.tx_note)) },
+            modifier = Modifier.fillMaxWidth(),
+        )
+        if (!transfer) {
+            Text(stringResource(R.string.tx_payment_mode), style = MaterialTheme.typography.labelLarge)
+            FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                refs.paymentModes.forEach { m ->
+                    FilterChip(
+                        selected = form.paymentMode == m,
+                        onClick = { vm.update { it.copy(paymentMode = if (it.paymentMode == m) null else m) } },
+                        label = { Text(paymentModeLabel(m)) },
+                    )
+                }
+            }
+        }
+        OutlinedTextField(
+            value = form.tagsText,
+            onValueChange = { v -> vm.update { it.copy(tagsText = v) } },
+            label = { Text(stringResource(R.string.tx_tags)) },
+            supportingText = { Text(stringResource(R.string.tx_tags_hint)) },
+            singleLine = true,
+            modifier = Modifier.fillMaxWidth(),
+        )
+        if (!transfer && currency != null && base != null && currency != base) {
+            OutlinedTextField(
+                value = form.rateText,
+                onValueChange = { v -> vm.update { it.copy(rateText = v) } },
+                label = { Text(stringResource(R.string.tx_rate_to_base, currency.code, base.code)) },
+                supportingText = { Text(stringResource(R.string.tx_rate_hint)) },
+                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
+                singleLine = true,
+                modifier = Modifier.fillMaxWidth(),
+            )
+        }
+    }
+}
+
+@Composable
+fun paymentModeLabel(key: String): String = stringResource(
+    when (key) {
+        "UPI" -> R.string.pm_upi
+        "PIX" -> R.string.pm_pix
+        "IDEAL" -> R.string.pm_ideal
+        "MOBILE_MONEY" -> R.string.pm_mobile_money
+        "ALIPAY_WECHAT" -> R.string.pm_alipay_wechat
+        "CASH" -> R.string.pm_cash
+        "CARD" -> R.string.pm_card
+        "BANK_TRANSFER" -> R.string.pm_bank_transfer
+        "WALLET" -> R.string.pm_wallet
+        else -> R.string.pm_other
+    }
+)
+
+fun TransactionType.labelRes() = when (this) {
+    TransactionType.EXPENSE -> R.string.type_expense
+    TransactionType.INCOME -> R.string.type_income
+    TransactionType.TRANSFER -> R.string.type_transfer
+}
+
+private fun BuildResult.Error.messageRes() = when (this) {
+    BuildResult.Error.AMOUNT_REQUIRED -> R.string.tx_error_amount
+    BuildResult.Error.ACCOUNT_REQUIRED -> R.string.tx_error_account
+    BuildResult.Error.SAME_ACCOUNT -> R.string.tx_error_same_account
+    BuildResult.Error.TO_AMOUNT_REQUIRED -> R.string.tx_error_to_amount
+    BuildResult.Error.CATEGORY_REQUIRED -> R.string.tx_error_category
+}
