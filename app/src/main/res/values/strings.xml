@@ -1,3 +1,175 @@
+<?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="app_name">AccurateMoneyTracker</string>
+    <string name="app_name">Accurate Money Tracker</string>
+
+    <!-- Navigation -->
+    <string name="nav_calendar">Calendar</string>
+    <string name="nav_accounts">Accounts</string>
+    <string name="nav_insights">Insights</string>
+    <string name="nav_more">More</string>
+
+    <!-- Common actions -->
+    <string name="action_back">Back</string>
+    <string name="action_cancel">Cancel</string>
+    <string name="action_continue">Continue</string>
+    <string name="action_save">Save</string>
+    <string name="action_delete">Delete</string>
+    <string name="action_archive">Archive</string>
+    <string name="action_unarchive">Unarchive</string>
+    <string name="action_more">More options</string>
+    <string name="action_search">Search</string>
+    <string name="action_skip">Skip</string>
+
+    <!-- Common values -->
+    <string name="value_none">None</string>
+    <string name="value_none_top_level">None (top level)</string>
+    <string name="value_not_set">Not set</string>
+    <string name="type_expense">Expense</string>
+    <string name="type_income">Income</string>
+    <string name="cd_selected">Selected</string>
+    <string name="cd_color_n">Color %1$d</string>
+    <string name="section_appearance">Appearance</string>
+
+    <!-- Pickers -->
+    <string name="picker_currency_title">Choose currency</string>
+    <string name="picker_region_title">Choose region</string>
+    <string name="picker_language_title">Choose language</string>
+    <string name="picker_suggested">Suggested</string>
+    <string name="language_system">System default</string>
+
+    <!-- Fields & errors -->
+    <string name="field_name">Name</string>
+    <string name="field_type">Type</string>
+    <string name="field_currency">Currency</string>
+    <string name="field_icon">Icon (emoji)</string>
+    <string name="field_opening_balance">Opening balance</string>
+    <string name="field_opening_balance_card">Opening balance (negative if you owe)</string>
+    <string name="field_opening_balance_hint">What this account holds today. Leave empty for zero.</string>
+    <string name="field_credit_limit">Credit limit</string>
+    <string name="field_statement_day">Statement day</string>
+    <string name="field_due_day">Payment due day</string>
+    <string name="field_institution">Bank or provider</string>
+    <string name="field_last4">Last 4 digits (optional)</string>
+    <string name="field_last4_hint">Only shown to help you recognise the card.</string>
+    <string name="field_linked_account">Linked bank account</string>
+    <string name="field_parent_category">Parent category</string>
+    <string name="error_name_required">Please enter a name</string>
+    <string name="error_amount_invalid">Not a valid amount</string>
+    <string name="error_amount_decimals">Too many decimal places for this currency</string>
+
+    <!-- Onboarding -->
+    <string name="onboarding_step">Step %1$d of %2$d</string>
+    <string name="onboarding_welcome_title">Welcome</string>
+    <string name="onboarding_welcome_body">Confirm your language and region. They decide how amounts, dates and weeks look.</string>
+    <string name="onboarding_preview">Preview: %1$s · weeks start on %2$s · %3$s</string>
+    <string name="onboarding_currency_title">Base currency</string>
+    <string name="onboarding_currency_body">Totals, budgets and reports are shown in this currency. Each account can still use its own.</string>
+    <string name="onboarding_currency_change">Choose another currency</string>
+    <string name="onboarding_account_title">Your first account</string>
+    <string name="onboarding_account_body">Start with cash, or set up a bank account or card. You can add more later.</string>
+    <string name="onboarding_use_this">Use this</string>
+    <string name="onboarding_edit_details">Edit details</string>
+    <string name="onboarding_finish">Finish</string>
+    <string name="onboarding_existing_accounts">Accounts already set up: %1$d</string>
+    <string name="onboarding_keep_accounts">Keep my accounts and finish</string>
+    <string name="account_default_cash">Cash</string>
+
+    <!-- Home -->
+    <string name="home_period">This period: %1$s – %2$s</string>
+    <string name="home_calendar_soon">The spending calendar is coming in the next update.</string>
+    <string name="checklist_title">Finish setting up</string>
+    <string name="checklist_subtitle">Optional. Skip anything you don\'t need.</string>
+    <string name="checklist_dismiss">Dismiss setup checklist</string>
+    <string name="checklist_accounts">Add more accounts and cards</string>
+    <string name="checklist_periods">Set month start and first day of week</string>
+    <string name="checklist_categories">Review categories</string>
+
+    <!-- Accounts -->
+    <string name="account_add">Add account</string>
+    <string name="account_edit">Edit account</string>
+    <string name="account_delete_title">Delete account?</string>
+    <string name="account_delete_body">This account has no transactions and will be removed.</string>
+    <string name="accounts_net_worth">Net worth</string>
+    <string name="accounts_other_currencies_note">Accounts in other currencies are listed separately until exchange rates are added.</string>
+    <string name="accounts_show_archived">Show archived</string>
+    <string name="accounts_hide_archived">Hide archived</string>
+    <string name="accounts_archived">Archived</string>
+    <string name="accounts_utilization">%1$d%% of limit used</string>
+    <string name="account_type_bank">Bank account</string>
+    <string name="account_type_cash">Cash</string>
+    <string name="account_type_credit_card">Credit card</string>
+    <string name="account_type_debit_card">Debit card</string>
+    <string name="account_type_wallet">Wallet</string>
+    <string name="account_type_other">Other</string>
+
+    <!-- Categories -->
+    <string name="categories_title">Categories</string>
+    <string name="category_add">Add category</string>
+    <string name="category_add_sub">Add sub</string>
+    <string name="category_edit">Edit category</string>
+    <string name="category_delete_title">Delete category?</string>
+    <string name="category_delete_body">This category isn\'t used by any transaction and will be removed with its subcategories.</string>
+    <string name="cat_food">Food &amp; drink</string>
+    <string name="cat_groceries">Groceries</string>
+    <string name="cat_restaurants">Restaurants</string>
+    <string name="cat_coffee">Coffee</string>
+    <string name="cat_food_delivery">Food delivery</string>
+    <string name="cat_transport">Transport</string>
+    <string name="cat_fuel">Fuel</string>
+    <string name="cat_taxi">Taxi &amp; ride-hailing</string>
+    <string name="cat_public_transport">Public transport</string>
+    <string name="cat_shopping">Shopping</string>
+    <string name="cat_clothing">Clothing</string>
+    <string name="cat_electronics">Electronics</string>
+    <string name="cat_bills">Bills</string>
+    <string name="cat_rent">Rent</string>
+    <string name="cat_utilities">Utilities</string>
+    <string name="cat_phone_internet">Phone &amp; internet</string>
+    <string name="cat_subscriptions">Subscriptions</string>
+    <string name="cat_health">Health</string>
+    <string name="cat_entertainment">Entertainment</string>
+    <string name="cat_education">Education</string>
+    <string name="cat_travel">Travel</string>
+    <string name="cat_gifts">Gifts</string>
+    <string name="cat_personal_care">Personal care</string>
+    <string name="cat_fees_charges">Fees &amp; charges</string>
+    <string name="cat_other_expense">Other</string>
+    <string name="cat_emi_loans">EMIs &amp; loans</string>
+    <string name="cat_insurance">Insurance</string>
+    <string name="cat_salary">Salary</string>
+    <string name="cat_business">Business</string>
+    <string name="cat_interest">Interest</string>
+    <string name="cat_refunds">Refunds</string>
+    <string name="cat_gifts_received">Gifts received</string>
+    <string name="cat_other_income">Other income</string>
+
+    <!-- Insights -->
+    <string name="insights_empty">Charts, budgets and reports will appear here once you start adding transactions.</string>
+
+    <!-- Settings -->
+    <string name="settings_title">Settings</string>
+    <string name="settings_section_region">Language &amp; region</string>
+    <string name="settings_section_periods">Months &amp; weeks</string>
+    <string name="settings_section_appearance">Appearance</string>
+    <string name="settings_section_data">Data</string>
+    <string name="settings_language">Language</string>
+    <string name="settings_region">Region</string>
+    <string name="settings_base_currency">Base currency</string>
+    <string name="settings_base_currency_hint">Used for totals, budgets and reports.</string>
+    <string name="settings_month_start">Month starts on</string>
+    <string name="settings_month_start_value">Day %1$d</string>
+    <string name="settings_first_day">First day of week</string>
+    <string name="settings_first_day_auto">Automatic (%1$s)</string>
+    <string name="settings_first_day_auto_short">Automatic (from region)</string>
+    <string name="settings_theme">Theme</string>
+    <string name="settings_dynamic_color">Dynamic color</string>
+    <string name="settings_dynamic_color_hint">Use colors from your wallpaper</string>
+    <string name="settings_categories_hint">Add, rename, archive</string>
+    <string name="settings_rerun_setup">Re-run setup</string>
+    <string name="settings_rerun_setup_hint">Go through the first-run steps again</string>
+    <string name="settings_rerun_setup_body">Your data is kept. You can change language, region and base currency, and keep your existing accounts.</string>
+    <string name="theme_system">Follow system</string>
+    <string name="theme_light">Light</string>
+    <string name="theme_dark">Dark</string>
+    <string name="theme_amoled">Black (AMOLED)</string>
 </resources>

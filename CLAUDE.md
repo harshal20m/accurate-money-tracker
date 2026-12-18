@@ -1,0 +1,66 @@
+# Accurate Money Tracker: working notes
+
+Calendar-first personal expense tracker. Kotlin, Jetpack Compose, Material 3 Expressive, all in a single `:app` module.
+The product spec is `theorder.md` and the approved Phase 0 plan is `PLAN.md`. Work goes in phases: finish one, then stop and report.
+
+## Status
+- Phase 0 (plan): done.
+- Phase 1 (foundation): done. Covers project setup, theme, the money/currency/locale layer, Room v1, onboarding with the checklist, accounts and categories CRUD, and Settings.
+- Next is Phase 2: calendar home, day sheet, fast add/edit/delete, transfers, search.
+
+## Commands (Windows; use Git Bash or PowerShell)
+```
+./gradlew assemblePlayDebug assembleFossDebug          # build
+./gradlew testPlayDebugUnitTest testFossDebugUnitTest  # JVM + Robolectric unit tests
+./gradlew connectedPlayDebugAndroidTest                # instrumented (needs a running emulator)
+./gradlew lintPlayDebug
+./gradlew installPlayRelease                           # R8 build, signed with the debug key for local testing
+```
+- Emulators are the AVDs `api29` (Android 10) and `api37` (Android 17).
+- Start one with `$LOCALAPPDATA/Android/Sdk/emulator/emulator.exe -avd api29 -no-window -no-snapshot`.
+- In Git Bash, `adb shell` paths need `MSYS_NO_PATHCONV=1`.
+- The SDK uses the new `android` CLI (`cmdline-tools/latest/bin/android.exe sdk install <path/with/slashes>`). `sdkmanager` is deprecated.
+
+## Toolchain (versions in gradle/libs.versions.toml)
+- AGP 9.5.3 has Kotlin built in, so there's no `kotlin-android` plugin.
+- Kotlin is 2.4.10. It's forced by AndroidX/serialization, which ship 2.4 metadata. The compose and serialization plugins follow this version.
+- KSP 2.3.x (KSP2) handles Hilt and Room. We don't use kapt.
+- compileSdk is `release(37) { minorApiLevel = 2 }`, because Compose 1.13 needs API 37.1 or newer. targetSdk is 37 and minSdk is 29.
+- Compose BOM 2026.12.00 (material3 1.5).
+- **R8: don't use `optimization.packageScope`.** Partial-scope optimisation crashed the release build at launch (IllegalAccessError in kotlin.sequences), so we run whole-app R8.
+- Robolectric runs at sdk=35 (`src/test/resources/robolectric.properties`).
+
+## Conventions
+- **Money**: `Money(minor: Long, currency: CurrencyCode)`. Never use Double or Float. Mixing currencies throws `CurrencyMismatchException`, and overflow throws.
+  - Format money only with `MoneyFormatter` (ICU), never by hand.
+  - Parse user input with `AmountParser`. Evaluate the keypad with `KeypadExpression`.
+- **Locales**: formatting uses `LocalFormatting.current`, which combines the UI language with the user's chosen region, so English plus India gives 1,00,000.
+- **Dates**: a transaction stores `dateTime` (UTC millis) plus `zoneId` plus `localDate` (an Int in yyyyMMdd form, from `DayKey`). Calendar and day grouping always use `localDate`.
+  - Month periods honour `monthStartDay`, which is limited to 1–28 (`Periods`).
+- **Database**: Room schemas are exported to `app/schemas/`.
+  - Every version bump needs an entry in `Migrations.ALL` and a step in `androidTest/.../MigrationTest`.
+  - Never use destructive fallback.
+  - Enums are stored by name, so don't rename enum constants.
+- **Delete rules**: accounts and categories that have transactions can only be archived, not deleted.
+- **Default categories**:
+  - Default categories carry a `nameResKey` that maps to a string through `CategoryNames.kt`. It's an explicit map, not `getIdentifier`, so R8 keeps the strings.
+  - The key is cleared when the user renames the category.
+- **Icons**: category and account icons are emoji strings, so there's no icon library. Navigation icons come from material-icons-core plus two vector drawables.
+- **Strings**: all user-facing strings go in `res/values/strings.xml`. `generateLocaleConfig` is on.
+  - Per-app language goes through `AppLanguage`, which wraps AppCompatDelegate and uses the `autoStoreLocales` service for API 29–32.
+  - Add a language by adding `values-xx` and its tag in `AppLanguage.supported`.
+- **Architecture**: single activity (`AppCompatActivity`, needed for per-app locales on older APIs).
+  - Each screen has a Hilt ViewModel that exposes a `StateFlow` UiState.
+  - Navigation uses type-safe routes in `ui/navigation/Routes.kt`, where `id = 0` means "new".
+  - `NavigationSuiteScaffold` gives a bottom bar on phones and a rail on tablets. Never lock orientation.
+- **Setup checklist**: items are `SetupItem` values. Only show items whose feature exists, and add an item in the phase that builds the feature.
+- **Flavors**: `play` and `foss`. `foss` adds the `.foss` applicationId suffix. Flavor-specific code goes in `src/play` / `src/foss`, starting in Phase 5/6.
+- **Lint**: in composables, read locale and resources through `LocalConfiguration`/`LocalResources`, not `Locale.getDefault()` or `LocalContext.resources`.
+- **Release signing**: release builds are currently signed with the debug key. Replace this with a real upload key before any store release.
+
+## Decisions log
+- Phase 1: all Phase 1–4 tables are created in Room v1. Phase 5 and 6 tables will arrive through migrations.
+- Phase 1: the account list-detail pane is deferred to Phase 2, when account detail has content (transactions).
+- Phase 1: net worth sums base-currency accounts only. Other currencies are listed per currency until FX rates exist (Phase 3).
+- Phase 1: the Room migration test is instrumented, because Robolectric unit tests can't read the schema assets.
+- Phase 1: an account's currency is locked after creation, to keep history consistent.

@@ -1,0 +1,30 @@
+package com.androidwalesir.accuratemoneytracker.ui.feature.settings
+
+import androidx.lifecycle.ViewModel
+import androidx.lifecycle.viewModelScope
+import com.androidwalesir.accuratemoneytracker.core.money.CurrencyCode
+import com.androidwalesir.accuratemoneytracker.data.prefs.SetupItem
+import com.androidwalesir.accuratemoneytracker.data.prefs.ThemeMode
+import com.androidwalesir.accuratemoneytracker.data.prefs.UserPrefs
+import com.androidwalesir.accuratemoneytracker.data.prefs.UserPrefsRepository
+import dagger.hilt.android.lifecycle.HiltViewModel
+import kotlinx.coroutines.flow.SharingStarted
+import kotlinx.coroutines.flow.stateIn
+import kotlinx.coroutines.launch
+import java.time.DayOfWeek
+import javax.inject.Inject
+
+@HiltViewModel
+class SettingsViewModel @Inject constructor(private val prefs: UserPrefsRepository) : ViewModel() {
+    val state = prefs.prefs.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), UserPrefs())
+
+    fun setRegion(r: String) = launch { prefs.setRegion(r) }
+    fun setBaseCurrency(c: CurrencyCode) = launch { prefs.setBaseCurrency(c) }
+    fun setMonthStartDay(d: Int) = launch { prefs.setMonthStartDay(d); prefs.markSetupDone(SetupItem.PERIODS) }
+    fun setFirstDayOfWeek(d: DayOfWeek?) = launch { prefs.setFirstDayOfWeek(d); prefs.markSetupDone(SetupItem.PERIODS) }
+    fun setTheme(t: ThemeMode) = launch { prefs.setTheme(t) }
+    fun setDynamicColor(on: Boolean) = launch { prefs.setDynamicColor(on) }
+    fun rerunSetup() = launch { prefs.restartOnboarding() }
+
+    private fun launch(block: suspend () -> Unit) { viewModelScope.launch { block() } }
+}

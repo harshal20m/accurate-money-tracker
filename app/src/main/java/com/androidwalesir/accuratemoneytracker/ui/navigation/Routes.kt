@@ -1,0 +1,13 @@
+package com.androidwalesir.accuratemoneytracker.ui.navigation
+
+import kotlinx.serialization.Serializable
+
+// Type-safe Navigation Compose routes. id = 0 means "create new".
+@Serializable data object CalendarRoute
+@Serializable data object AccountsRoute
+@Serializable data object InsightsRoute
+@Serializable data object MoreRoute
+@Serializable data class AccountEditRoute(val id: Long = 0)
+@Serializable data object CategoriesRoute
+@Serializable data class CategoryEditRoute(val id: Long = 0, val parentId: Long = 0, val income: Boolean = false)
+@Serializable data object SettingsRoute

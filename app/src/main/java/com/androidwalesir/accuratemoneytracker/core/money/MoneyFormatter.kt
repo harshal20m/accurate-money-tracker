@@ -1,0 +1,47 @@
+package com.androidwalesir.accuratemoneytracker.core.money
+
+import android.icu.text.MeasureFormat
+import android.icu.text.NumberFormat
+import android.icu.util.CurrencyAmount
+import android.icu.util.ULocale
+import java.util.Locale
+import android.icu.util.Currency as IcuCurrency
+
+/**
+ * Formats money with ICU so grouping, symbol position and digits follow the user's locale
+ * (en-IN -> ₹1,00,000.00, de-DE -> 1.000,00 €). Never hand-build currency strings.
+ */
+class MoneyFormatter(private val locale: Locale) {
+
+    private val uLocale = ULocale.forLocale(locale)
+
+    fun format(money: Money, signed: Boolean = false): String {
+        val nf = currencyFormat(money.currency)
+        val text = nf.format(money.toMajor())
+        return if (signed && money.minor > 0) "+$text" else text
+    }
+
+    /** Number only, without symbol, e.g. "1,00,000.50" for an amount field. */
+    fun formatPlain(money: Money): String {
+        val nf = NumberFormat.getNumberInstance(uLocale)
+        nf.minimumFractionDigits = money.currency.minorUnits
+        nf.maximumFractionDigits = money.currency.minorUnits
+        return nf.format(money.toMajor())
+    }
+
+    /** Words for screen readers, e.g. "250.00 Indian rupees". */
+    fun formatSpoken(money: Money): String =
+        MeasureFormat.getInstance(uLocale, MeasureFormat.FormatWidth.WIDE)
+            .format(CurrencyAmount(money.toMajor(), IcuCurrency.getInstance(money.currency.code)))
+
+    /** The decimal separator users of this locale expect ("." or ","). */
+    val decimalSeparator: Char
+        get() = android.icu.text.DecimalFormatSymbols.getInstance(uLocale).decimalSeparator
+
+    private fun currencyFormat(currency: CurrencyCode): NumberFormat =
+        NumberFormat.getCurrencyInstance(uLocale).apply {
+            this.currency = IcuCurrency.getInstance(currency.code)
+            minimumFractionDigits = currency.minorUnits
+            maximumFractionDigits = currency.minorUnits
+        }
+}

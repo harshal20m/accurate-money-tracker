@@ -1,0 +1,32 @@
+package com.androidwalesir.accuratemoneytracker.data.db
+
+import androidx.room.Database
+import androidx.room.RoomDatabase
+import com.androidwalesir.accuratemoneytracker.data.db.dao.AccountDao
+import com.androidwalesir.accuratemoneytracker.data.db.dao.CategoryDao
+import com.androidwalesir.accuratemoneytracker.data.db.dao.TransactionDao
+import com.androidwalesir.accuratemoneytracker.data.db.entity.*
+
+/**
+ * Schema history lives in app/schemas (exported JSON). Every version bump needs a Migration in
+ * [Migrations] and a MigrationTestHelper test. Never use fallbackToDestructiveMigration.
+ */
+@Database(
+    version = 1,
+    exportSchema = true,
+    entities = [
+        AccountEntity::class, CategoryEntity::class, ProjectEntity::class, RecurringRuleEntity::class,
+        PersonEntity::class, LendBorrowEntity::class, TransactionEntity::class, TagEntity::class,
+        TransactionTagEntity::class, BudgetEntity::class, HabitEntity::class, HabitCheckinEntity::class,
+        ExchangeRateEntity::class, MerchantRuleEntity::class,
+    ],
+)
+abstract class AppDatabase : RoomDatabase() {
+    abstract fun accountDao(): AccountDao
+    abstract fun categoryDao(): CategoryDao
+    abstract fun transactionDao(): TransactionDao
+
+    companion object {
+        const val NAME = "money.db"
+    }
+}

@@ -1,0 +1,61 @@
+package com.androidwalesir.accuratemoneytracker.ui
+
+import android.content.Context
+import androidx.compose.ui.test.ExperimentalTestApi
+import androidx.compose.ui.test.hasText
+import androidx.compose.ui.test.junit4.createEmptyComposeRule
+import androidx.compose.ui.test.onAllNodesWithText
+import androidx.compose.ui.test.onNodeWithTag
+import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.performClick
+import androidx.test.core.app.ActivityScenario
+import androidx.test.ext.junit.runners.AndroidJUnit4
+import androidx.test.platform.app.InstrumentationRegistry
+import com.androidwalesir.accuratemoneytracker.MainActivity
+import com.androidwalesir.accuratemoneytracker.R
+import com.androidwalesir.accuratemoneytracker.data.db.AppDatabase
+import org.junit.Before
+import org.junit.Rule
+import org.junit.Test
+import org.junit.runner.RunWith
+import java.io.File
+
+/**
+ * First-run flow on a clean install: 3 required steps with defaults, then the optional checklist.
+ * Data is wiped before the activity (and so Hilt's DataStore/Room singletons) is created.
+ */
+@OptIn(ExperimentalTestApi::class)
+@RunWith(AndroidJUnit4::class)
+class OnboardingFlowTest {
+    @get:Rule val compose = createEmptyComposeRule()
+    private val ctx: Context = InstrumentationRegistry.getInstrumentation().targetContext
+    private fun s(id: Int) = ctx.getString(id)
+
+    @Before fun wipe() {
+        ctx.deleteDatabase(AppDatabase.NAME)
+        File(ctx.filesDir, "datastore").deleteRecursively()
+    }
+
+    @Test fun requiredStepsWithDefaultsThenSkipOptionalSteps() {
+        ActivityScenario.launch(MainActivity::class.java).use {
+            compose.waitUntilAtLeastOneExists(hasText(s(R.string.onboarding_welcome_title)), 10_000)
+            compose.onNodeWithTag("onboarding_continue").performClick()          // language & region
+            compose.onNodeWithText(s(R.string.onboarding_currency_title)).assertExists()
+            compose.onNodeWithTag("onboarding_continue").performClick()          // base currency
+            compose.onNodeWithText(s(R.string.onboarding_account_title)).assertExists()
+            compose.onNodeWithTag("onboarding_use_default").performClick()       // first account: Cash
+
+            compose.waitUntilAtLeastOneExists(hasText(s(R.string.checklist_title)), 10_000)
+            // Skip all three optional items; the card disappears.
+            repeat(3) {
+                compose.onAllNodesWithText(s(R.string.action_skip))[0].performClick()
+                compose.waitForIdle()
+            }
+            compose.onNodeWithText(s(R.string.checklist_title)).assertDoesNotExist()
+
+            // The Cash account exists.
+            compose.onNodeWithText(s(R.string.nav_accounts)).performClick()
+            compose.waitUntilAtLeastOneExists(hasText(s(R.string.account_default_cash)), 5_000)
+        }
+    }
+}

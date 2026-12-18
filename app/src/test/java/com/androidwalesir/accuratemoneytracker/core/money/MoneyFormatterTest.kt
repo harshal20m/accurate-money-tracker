@@ -1,0 +1,65 @@
+package com.androidwalesir.accuratemoneytracker.core.money
+
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
+import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.RobolectricTestRunner
+import java.util.Locale
+
+/** Runs on Robolectric so android.icu gives the same output as a device. */
+@RunWith(RobolectricTestRunner::class)
+class MoneyFormatterTest {
+    private fun fmt(tag: String) = MoneyFormatter(Locale.forLanguageTag(tag))
+    private fun clean(s: String) = s.replace('\u00A0', ' ').replace('\u202F', ' ')
+
+    @Test fun indianGrouping() {
+        assertEquals("₹1,00,000.00", fmt("en-IN").format(Money(10_000_000, CurrencyCode("INR"))))
+        assertEquals("₹12,34,567.89", fmt("en-IN").format(Money(123_456_789, CurrencyCode("INR"))))
+    }
+
+    @Test fun usDollars() {
+        assertEquals("$1,234.56", fmt("en-US").format(Money(123_456, CurrencyCode("USD"))))
+        assertEquals("-$5.00", fmt("en-US").format(Money(-500, CurrencyCode("USD"))))
+    }
+
+    @Test fun germanSeparatorsAndSymbolAfter() {
+        assertEquals("1.234,56 €", clean(fmt("de-DE").format(Money(123_456, CurrencyCode("EUR")))))
+    }
+
+    @Test fun japaneseYenHasNoDecimals() {
+        val s = fmt("ja-JP").format(Money(1_235, CurrencyCode("JPY")))
+        assertTrue(s, s.endsWith("1,235"))
+        assertTrue(s, '.' !in s)
+    }
+
+    @Test fun kuwaitiDinarHasThreeDecimals() {
+        val s = clean(fmt("en-US").format(Money(1_250, CurrencyCode("KWD"))))
+        assertTrue(s, s.endsWith("1.250"))
+    }
+
+    @Test fun arabicUsesArabicDigits() {
+        val s = fmt("ar-SA").format(Money(123_456, CurrencyCode("SAR")))
+        assertTrue(s, s.any { it in '٠'..'٩' })
+    }
+
+    @Test fun foreignCurrencyInLocalFormat() {
+        // A USD account shown to an en-IN user keeps Indian grouping.
+        assertEquals("$1,00,000.00", fmt("en-IN").format(Money(10_000_000, CurrencyCode("USD"))))
+    }
+
+    @Test fun plainAndSigned() {
+        assertEquals("1,00,000.50", fmt("en-IN").formatPlain(Money(10_000_050, CurrencyCode("INR"))))
+        assertEquals("+$1.00", fmt("en-US").format(Money(100, CurrencyCode("USD")), signed = true))
+    }
+
+    @Test fun spokenFormIsWords() {
+        val s = fmt("en-US").formatSpoken(Money(25_000, CurrencyCode("INR")))
+        assertTrue(s, s.contains("Indian rupees"))
+    }
+
+    @Test fun decimalSeparator() {
+        assertEquals(',', fmt("de-DE").decimalSeparator)
+        assertEquals('.', fmt("en-IN").decimalSeparator)
+    }
+}
