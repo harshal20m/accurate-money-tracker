@@ -28,9 +28,22 @@ fun MoreScreen(
     onProjects: () -> Unit,
     onLending: () -> Unit,
     onHabits: () -> Unit,
+    onReview: () -> Unit,
+    reviewCount: Int,
 ) {
     Scaffold(topBar = { TopAppBar(title = { Text(stringResource(R.string.nav_more)) }) }) { padding ->
         Column(Modifier.padding(padding).verticalScroll(rememberScrollState())) {
+            ListItem(
+                leadingContent = { Text("📥") },
+                headlineContent = { Text(stringResource(R.string.review_title)) },
+                supportingContent = {
+                    Text(
+                        if (reviewCount > 0) androidx.compose.ui.res.pluralStringResource(R.plurals.review_banner, reviewCount, reviewCount)
+                        else stringResource(R.string.review_more_hint)
+                    )
+                },
+                modifier = Modifier.clickable(onClick = onReview).testTag("more_review"),
+            )
             ListItem(
                 leadingContent = { Text("🧳") },
                 headlineContent = { Text(stringResource(R.string.projects_title)) },

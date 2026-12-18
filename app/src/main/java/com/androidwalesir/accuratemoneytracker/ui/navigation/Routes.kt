@@ -24,3 +24,5 @@ import kotlinx.serialization.Serializable
 @Serializable data class LoanDetailRoute(val id: Long)
 @Serializable data object HabitsRoute
 @Serializable data class HabitEditRoute(val id: Long = 0)
+@Serializable data object ReviewRoute
+@Serializable data object DetectionSettingsRoute

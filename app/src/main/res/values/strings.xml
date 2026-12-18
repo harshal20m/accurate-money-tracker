@@ -50,7 +50,7 @@
     <string name="field_due_day">Payment due day</string>
     <string name="field_institution">Bank or provider</string>
     <string name="field_last4">Last 4 digits (optional)</string>
-    <string name="field_last4_hint">Only shown to help you recognise the card.</string>
+    <string name="field_last4_hint">Helps you recognise the card, and matches bank alerts to this account.</string>
     <string name="field_linked_account">Linked bank account</string>
     <string name="field_parent_category">Parent category</string>
     <string name="error_name_required">Please enter a name</string>
@@ -585,4 +585,56 @@
     <string name="widget_this_month">This month</string>
     <string name="widget_left_of">%1$s left of %2$s</string>
     <string name="widget_no_budget">No monthly budget yet</string>
+
+    <!-- Phase 5: auto-detection -->
+    <string name="channel_detected">Detected transactions</string>
+    <string name="channel_detected_desc">Payments found in bank messages, for you to add or ignore</string>
+    <string name="detect_listener_label">Accurate Money Tracker: transaction detection</string>
+    <string name="checklist_detection">Detect transactions from bank messages</string>
+    <string name="settings_section_detection">Auto-detection</string>
+    <string name="detect_settings_title">Transaction detection</string>
+    <string name="detect_state_on">On</string>
+    <string name="detect_state_off">Off</string>
+    <string name="detect_explain_title">How it works</string>
+    <string name="detect_explain_1">When your bank or payment app sends an alert, the app reads the amount, the account and where you paid, and suggests a transaction.</string>
+    <string name="detect_explain_2">Nothing is added until you tap Add. One-time passwords, offers and failed payments are skipped.</string>
+    <string name="detect_explain_3">Everything happens on this phone. Messages are never uploaded and their text isn\'t stored, only the amount and details you see.</string>
+    <string name="detect_enable">Detect transactions</string>
+    <string name="detect_enable_hint">Suggest entries from bank and payment alerts</string>
+    <string name="detect_turn_on">Turn on detection</string>
+    <string name="detect_access">Notification access</string>
+    <string name="detect_access_on">Allowed: alerts from SMS, banking and payment apps are read</string>
+    <string name="detect_access_off">Not allowed yet. Needed to read bank alerts.</string>
+    <string name="detect_access_allow">Allow</string>
+    <string name="detect_access_manage">Manage</string>
+    <string name="detect_restricted_hint">If Android says the setting is restricted, open the app\'s App info, tap ⋮ and choose Allow restricted settings, then try again.</string>
+    <string name="detect_sms">Read bank SMS</string>
+    <string name="detect_sms_hint">Also read SMS directly, even if your SMS app hides notifications</string>
+    <string name="detect_title_spent_at">%1$s at %2$s</string>
+    <string name="detect_title_spent">%1$s spent</string>
+    <string name="detect_title_received_from">%1$s from %2$s</string>
+    <string name="detect_title_received">%1$s received</string>
+    <string name="detect_title_atm">ATM withdrawal %1$s</string>
+    <string name="detect_public_title">New transaction detected</string>
+    <string name="detect_account_unknown">Account not recognised</string>
+    <string name="detect_add">Add</string>
+    <string name="detect_edit">Edit</string>
+    <string name="detect_ignore">Ignore</string>
+    <string name="review_title">Review inbox</string>
+    <string name="review_more_hint">Transactions found in bank messages</string>
+    <string name="review_open">Open review inbox</string>
+    <string name="review_empty">Nothing to review. New bank alerts will show up here.</string>
+    <string name="review_empty_off">Turn on detection to have payments from bank alerts suggested here.</string>
+    <string name="review_handled">Recently handled</string>
+    <string name="review_added">Added</string>
+    <string name="review_ignored">Ignored</string>
+    <string name="review_from_sms">SMS</string>
+    <string name="review_from_notification">Notification</string>
+    <string name="review_duplicate">Looks like an entry you already have</string>
+    <string name="review_check">Check the details before adding</string>
+    <string name="review_complete">Complete</string>
+    <string name="review_money_out">Payment</string>
+    <string name="review_money_in">Money received</string>
+    <string name="review_atm">ATM withdrawal</string>
+    <plurals name="review_banner"><item quantity="one">%d detected transaction to review</item><item quantity="other">%d detected transactions to review</item></plurals>
 </resources>

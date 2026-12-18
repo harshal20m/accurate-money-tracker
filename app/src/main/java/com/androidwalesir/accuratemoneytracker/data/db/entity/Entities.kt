@@ -260,3 +260,52 @@ data class MerchantRuleEntity(
     val hits: Int = 1,
     val updatedAt: Long,
 )
+
+/**
+ * A transaction found in a bank SMS or app notification, waiting for the user (added in DB v2).
+ * Only the parsed fields and a hash of the text are kept, never the message itself.
+ */
+@Entity(
+    tableName = "detected_transactions",
+    foreignKeys = [
+        ForeignKey(entity = AccountEntity::class, parentColumns = ["id"], childColumns = ["accountId"], onDelete = ForeignKey.SET_NULL),
+        ForeignKey(entity = AccountEntity::class, parentColumns = ["id"], childColumns = ["toAccountId"], onDelete = ForeignKey.SET_NULL),
+        ForeignKey(entity = CategoryEntity::class, parentColumns = ["id"], childColumns = ["categoryId"], onDelete = ForeignKey.SET_NULL),
+        ForeignKey(entity = ProjectEntity::class, parentColumns = ["id"], childColumns = ["projectId"], onDelete = ForeignKey.SET_NULL),
+        ForeignKey(entity = TransactionEntity::class, parentColumns = ["id"], childColumns = ["transactionId"], onDelete = ForeignKey.SET_NULL),
+    ],
+    indices = [
+        Index(value = ["textHash"], unique = true), Index("status"), Index("accountId"), Index("toAccountId"),
+        Index("categoryId"), Index("projectId"), Index("transactionId"),
+    ],
+)
+data class DetectedTransactionEntity(
+    @PrimaryKey(autoGenerate = true) val id: Long = 0,
+    /** SMS or NOTIFICATION. */
+    val source: TransactionSource,
+    val textHash: String,
+    /** SMS sender id or the notifying app's package. */
+    val sender: String?,
+    /** EXPENSE, INCOME, or TRANSFER for an ATM withdrawal into the cash account. */
+    val type: TransactionType,
+    val amountMinor: Long,
+    val currency: String,
+    val last4: String? = null,
+    val merchant: String? = null,
+    val paymentMode: String? = null,
+    /** Set only when the account was recognised (card/account digits, or the only one in that currency). */
+    val accountId: Long? = null,
+    val toAccountId: Long? = null,
+    val categoryId: Long? = null,
+    val projectId: Long? = null,
+    val confidence: Int,
+    val status: DetectionStatus = DetectionStatus.PENDING,
+    /** For DUPLICATE: the existing entry it seems to repeat. */
+    val duplicateOfTxId: Long? = null,
+    /** For ACCEPTED: the transaction that was created. */
+    val transactionId: Long? = null,
+    val receivedAt: Long,
+    val zoneId: String,
+    val localDate: Int,
+    val handledAt: Long? = null,
+)

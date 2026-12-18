@@ -1,0 +1,231 @@
+package com.androidwalesir.accuratemoneytracker.detection
+
+import android.content.Context
+import androidx.datastore.preferences.core.PreferenceDataStoreFactory
+import androidx.room.Room
+import androidx.test.core.app.ApplicationProvider
+import com.androidwalesir.accuratemoneytracker.core.money.CurrencyCode
+import com.androidwalesir.accuratemoneytracker.core.time.DayKey
+import com.androidwalesir.accuratemoneytracker.data.db.AppDatabase
+import com.androidwalesir.accuratemoneytracker.data.db.entity.AccountEntity
+import com.androidwalesir.accuratemoneytracker.data.db.entity.AccountType
+import com.androidwalesir.accuratemoneytracker.data.db.entity.CategoryEntity
+import com.androidwalesir.accuratemoneytracker.data.db.entity.CategoryType
+import com.androidwalesir.accuratemoneytracker.data.db.entity.DetectedTransactionEntity
+import com.androidwalesir.accuratemoneytracker.data.db.entity.DetectionStatus
+import com.androidwalesir.accuratemoneytracker.data.db.entity.ProjectEntity
+import com.androidwalesir.accuratemoneytracker.data.db.entity.ProjectType
+import com.androidwalesir.accuratemoneytracker.data.db.entity.TransactionEntity
+import com.androidwalesir.accuratemoneytracker.data.db.entity.TransactionSource
+import com.androidwalesir.accuratemoneytracker.data.db.entity.TransactionType
+import com.androidwalesir.accuratemoneytracker.data.prefs.UserPrefsRepository
+import com.androidwalesir.accuratemoneytracker.data.repo.ProjectRepository
+import com.androidwalesir.accuratemoneytracker.data.repo.TransactionRepository
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.cancel
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.runBlocking
+import org.junit.After
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNotNull
+import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
+import org.junit.Before
+import org.junit.Rule
+import org.junit.Test
+import org.junit.rules.TemporaryFolder
+import org.junit.runner.RunWith
+import org.robolectric.RobolectricTestRunner
+import java.time.Clock
+import java.time.Instant
+import java.time.LocalDate
+import java.time.ZoneId
+import java.time.ZoneOffset
+
+@RunWith(RobolectricTestRunner::class)
+class DetectionRepositoryTest {
+    @get:Rule val tmp = TemporaryFolder()
+
+    private class FakeNotifier : DetectionNotifier {
+        val posted = mutableListOf<Pair<DetectedTransactionEntity, Boolean>>()
+        val dismissed = mutableListOf<Long>()
+        override suspend fun detected(d: DetectedTransactionEntity, quickAdd: Boolean) { posted += d to quickAdd }
+        override fun dismiss(id: Long) { dismissed += id }
+    }
+
+    private lateinit var db: AppDatabase
+    private lateinit var scope: CoroutineScope
+    private lateinit var prefs: UserPrefsRepository
+    private lateinit var txRepo: TransactionRepository
+    private lateinit var projects: ProjectRepository
+    private lateinit var repo: DetectionRepository
+    private val notifier = FakeNotifier()
+    private val now = Instant.parse("2026-12-18T10:00:00Z")
+    private val clock = Clock.fixed(now, ZoneOffset.UTC)
+    private val t = now.toEpochMilli()
+    private var bank = 0L
+    private var cash = 0L
+    private var food = 0L
+
+    private val swiggy = "Spent Rs.450.00 From HDFC Bank Card x1234 At SWIGGY On 2026-12-18:13:45:10 Not You? Call 18002586161"
+    private val swiggyAgain = "Rs 450.00 debited from your card ending 1234 at SWIGGY. Avl bal Rs 9,000"
+
+    @Before fun setUp() = runBlocking {
+        val context: Context = ApplicationProvider.getApplicationContext()
+        db = Room.inMemoryDatabaseBuilder(context, AppDatabase::class.java).allowMainThreadQueries().build()
+        scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
+        val store = PreferenceDataStoreFactory.create(scope = scope) { tmp.newFile("p.preferences_pb").also { it.delete() } }
+        prefs = UserPrefsRepository(store)
+        prefs.completeOnboarding("IN", CurrencyCode("INR"))
+        prefs.setDetectionEnabled(true)
+        txRepo = TransactionRepository(db, db.transactionDao(), db.tagDao(), db.merchantRuleDao(), clock)
+        projects = ProjectRepository(db.projectDao(), db.transactionDao(), clock)
+        repo = DetectionRepository(
+            db.detectionDao(), db.accountDao(), db.categoryDao(), db.transactionDao(), txRepo, projects, prefs, notifier, clock,
+        )
+        bank = db.accountDao().insert(AccountEntity(name = "HDFC", type = AccountType.BANK, currency = "INR", last4 = "1234", color = 0, icon = "", createdAt = 0, updatedAt = 0))
+        cash = db.accountDao().insert(AccountEntity(name = "Cash", type = AccountType.CASH, currency = "INR", color = 0, icon = "", createdAt = 0, updatedAt = 0))
+        food = db.categoryDao().insert(CategoryEntity(name = "Food", icon = "", color = 0, type = CategoryType.EXPENSE))
+    }
+
+    @After fun tearDown() {
+        db.close()
+        scope.cancel()
+    }
+
+    private fun today() = DayKey.of(t, ZoneId.systemDefault())
+
+    /** A typed-in entry, which also teaches the merchant → category rule. */
+    private suspend fun typedEntry(merchant: String?, at: Long, amount: Long = 45_000) = txRepo.save(
+        TransactionEntity(
+            type = TransactionType.EXPENSE, amountMinor = amount, currency = "INR", baseAmountMinor = amount,
+            accountId = bank, categoryId = food, merchant = merchant, dateTime = at, zoneId = "UTC",
+            localDate = DayKey.of(at, ZoneOffset.UTC), createdAt = at, updatedAt = at,
+        )
+    )
+
+    @Test fun offOrNotFinancialGivesNothing() = runBlocking {
+        prefs.setDetectionEnabled(false)
+        assertNull(repo.ingest(swiggy, "VM-HDFCBK", TransactionSource.NOTIFICATION, t))
+        prefs.setDetectionEnabled(true)
+        assertNull(repo.ingest("123456 is your OTP. Do not share.", "VM-HDFCBK", TransactionSource.NOTIFICATION, t))
+        // SMS needs its own switch.
+        assertNull(repo.ingest(swiggy, "VM-HDFCBK", TransactionSource.SMS, t))
+        assertTrue(notifier.posted.isEmpty())
+    }
+
+    @Test fun pendingItemMatchesAccountAndLearnedCategory() = runBlocking {
+        typedEntry("Swiggy", t - 10 * 24 * 3600_000L, amount = 30_000)
+        val id = repo.ingest(swiggy, "VM-HDFCBK", TransactionSource.NOTIFICATION, t)!!
+        val d = repo.get(id)!!
+        assertEquals(DetectionStatus.PENDING, d.status)
+        assertEquals(45_000L, d.amountMinor)
+        assertEquals(bank, d.accountId)
+        assertEquals(food, d.categoryId)
+        assertEquals(today(), d.localDate)
+        assertEquals(1, notifier.posted.size)
+        assertTrue("quick add offered", notifier.posted.single().second)
+        // The same message again (e.g. posted twice) is ignored.
+        assertNull(repo.ingest(swiggy, "VM-HDFCBK", TransactionSource.NOTIFICATION, t + 1000))
+        assertEquals(1, repo.observeOpen().first().size)
+    }
+
+    @Test fun secondAlertForSamePaymentIsADuplicate() = runBlocking {
+        repo.ingest(swiggy, "VM-HDFCBK", TransactionSource.NOTIFICATION, t)!!
+        val second = repo.ingest(swiggyAgain, "HDFC", TransactionSource.NOTIFICATION, t + 60_000)!!
+        assertEquals(DetectionStatus.DUPLICATE, repo.get(second)!!.status)
+        assertEquals("no ping for duplicates", 1, notifier.posted.size)
+        assertEquals(2, repo.observeOpenCount().first())
+    }
+
+    @Test fun alreadyTypedInIsADuplicate() = runBlocking {
+        val txId = typedEntry(null, t - 30 * 60_000L)
+        val id = repo.ingest(swiggy, "VM-HDFCBK", TransactionSource.NOTIFICATION, t)!!
+        val d = repo.get(id)!!
+        assertEquals(DetectionStatus.DUPLICATE, d.status)
+        assertEquals(txId, d.duplicateOfTxId)
+        // Outside the window it's a new payment.
+        val later = repo.ingest(swiggyAgain, "HDFC", TransactionSource.NOTIFICATION, t + 3 * 3600_000L)!!
+        assertEquals(DetectionStatus.PENDING, repo.get(later)!!.status)
+    }
+
+    @Test fun acceptCreatesTransactionWithSourceAndProject() = runBlocking {
+        typedEntry("Swiggy", t - 10 * 24 * 3600_000L, amount = 30_000)
+        val trip = projects.save(
+            ProjectEntity(name = "Goa", type = ProjectType.TRIP, icon = "", color = 0, startDate = DayKey.of(LocalDate.of(2026, 12, 15)), endDate = DayKey.of(LocalDate.of(2026, 12, 25)), createdAt = 0, updatedAt = 0)
+        )
+        val id = repo.ingest(swiggy, "VM-HDFCBK", TransactionSource.NOTIFICATION, t)!!
+        assertEquals(trip, repo.get(id)!!.projectId)
+        assertTrue(repo.accept(id))
+        val d = repo.get(id)!!
+        assertEquals(DetectionStatus.ACCEPTED, d.status)
+        val tx = db.transactionDao().get(d.transactionId!!)!!
+        assertEquals(TransactionSource.NOTIFICATION, tx.source)
+        assertEquals(45_000L, tx.amountMinor)
+        assertEquals(bank, tx.accountId)
+        assertEquals(food, tx.categoryId)
+        assertEquals(trip, tx.projectId)
+        assertEquals("SWIGGY", tx.merchant)
+        assertTrue(id in notifier.dismissed)
+        assertFalse("not twice", repo.accept(id))
+        assertEquals(0, repo.observeOpenCount().first())
+    }
+
+    @Test fun withoutCategoryAcceptNeedsTheSheet() = runBlocking {
+        val id = repo.ingest(swiggy, "VM-HDFCBK", TransactionSource.NOTIFICATION, t)!!
+        assertNull(repo.get(id)!!.categoryId)
+        assertFalse(notifier.posted.single().second)
+        assertFalse(repo.accept(id))
+        // The add sheet saves it and links it.
+        val txId = typedEntry("SWIGGY", t)
+        repo.markAccepted(id, txId)
+        assertEquals(txId, repo.get(id)!!.transactionId)
+    }
+
+    @Test fun ignoreAndUndo() = runBlocking {
+        val id = repo.ingest(swiggy, "VM-HDFCBK", TransactionSource.NOTIFICATION, t)!!
+        repo.ignore(id)
+        assertEquals(DetectionStatus.REJECTED, repo.get(id)!!.status)
+        assertEquals(0, repo.observeOpenCount().first())
+        assertEquals(1, repo.observeHandled().first().size)
+        repo.reopen(id)
+        assertEquals(DetectionStatus.PENDING, repo.get(id)!!.status)
+    }
+
+    @Test fun atmWithdrawalBecomesTransferToCash() = runBlocking {
+        val id = repo.ingest(
+            "Dear Customer, Rs.2000 withdrawn at SBI ATM S1NB000123 from A/cX1234 on 18Dec26 Transaction Number 1234. Available Balance Rs.10000.",
+            "AX-ATMSBI", TransactionSource.NOTIFICATION, t,
+        )!!
+        val d = repo.get(id)!!
+        assertEquals(TransactionType.TRANSFER, d.type)
+        assertEquals(bank, d.accountId)
+        assertEquals(cash, d.toAccountId)
+        assertTrue(repo.accept(id))
+        val tx = db.transactionDao().get(repo.get(id)!!.transactionId!!)!!
+        assertEquals(TransactionType.TRANSFER, tx.type)
+        assertEquals(cash, tx.toAccountId)
+    }
+
+    @Test fun unknownAccountIsLeftEmpty() = runBlocking {
+        db.accountDao().insert(AccountEntity(name = "Other", type = AccountType.BANK, currency = "INR", color = 0, icon = "", createdAt = 0, updatedAt = 0))
+        val id = repo.ingest("Rs 300 debited from A/c XX9999 to VPA shop@upi. -ICICI", "ICICIB", TransactionSource.NOTIFICATION, t)!!
+        assertNull("two INR bank accounts, digits don't match: no guess", repo.get(id)!!.accountId)
+    }
+
+    @Test fun cleanUpDropsOldHandledItems() = runBlocking {
+        val old = DetectionRepository(
+            db.detectionDao(), db.accountDao(), db.categoryDao(), db.transactionDao(), txRepo, projects, prefs, notifier,
+            Clock.fixed(now.minusSeconds(40L * 24 * 3600), ZoneOffset.UTC),
+        )
+        val id = old.ingest(swiggy, "VM-HDFCBK", TransactionSource.NOTIFICATION, t)!!
+        old.ignore(id)
+        val keep = repo.ingest(swiggyAgain, "HDFC", TransactionSource.NOTIFICATION, t + 5 * 3600_000L)!!
+        repo.cleanUp()
+        assertNull(repo.get(id))
+        assertNotNull(repo.get(keep))
+    }
+}

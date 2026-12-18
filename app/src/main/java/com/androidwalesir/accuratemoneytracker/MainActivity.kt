@@ -33,7 +33,7 @@ import com.androidwalesir.accuratemoneytracker.ui.uiLocale
 import dagger.hilt.android.AndroidEntryPoint
 
 /** A shortcut or notification tap for the UI to act on once. */
-data class LaunchEvent(val seq: Int, val action: String, val ruleId: Long = 0, val date: Int = 0)
+data class LaunchEvent(val seq: Int, val action: String, val ruleId: Long = 0, val date: Int = 0, val detectionId: Long = 0)
 
 // AppCompatActivity (not ComponentActivity) so AppCompatDelegate per-app language works on API 29–32.
 @AndroidEntryPoint
@@ -93,7 +93,9 @@ class MainActivity : AppCompatActivity() {
         val action = intent?.action ?: return
         if (action !in HANDLED) return
         val seq = (launchEvents.value?.seq ?: 0) + 1
-        launchEvents.value = LaunchEvent(seq, action, intent.getLongExtra(EXTRA_RULE_ID, 0), intent.getIntExtra(EXTRA_DATE, 0))
+        launchEvents.value = LaunchEvent(
+            seq, action, intent.getLongExtra(EXTRA_RULE_ID, 0), intent.getIntExtra(EXTRA_DATE, 0), intent.getLongExtra(EXTRA_DETECTION_ID, 0),
+        )
     }
 
     // Dynamic (not static XML) so the target package is right for both the play and foss flavors.
@@ -113,10 +115,14 @@ class MainActivity : AppCompatActivity() {
         const val ACTION_OPEN_REPORTS = "com.androidwalesir.accuratemoneytracker.OPEN_REPORTS"
         const val ACTION_OPEN_LENDING = "com.androidwalesir.accuratemoneytracker.OPEN_LENDING"
         const val ACTION_OPEN_HABITS = "com.androidwalesir.accuratemoneytracker.OPEN_HABITS"
+        const val ACTION_OPEN_REVIEW = "com.androidwalesir.accuratemoneytracker.OPEN_REVIEW"
+        const val ACTION_REVIEW_DETECTION = "com.androidwalesir.accuratemoneytracker.REVIEW_DETECTION"
         const val EXTRA_RULE_ID = "rule_id"
+        const val EXTRA_DETECTION_ID = "detection_id"
         const val EXTRA_DATE = "date"
         private val HANDLED = setOf(
             ACTION_ADD_EXPENSE, ACTION_ADD_FROM_RULE, ACTION_OPEN_BUDGETS, ACTION_OPEN_REPORTS, ACTION_OPEN_LENDING, ACTION_OPEN_HABITS,
+            ACTION_OPEN_REVIEW, ACTION_REVIEW_DETECTION,
         )
     }
 }

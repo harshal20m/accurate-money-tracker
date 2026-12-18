@@ -45,6 +45,7 @@ class BackgroundTasks @Inject constructor(
     private val stats: StatsRepository,
     private val lending: com.androidwalesir.accuratemoneytracker.data.repo.LendRepository,
     private val habits: com.androidwalesir.accuratemoneytracker.data.repo.HabitRepository,
+    private val detections: com.androidwalesir.accuratemoneytracker.detection.DetectionRepository,
     private val clock: Clock,
 ) {
     /** A context in the app's chosen language (AppCompat per-app locales don't reach workers on API 29–32). */
@@ -66,6 +67,7 @@ class BackgroundTasks @Inject constructor(
         if (p.reportSummaryEnabled) sendSummaries(p, base)
         lending.syncAll()
         remindLoans(p)
+        detections.cleanUp()
         com.androidwalesir.accuratemoneytracker.widget.Widgets.updateAll(app)
     }
 

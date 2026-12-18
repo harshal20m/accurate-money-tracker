@@ -3,6 +3,8 @@ package com.androidwalesir.accuratemoneytracker.ui.feature.addtx
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.androidwalesir.accuratemoneytracker.core.locale.RegionDefaults
+import com.androidwalesir.accuratemoneytracker.data.db.entity.TransactionSource
+import com.androidwalesir.accuratemoneytracker.detection.DetectionRepository
 import com.androidwalesir.accuratemoneytracker.core.money.AmountParser
 import com.androidwalesir.accuratemoneytracker.core.money.CurrencyCode
 import com.androidwalesir.accuratemoneytracker.core.money.KeypadExpression
@@ -68,6 +70,8 @@ data class AddRequest(
     val ruleId: Long = 0,
     /** Add straight into this project (from the project screen). */
     val projectId: Long = 0,
+    /** Review a transaction found in a bank SMS or notification. */
+    val detectionId: Long = 0,
 )
 
 data class AddTxForm(
@@ -93,6 +97,9 @@ data class AddTxForm(
     val projectId: Long? = null,
     /** The entry being edited, so links the sheet doesn't show (rule, loan, source) survive an edit. */
     val original: TransactionEntity? = null,
+    /** Set when reviewing a detection: saving marks it added and records where it came from. */
+    val detectionId: Long? = null,
+    val detectionSource: TransactionSource? = null,
 )
 
 /** Data the sheet needs besides the form. */
@@ -123,6 +130,7 @@ class AddTxViewModel @Inject constructor(
     private val scheduler: WorkScheduler,
     private val projects: ProjectRepository,
     private val lending: LendRepository,
+    private val detections: DetectionRepository,
     fx: FxRepository,
     private val clock: Clock,
 ) : ViewModel() {
@@ -171,7 +179,27 @@ class AddTxViewModel @Inject constructor(
             val day = req.date ?: LocalDate.now(clock)
             // During an active project (a trip, say), new entries are tagged with it; the chip can be removed.
             val autoProject = req.projectId.takeIf { it != 0L } ?: projects.activeOn(day)?.id
-            _form.value = if (rule != null) {
+            val detected = if (req.detectionId != 0L) detections.get(req.detectionId) else null
+            _form.value = if (detected != null) {
+                val d = detected
+                val at = Instant.ofEpochMilli(d.receivedAt).atZone(runCatching { ZoneId.of(d.zoneId) }.getOrDefault(ZoneId.systemDefault()))
+                AddTxForm(
+                    visible = true, ready = true,
+                    type = d.type,
+                    expr = plain(Money(d.amountMinor, CurrencyCode(d.currency))),
+                    accountId = d.accountId?.takeIf { id -> accounts.any { it.id == id } } ?: defaultAccount,
+                    toAccountId = d.toAccountId,
+                    categoryId = d.categoryId,
+                    date = DayKey.toDate(d.localDate),
+                    time = at.toLocalTime(),
+                    merchant = d.merchant.orEmpty(),
+                    paymentMode = d.paymentMode,
+                    showMore = d.merchant != null,
+                    projectId = d.projectId,
+                    detectionId = d.id,
+                    detectionSource = d.source,
+                )
+            } else if (rule != null) {
                 AddTxForm(
                     visible = true, ready = true,
                     type = rule.type,
@@ -329,11 +357,12 @@ class AddTxViewModel @Inject constructor(
             is BuildResult.Ok -> {
                 _form.update { it.copy(visible = false) }
                 val o = f.original
-                val entity = if (o == null) r.entity else r.entity.copy(
+                val entity = if (o == null) r.entity.copy(source = f.detectionSource ?: r.entity.source) else r.entity.copy(
                     source = o.source, recurringRuleId = o.recurringRuleId, importBatchId = o.importBatchId, attachmentUri = o.attachmentUri,
                 )
                 viewModelScope.launch {
-                    txRepo.save(entity, f.tagsText.split(','))
+                    val savedId = txRepo.save(entity, f.tagsText.split(','))
+                    f.detectionId?.let { detections.markAccepted(it, savedId) }
                     prefs.setLastUsedAccount(f.accountId)
                     entity.lendBorrowId?.let { lending.syncStatus(it) }
                     scheduler.checkBudgetsSoon()

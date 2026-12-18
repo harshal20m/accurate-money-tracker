@@ -9,6 +9,11 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.DateRange
 import androidx.compose.material.icons.filled.Menu
 import androidx.compose.material.icons.filled.Place
+import androidx.compose.material3.Badge
+import androidx.compose.material3.BadgedBox
+import com.androidwalesir.accuratemoneytracker.ui.feature.review.DetectionSettingsScreen
+import com.androidwalesir.accuratemoneytracker.ui.feature.review.ReviewCountViewModel
+import com.androidwalesir.accuratemoneytracker.ui.feature.review.ReviewScreen
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.androidwalesir.accuratemoneytracker.ui.feature.habits.HabitEditScreen
 import com.androidwalesir.accuratemoneytracker.ui.feature.habits.HabitsScreen
@@ -97,6 +102,7 @@ private val projectRoutes = listOf(ProjectsRoute::class, ProjectDetailRoute::cla
 private val moreRoutes = listOf(
     CategoriesRoute::class, CategoryEditRoute::class, SettingsRoute::class, RecurringRoute::class, RecurringEditRoute::class,
     LendingRoute::class, LoanEditRoute::class, LoanDetailRoute::class, HabitsRoute::class, HabitEditRoute::class,
+    ReviewRoute::class, DetectionSettingsRoute::class,
 )
 
 /** Projects gets its own tab only once the user has created a project; until then it lives under More. */
@@ -137,6 +143,7 @@ fun MainScaffold(prefs: UserPrefs, launch: LaunchEvent? = null) {
     val refs by addVm.refs.collectAsStateWithLifecycle()
     val projectsTab = refs.projects.isNotEmpty()
     val tabs = topLevels(projectsTab)
+    val reviewCount by hiltViewModel<ReviewCountViewModel>().count.collectAsStateWithLifecycle()
     var insightsTab by rememberSaveable { mutableStateOf(InsightsTab.CHARTS) }
     val requestNotifications = rememberNotificationPermission()
     LaunchedEffect(launch?.seq) {
@@ -150,6 +157,8 @@ fun MainScaffold(prefs: UserPrefs, launch: LaunchEvent? = null) {
             }
             MainActivity.ACTION_OPEN_LENDING -> { goTop(MoreRoute); nav.navigate(LendingRoute) }
             MainActivity.ACTION_OPEN_HABITS -> { goTop(MoreRoute); nav.navigate(HabitsRoute) }
+            MainActivity.ACTION_OPEN_REVIEW -> { goTop(MoreRoute); nav.navigate(ReviewRoute) }
+            MainActivity.ACTION_REVIEW_DETECTION -> addVm.open(AddRequest(detectionId = e.detectionId))
         }
     }
     LaunchedEffect(Unit) {
@@ -172,7 +181,11 @@ fun MainScaffold(prefs: UserPrefs, launch: LaunchEvent? = null) {
                         item(
                             selected = dest?.hierarchy?.any { d -> d.hasRoute(t.cls) || t.children.any { d.hasRoute(it) } } == true,
                             onClick = { goTop(t.route) },
-                            icon = { Icon(t.icon(), contentDescription = null) },
+                            icon = {
+                                if (t.route == MoreRoute && reviewCount > 0) {
+                                    BadgedBox(badge = { Badge { Text(reviewCount.toString()) } }) { Icon(t.icon(), contentDescription = null) }
+                                } else Icon(t.icon(), contentDescription = null)
+                            },
                             label = { Text(stringResource(t.label)) },
                         )
                     }
@@ -187,10 +200,14 @@ fun MainScaffold(prefs: UserPrefs, launch: LaunchEvent? = null) {
                             onDuplicateTx = duplicateTx,
                             onDeleteTx = deleteTx,
                             onOpenAccounts = { goTop(AccountsRoute) },
-                            onOpenSettings = { nav.navigate(SettingsRoute) },
-                            onOpenCategories = { nav.navigate(CategoriesRoute) },
+                            // More's screens open in the More tab, so the bar and the back stack agree.
+                            onOpenSettings = { goTop(MoreRoute); nav.navigate(SettingsRoute) },
+                            onOpenCategories = { goTop(MoreRoute); nav.navigate(CategoriesRoute) },
                             onOpenSearch = { nav.navigate(SearchRoute) },
                             onOpenBudget = { nav.navigate(BudgetEditRoute()) },
+                            onOpenDetection = { goTop(MoreRoute); nav.navigate(DetectionSettingsRoute) },
+                            reviewCount = reviewCount,
+                            onOpenReview = { goTop(MoreRoute); nav.navigate(ReviewRoute) },
                         )
                     }
                     composable<AccountsRoute> {
@@ -263,6 +280,21 @@ fun MainScaffold(prefs: UserPrefs, launch: LaunchEvent? = null) {
                             onProjects = { if (projectsTab) goTop(ProjectsRoute) else nav.navigate(ProjectsRoute) },
                             onLending = { nav.navigate(LendingRoute) },
                             onHabits = { nav.navigate(HabitsRoute) },
+                            onReview = { nav.navigate(ReviewRoute) },
+                            reviewCount = reviewCount,
+                        )
+                    }
+                    composable<ReviewRoute> {
+                        ReviewScreen(
+                            onBack = { nav.popBackStack() },
+                            onEdit = { addVm.open(AddRequest(detectionId = it)) },
+                            onSettings = { nav.navigate(DetectionSettingsRoute) },
+                        )
+                    }
+                    composable<DetectionSettingsRoute> {
+                        DetectionSettingsScreen(
+                            onBack = { nav.popBackStack() },
+                            onReview = { nav.navigate(ReviewRoute) { popUpTo<DetectionSettingsRoute> { inclusive = true } } },
                         )
                     }
                     composable<ProjectsRoute> {
@@ -324,6 +356,7 @@ fun MainScaffold(prefs: UserPrefs, launch: LaunchEvent? = null) {
                             onBack = { nav.popBackStack() },
                             onCategories = { nav.navigate(CategoriesRoute) },
                             onProjects = { if (projectsTab) goTop(ProjectsRoute) else nav.navigate(ProjectsRoute) },
+                            onDetection = { nav.navigate(DetectionSettingsRoute) },
                         )
                     }
                     composable<SearchRoute> { SearchScreen(onBack = { nav.popBackStack() }, onOpenTx = openTx) }

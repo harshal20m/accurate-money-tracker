@@ -1,8 +1,33 @@
 package com.androidwalesir.accuratemoneytracker.data.db
 
 import androidx.room.migration.Migration
+import androidx.sqlite.db.SupportSQLiteDatabase
 
-/** All schema migrations, in order. Add MIGRATION_1_2 etc. here and register them in [ALL]. */
+/** All schema migrations, in order. Register each in [ALL] and add a step to MigrationTest. */
 object Migrations {
-    val ALL: Array<Migration> = emptyArray()
+
+    /** v2 (Phase 5): detected_transactions for the auto-detection review inbox. */
+    val MIGRATION_1_2 = object : Migration(1, 2) {
+        override fun migrate(db: SupportSQLiteDatabase) {
+            db.execSQL(
+                "CREATE TABLE IF NOT EXISTS `detected_transactions` (`id` INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL, " +
+                    "`source` TEXT NOT NULL, `textHash` TEXT NOT NULL, `sender` TEXT, `type` TEXT NOT NULL, " +
+                    "`amountMinor` INTEGER NOT NULL, `currency` TEXT NOT NULL, `last4` TEXT, `merchant` TEXT, `paymentMode` TEXT, " +
+                    "`accountId` INTEGER, `toAccountId` INTEGER, `categoryId` INTEGER, `projectId` INTEGER, " +
+                    "`confidence` INTEGER NOT NULL, `status` TEXT NOT NULL, `duplicateOfTxId` INTEGER, `transactionId` INTEGER, " +
+                    "`receivedAt` INTEGER NOT NULL, `zoneId` TEXT NOT NULL, `localDate` INTEGER NOT NULL, `handledAt` INTEGER, " +
+                    "FOREIGN KEY(`accountId`) REFERENCES `accounts`(`id`) ON UPDATE NO ACTION ON DELETE SET NULL , " +
+                    "FOREIGN KEY(`toAccountId`) REFERENCES `accounts`(`id`) ON UPDATE NO ACTION ON DELETE SET NULL , " +
+                    "FOREIGN KEY(`categoryId`) REFERENCES `categories`(`id`) ON UPDATE NO ACTION ON DELETE SET NULL , " +
+                    "FOREIGN KEY(`projectId`) REFERENCES `projects`(`id`) ON UPDATE NO ACTION ON DELETE SET NULL , " +
+                    "FOREIGN KEY(`transactionId`) REFERENCES `transactions`(`id`) ON UPDATE NO ACTION ON DELETE SET NULL )"
+            )
+            db.execSQL("CREATE UNIQUE INDEX IF NOT EXISTS `index_detected_transactions_textHash` ON `detected_transactions` (`textHash`)")
+            for (col in listOf("status", "accountId", "toAccountId", "categoryId", "projectId", "transactionId")) {
+                db.execSQL("CREATE INDEX IF NOT EXISTS `index_detected_transactions_$col` ON `detected_transactions` (`$col`)")
+            }
+        }
+    }
+
+    val ALL: Array<Migration> = arrayOf(MIGRATION_1_2)
 }

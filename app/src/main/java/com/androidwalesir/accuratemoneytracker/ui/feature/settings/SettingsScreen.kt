@@ -50,7 +50,7 @@ import java.time.format.TextStyle
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun SettingsScreen(onBack: () -> Unit, onCategories: () -> Unit, onProjects: () -> Unit, vm: SettingsViewModel = hiltViewModel()) {
+fun SettingsScreen(onBack: () -> Unit, onCategories: () -> Unit, onProjects: () -> Unit, onDetection: () -> Unit, vm: SettingsViewModel = hiltViewModel()) {
     val p by vm.state.collectAsStateWithLifecycle()
     val locale = uiLocale()
     var dialog by rememberSaveable { mutableStateOf<String?>(null) }
@@ -142,6 +142,14 @@ fun SettingsScreen(onBack: () -> Unit, onCategories: () -> Unit, onProjects: () 
                 supportingContent = { Text(stringResource(R.string.settings_secure_screen_hint)) },
                 trailingContent = { Switch(checked = p.secureScreen, onCheckedChange = null) },
                 modifier = Modifier.toggleable(p.secureScreen, role = Role.Switch) { vm.setSecureScreen(it) },
+            )
+
+            SectionHeader(stringResource(R.string.settings_section_detection))
+            ValueRow(
+                stringResource(R.string.detect_settings_title),
+                stringResource(if (p.detectionEnabled) R.string.detect_state_on else R.string.detect_state_off),
+                onDetection,
+                Modifier.testTag("setting_detection"),
             )
 
             SectionHeader(stringResource(R.string.settings_section_backup))

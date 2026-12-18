@@ -9,7 +9,8 @@ The product spec is `theorder.md` and the approved Phase 0 plan is `PLAN.md`. Wo
 - Phase 2 (core tracking): done. Covers the calendar home (month/week), day sheet, add/edit sheet with keypad, transfers (incl. cross-currency), soft delete with Undo, search with filters, account detail (two-pane on expanded width), and the "Add expense" launcher shortcut.
 - Phase 3 (insights): done. Covers charts (Insights → Charts), budgets with alerts and rollover, recurring rules (auto-create or remind), weekly/monthly reports with CSV/PDF export, learned merchant→category, optional ECB reference rates, the calendar budget ring and converted net worth.
 - Phase 4 (life features): done. Covers projects, lending/borrowing, habits, three Glance widgets, Reminders/Lending notification channels, app lock, hide amounts, block screenshots, and encrypted local backup/restore.
-- Next is Phase 5.
+- Phase 5 (auto-detection): done. Covers the message parser (per-bank rules + generic fallback), notification listener (both flavors), SMS receiver (`foss` only), the Review inbox, notification Add/Edit/Ignore, dedupe, and Detection settings. DB is now version 2.
+- Next is Phase 6.
 
 ## Commands (Windows; use Git Bash or PowerShell)
 ```
@@ -58,7 +59,8 @@ The product spec is `theorder.md` and the approved Phase 0 plan is `PLAN.md`. Wo
   - Navigation uses type-safe routes in `ui/navigation/Routes.kt`, where `id = 0` means "new".
   - `NavigationSuiteScaffold` gives a bottom bar on phones and a rail on tablets. Never lock orientation.
 - **Setup checklist**: items are `SetupItem` values. Only show items whose feature exists, and add an item in the phase that builds the feature.
-- **Flavors**: `play` and `foss`. `foss` adds the `.foss` applicationId suffix. Flavor-specific code goes in `src/play` / `src/foss`, starting in Phase 5/6.
+- **Flavors**: `play` and `foss`. `foss` adds the `.foss` applicationId suffix. Flavor-specific code goes in `src/play` / `src/foss`.
+  - Keep the same class names in both source sets (e.g. `detection/SmsSupport`) so `main` compiles against either.
 - **Lint**: in composables, read locale and resources through `LocalConfiguration`/`LocalResources`, not `Locale.getDefault()` or `LocalContext.resources`.
 - **Release signing**: release builds are currently signed with the debug key. Replace this with a real upload key before any store release.
 
@@ -92,6 +94,17 @@ The product spec is `theorder.md` and the approved Phase 0 plan is `PLAN.md`. Wo
 - Backup: `backup/` (`BackupCrypto` PBKDF2-SHA256 600k → AES-256-GCM with the header as AAD; `BackupArchive` zip of JSON table dumps + prefs; `BackupManager` create/inspect/restore in one transaction with a foreign-key check). Bump `BackupArchive.FORMAT` for format changes and add `BackupMigrations` steps when the DB version moves. Prefs in `UserPrefsRepository.NOT_BACKED_UP` stay on the device.
 - Test tags: `more_projects|lending|habits`, `project_name`, `save_project`, `chip_project`, `pick_project`, `loan_add`, `loan_person`, `loan_amount`, `save_loan`, `settle_up`, `habit_name`, `save_habit`, `habit_card`, `habit_done`, `setting_app_lock`, `backup_create`, `backup_restore`.
 
+## Phase 5 structure
+- Parser: `detection/MessageParser.kt` (pure Kotlin, no Android) + `detection/BankRules.kt` (per-bank sender regex + templates with named groups `amt`/`cur`/`acct`/`mer`). Order: OTP → failed → pending/reminder → promotion → bank template (confidence 90) → generic. Fixture tests in `MessageParserTest`; add a fixture for every new bank or wording.
+- `detection/DetectionRepository.kt`: `ingest` (flag check → hash dedupe → parse → account match by last4 or the only non-cash account in that currency → learned category → active project → duplicate check ±2 h against transactions and other detections → insert → notify only PENDING). `accept` builds through `TransactionBuilder`. Handled items are deleted after 30 days by `DailyWorker`.
+- `detection/DetectionAndroid.kt`: `DetectionSources` (package allowlist + text extraction), `DetectionListenerService`, `DetectionActionReceiver` (Add/Ignore), `AndroidDetectionNotifier` (channel `detected`, id 60000+id, private on lock screen).
+- `foss` only: `src/foss/AndroidManifest.xml` (RECEIVE_SMS, telephony optional) and `SmsReceiver` (joins multipart SMS). `play` has no SMS permission (`SmsSupport.AVAILABLE = false`).
+- UI: `ui/feature/review/Review.kt` (inbox, `ReviewCountViewModel` for the More badge and calendar banner, Detection settings). The add sheet takes `AddRequest(detectionId)`; saving calls `markAccepted` and sets the transaction source.
+- Launch actions: `ACTION_OPEN_REVIEW`, `ACTION_REVIEW_DETECTION` (+ `EXTRA_DETECTION_ID`).
+- Navigation: screens listed in `moreRoutes` must be opened under the More tab (`goTop(MoreRoute)` then navigate) from other tabs, or the bar highlights More while the Calendar stack holds them.
+- Test tags: `detect_toggle`, `detect_access`, `detect_sms`, `review_item`, `review_add`, `review_edit`, `review_ignore`, `review_banner`, `more_review`, `setting_detection`.
+- Emulator testing: `adb emu sms send <sender> "<text>"`; grant the listener with `adb shell cmd notification allow_listener <pkg>/<pkg-base>.detection.DetectionListenerService`.
+
 ## Decisions log
 - Phase 1: all Phase 1–4 tables are created in Room v1. Phase 5 and 6 tables will arrive through migrations.
 - Phase 1: the account list-detail pane is deferred to Phase 2, when account detail has content (transactions).
@@ -119,3 +132,14 @@ The product spec is `theorder.md` and the approved Phase 0 plan is `PLAN.md`. Wo
 - Phase 4: Android Auto Backup excludes all app data from cloud backup and allows device-to-device transfer only.
 - Phase 4: the habit nudge is one inexact evening (~20:00) notification for habits still at risk.
 - Phase 4: widget previews use the app icon (no preview layouts yet).
+- Phase 5: DB v2 adds `detected_transactions` (`MIGRATION_1_2`); backups need no step (older archives just have no rows).
+- Phase 5: only parsed fields and a SHA-256 of the normalized text are stored, never the message.
+- Phase 5: the date is the time the message arrived, not a date parsed from the text.
+- Phase 5: the generic parser is English plus a few common German/Spanish/French/Portuguese verbs; broader language support is left to the Phase 6 AI engine.
+- Phase 5: a possible duplicate (same amount and currency, ±2 h, same last4 or account) stays in the inbox labelled, with no notification. The same text from SMS and the SMS app's notification is deduped by hash.
+- Phase 5: the account is filled only when recognised; Add (one tap) needs an account and a category, otherwise the user completes it in the sheet.
+- Phase 5: an ATM withdrawal becomes a transfer to a cash account in the same currency when one exists, else an expense.
+- Phase 5: notifications are read only from an allowlist (SMS apps, payment/bank apps, any package containing "bank").
+- Phase 5: detection prefs are device-only (not in backups).
+- Phase 5: Android 15+ hides OTP-bearing notifications from third-party listeners. A messaging-app notification bundles the whole thread, so a bank thread that recently had an OTP arrives as "Sensitive notification content hidden" and can't be read. The `foss` SMS receiver isn't affected; on `play` this lasts until the SMS declaration is approved.
+- Phase 5: `play` ships without SMS permission until Play's "SMS-based money management" declaration is filed and approved.

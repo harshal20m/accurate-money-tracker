@@ -115,6 +115,14 @@ interface TransactionDao {
     @Query("SELECT * FROM transactions WHERE id = :id")
     suspend fun get(id: Long): TransactionEntity?
 
+    /** An entry the user already has for this payment: same amount and currency, close in time. */
+    @Query(
+        """SELECT id FROM transactions WHERE isDeleted = 0 AND amountMinor = :amountMinor AND currency = :currency
+           AND dateTime BETWEEN :from AND :to AND (:accountId IS NULL OR accountId = :accountId OR toAccountId = :accountId)
+           ORDER BY ABS(dateTime - :at) LIMIT 1"""
+    )
+    suspend fun findSimilar(amountMinor: Long, currency: String, accountId: Long?, at: Long, from: Long, to: Long): Long?
+
     @Insert
     suspend fun insert(tx: TransactionEntity): Long
 

@@ -90,6 +90,10 @@ fun HomeScreen(
     onOpenCategories: () -> Unit,
     onOpenSearch: () -> Unit,
     onOpenBudget: () -> Unit,
+    onOpenDetection: () -> Unit = {},
+    /** Detected transactions waiting in the review inbox. */
+    reviewCount: Int = 0,
+    onOpenReview: () -> Unit = {},
     vm: CalendarViewModel = hiltViewModel(),
 ) {
     val settings by vm.settings.collectAsStateWithLifecycle()
@@ -175,11 +179,26 @@ fun HomeScreen(
                                 SetupItem.CATEGORIES -> onOpenCategories()
                                 SetupItem.BUDGET -> onOpenBudget()
                                 SetupItem.APP_LOCK, SetupItem.BACKUP -> onOpenSettings()
+                                SetupItem.DETECTION -> onOpenDetection()
                             }
                         },
                         onSkip = { vm.markSetupDone(it) },
                         onDismiss = { vm.dismissChecklist() },
                     )
+                }
+                if (reviewCount > 0) {
+                    androidx.compose.material3.Card(
+                        onClick = onOpenReview,
+                        modifier = Modifier.fillMaxWidth().testTag("review_banner"),
+                        colors = androidx.compose.material3.CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.tertiaryContainer),
+                    ) {
+                        Text(
+                            androidx.compose.ui.res.pluralStringResource(R.plurals.review_banner, reviewCount, reviewCount),
+                            Modifier.padding(16.dp),
+                            color = MaterialTheme.colorScheme.onTertiaryContainer,
+                            style = MaterialTheme.typography.titleSmall,
+                        )
+                    }
                 }
                 val budget by vm.budget.collectAsStateWithLifecycle()
                 val today = LocalDate.now()
@@ -298,6 +317,7 @@ private fun SetupItem.titleRes() = when (this) {
     SetupItem.BUDGET -> R.string.checklist_budget
     SetupItem.APP_LOCK -> R.string.checklist_app_lock
     SetupItem.BACKUP -> R.string.checklist_backup
+    SetupItem.DETECTION -> R.string.checklist_detection
 }
 
 /** Remaining overall monthly budget: a ring with the percentage spent and the amount left. */

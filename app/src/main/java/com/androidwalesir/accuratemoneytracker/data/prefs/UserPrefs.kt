@@ -19,7 +19,7 @@ import javax.inject.Singleton
 enum class ThemeMode { SYSTEM, LIGHT, DARK, AMOLED }
 
 /** Optional setup steps shown on the home "Finish setting up" card. */
-enum class SetupItem { ACCOUNTS, PERIODS, CATEGORIES, BUDGET, APP_LOCK, BACKUP }
+enum class SetupItem { ACCOUNTS, PERIODS, CATEGORIES, BUDGET, APP_LOCK, BACKUP, DETECTION }
 
 data class UserPrefs(
     val onboardingDone: Boolean = false,
@@ -46,6 +46,10 @@ data class UserPrefs(
     val secureScreen: Boolean = false,
     /** Epoch millis of the last local backup, 0 = never. */
     val lastBackupAt: Long = 0,
+    /** Feature flag: read bank notifications (and, in the foss flavor, SMS) to suggest transactions. */
+    val detectionEnabled: Boolean = false,
+    /** foss only: also read incoming bank SMS (needs RECEIVE_SMS). */
+    val smsEnabled: Boolean = false,
 )
 
 @Singleton
@@ -70,6 +74,8 @@ class UserPrefsRepository @Inject constructor(private val store: DataStore<Prefe
             hideAmounts = p[HIDE_AMOUNTS] ?: false,
             secureScreen = p[SECURE_SCREEN] ?: false,
             lastBackupAt = p[LAST_BACKUP] ?: 0,
+            detectionEnabled = p[DETECTION] ?: false,
+            smsEnabled = p[SMS] ?: false,
         )
     }
 
@@ -101,6 +107,8 @@ class UserPrefsRepository @Inject constructor(private val store: DataStore<Prefe
     suspend fun setHideAmounts(on: Boolean) = store.edit { it[HIDE_AMOUNTS] = on }
     suspend fun setSecureScreen(on: Boolean) = store.edit { it[SECURE_SCREEN] = on }
     suspend fun setLastBackup(at: Long) = store.edit { it[LAST_BACKUP] = at }
+    suspend fun setDetectionEnabled(on: Boolean) = store.edit { it[DETECTION] = on }
+    suspend fun setSmsEnabled(on: Boolean) = store.edit { it[SMS] = on }
 
     /** Loan reminder keys ("loanId:dueDate") already notified. */
     suspend fun sentLoanReminders(): Set<String> = store.data.first()[LOAN_REMINDERS_SENT].orEmpty()
@@ -122,7 +130,11 @@ class UserPrefsRepository @Inject constructor(private val store: DataStore<Prefe
         val NOT_BACKED_UP = setOf(
             "app_lock", "secure_screen", "last_backup_at",
             "budget_alerts_sent", "summaries_sent", "loan_reminders_sent",
+            // Detection depends on permissions granted on this device.
+            "detection_enabled", "sms_enabled",
         )
+        private val DETECTION = booleanPreferencesKey("detection_enabled")
+        private val SMS = booleanPreferencesKey("sms_enabled")
         private val ONBOARDING_DONE = booleanPreferencesKey("onboarding_done")
         private val REGION = stringPreferencesKey("region")
         private val BASE_CURRENCY = stringPreferencesKey("base_currency")
