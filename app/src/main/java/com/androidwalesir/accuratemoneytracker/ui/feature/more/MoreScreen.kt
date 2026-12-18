@@ -18,13 +18,19 @@ import com.androidwalesir.accuratemoneytracker.R
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun MoreScreen(onCategories: () -> Unit, onSettings: () -> Unit) {
+fun MoreScreen(onCategories: () -> Unit, onRecurring: () -> Unit, onSettings: () -> Unit) {
     Scaffold(topBar = { TopAppBar(title = { Text(stringResource(R.string.nav_more)) }) }) { padding ->
         Column(Modifier.padding(padding)) {
             ListItem(
                 leadingContent = { Text("🏷️") },
                 headlineContent = { Text(stringResource(R.string.categories_title)) },
                 modifier = Modifier.clickable(onClick = onCategories),
+            )
+            ListItem(
+                leadingContent = { Text("🔁") },
+                headlineContent = { Text(stringResource(R.string.recurring_title)) },
+                supportingContent = { Text(stringResource(R.string.recurring_more_hint)) },
+                modifier = Modifier.clickable(onClick = onRecurring),
             )
             ListItem(
                 leadingContent = { Icon(Icons.Filled.Settings, null) },

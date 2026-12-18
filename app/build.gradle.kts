@@ -8,6 +8,9 @@ plugins {
 }
 
 android {
+    // In-app language switching needs every language in the base APK, so no language splits.
+    bundle { language { enableSplit = false } }
+
     namespace = "com.androidwalesir.accuratemoneytracker"
     compileSdk {
         version = release(37) { minorApiLevel = 2 }
@@ -84,6 +87,10 @@ dependencies {
     implementation(libs.hilt.android)
     ksp(libs.hilt.compiler)
     implementation(libs.androidx.hilt.navigation.compose)
+    implementation(libs.androidx.work.runtime)
+    implementation(libs.androidx.hilt.work)
+    ksp(libs.androidx.hilt.compiler)
+    implementation(libs.vico.compose.m3)
     implementation(libs.room.runtime)
     implementation(libs.room.ktx)
     ksp(libs.room.compiler)
@@ -92,6 +99,7 @@ dependencies {
     implementation(libs.kotlinx.coroutines.android)
 
     testImplementation(libs.junit)
+    testImplementation(libs.androidx.work.testing)
     testImplementation(libs.robolectric)
     testImplementation(libs.androidx.test.core)
     testImplementation(libs.androidx.junit)

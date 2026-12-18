@@ -57,6 +57,10 @@ interface TransactionDao {
     @Query("$ROW_SELECT WHERE t.isDeleted = 0 AND (t.accountId = :accountId OR t.toAccountId = :accountId) ORDER BY t.localDate DESC, t.dateTime DESC, t.id DESC LIMIT :limit")
     fun observeByAccount(accountId: Long, limit: Int = 500): Flow<List<TransactionRow>>
 
+    /** Every live row in a date range, oldest first (for export; no limit). */
+    @Query("$ROW_SELECT WHERE t.isDeleted = 0 AND t.localDate BETWEEN :fromDay AND :toDay ORDER BY t.localDate, t.dateTime, t.id")
+    suspend fun rowsBetween(fromDay: Int, toDay: Int): List<TransactionRow>
+
     @RawQuery(observedEntities = [TransactionEntity::class, AccountEntity::class, CategoryEntity::class])
     fun observeRaw(query: SupportSQLiteQuery): Flow<List<TransactionRow>>
 
@@ -69,6 +73,10 @@ interface TransactionDao {
         """
     )
     fun observeRecentCategoryIds(type: TransactionType, limit: Int = 12): Flow<List<Long>>
+
+    /** Guards against creating the same recurring occurrence twice. */
+    @Query("SELECT COUNT(*) FROM transactions WHERE recurringRuleId = :ruleId AND localDate = :day AND isDeleted = 0")
+    suspend fun countForRule(ruleId: Long, day: Int): Int
 
     @Query("SELECT * FROM transactions WHERE id = :id")
     suspend fun get(id: Long): TransactionEntity?

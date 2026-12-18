@@ -60,6 +60,14 @@ import com.androidwalesir.accuratemoneytracker.ui.feature.categories.CategoriesS
 import com.androidwalesir.accuratemoneytracker.ui.feature.categories.CategoryEditScreen
 import com.androidwalesir.accuratemoneytracker.ui.feature.home.HomeScreen
 import com.androidwalesir.accuratemoneytracker.ui.feature.insights.InsightsScreen
+import com.androidwalesir.accuratemoneytracker.ui.feature.insights.InsightsTab
+import com.androidwalesir.accuratemoneytracker.ui.feature.budgets.BudgetEditScreen
+import com.androidwalesir.accuratemoneytracker.ui.feature.recurring.RecurringEditScreen
+import com.androidwalesir.accuratemoneytracker.ui.feature.recurring.RecurringListScreen
+import com.androidwalesir.accuratemoneytracker.LaunchEvent
+import com.androidwalesir.accuratemoneytracker.MainActivity
+import com.androidwalesir.accuratemoneytracker.core.time.DayKey
+import androidx.compose.runtime.mutableStateOf
 import com.androidwalesir.accuratemoneytracker.ui.feature.more.MoreScreen
 import com.androidwalesir.accuratemoneytracker.ui.feature.search.SearchScreen
 import com.androidwalesir.accuratemoneytracker.ui.feature.settings.SettingsScreen
@@ -78,17 +86,17 @@ private data class TopLevel(
 private val topLevels = listOf(
     TopLevel(CalendarRoute, CalendarRoute::class, R.string.nav_calendar, listOf(SearchRoute::class)) { rememberVectorPainter(Icons.Filled.DateRange) },
     TopLevel(AccountsRoute, AccountsRoute::class, R.string.nav_accounts, listOf(AccountDetailRoute::class, AccountEditRoute::class)) { painterResource(R.drawable.ic_wallet) },
-    TopLevel(InsightsRoute, InsightsRoute::class, R.string.nav_insights) { painterResource(R.drawable.ic_insights) },
-    TopLevel(MoreRoute, MoreRoute::class, R.string.nav_more, listOf(CategoriesRoute::class, CategoryEditRoute::class, SettingsRoute::class)) { rememberVectorPainter(Icons.Filled.Menu) },
+    TopLevel(InsightsRoute, InsightsRoute::class, R.string.nav_insights, listOf(BudgetEditRoute::class)) { painterResource(R.drawable.ic_insights) },
+    TopLevel(MoreRoute, MoreRoute::class, R.string.nav_more, listOf(CategoriesRoute::class, CategoryEditRoute::class, SettingsRoute::class, RecurringRoute::class, RecurringEditRoute::class)) { rememberVectorPainter(Icons.Filled.Menu) },
 )
 
 /**
  * Bottom bar on phones, rail on tablets and foldables (Material 3 adaptive).
  * Hosts the app-wide add/edit transaction sheet and snackbar.
- * [addRequests] counts launcher-shortcut "Add expense" intents; each increment opens the sheet.
+ * [launch] is the latest shortcut/notification intent (add expense, add from a bill reminder, open budgets/reports).
  */
 @Composable
-fun MainScaffold(prefs: UserPrefs, addRequests: Int = 0) {
+fun MainScaffold(prefs: UserPrefs, launch: LaunchEvent? = null) {
     val nav = rememberNavController()
     val entry by nav.currentBackStackEntryAsState()
     val dest = entry?.destination
@@ -108,7 +116,19 @@ fun MainScaffold(prefs: UserPrefs, addRequests: Int = 0) {
     val duplicateTx: (Long) -> Unit = { addVm.open(AddRequest(duplicateOf = it)) }
     val deleteTx: (Long) -> Unit = { addVm.deleteById(it) }
 
-    LaunchedEffect(addRequests) { if (addRequests > 0) addVm.open(AddRequest()) }
+    var insightsTab by rememberSaveable { mutableStateOf(InsightsTab.CHARTS) }
+    val requestNotifications = rememberNotificationPermission()
+    LaunchedEffect(launch?.seq) {
+        val e = launch ?: return@LaunchedEffect
+        when (e.action) {
+            MainActivity.ACTION_ADD_EXPENSE -> addVm.open(AddRequest())
+            MainActivity.ACTION_ADD_FROM_RULE -> addVm.open(AddRequest(ruleId = e.ruleId, date = e.date.takeIf { it > 0 }?.let(DayKey::toDate)))
+            MainActivity.ACTION_OPEN_BUDGETS, MainActivity.ACTION_OPEN_REPORTS -> {
+                insightsTab = if (e.action == MainActivity.ACTION_OPEN_BUDGETS) InsightsTab.BUDGETS else InsightsTab.REPORTS
+                goTop(InsightsRoute)
+            }
+        }
+    }
     LaunchedEffect(Unit) {
         addVm.eventFlow.collect { e ->
             when (e) {
@@ -147,6 +167,7 @@ fun MainScaffold(prefs: UserPrefs, addRequests: Int = 0) {
                             onOpenSettings = { nav.navigate(SettingsRoute) },
                             onOpenCategories = { nav.navigate(CategoriesRoute) },
                             onOpenSearch = { nav.navigate(SearchRoute) },
+                            onOpenBudget = { nav.navigate(BudgetEditRoute()) },
                         )
                     }
                     composable<AccountsRoute> {
@@ -198,9 +219,25 @@ fun MainScaffold(prefs: UserPrefs, addRequests: Int = 0) {
                         )
                     }
                     composable<AccountEditRoute> { AccountEditScreen(onBack = { nav.popBackStack() }) }
-                    composable<InsightsRoute> { InsightsScreen() }
+                    composable<InsightsRoute> {
+                        InsightsScreen(
+                            tab = insightsTab,
+                            onTab = { insightsTab = it },
+                            onEditBudget = { id -> requestNotifications(); nav.navigate(BudgetEditRoute(id)) },
+                            onRequestNotifications = requestNotifications,
+                        )
+                    }
+                    composable<BudgetEditRoute> { BudgetEditScreen(onBack = { nav.popBackStack() }) }
+                    composable<RecurringRoute> {
+                        RecurringListScreen(onBack = { nav.popBackStack() }, onEdit = { id -> requestNotifications(); nav.navigate(RecurringEditRoute(id)) })
+                    }
+                    composable<RecurringEditRoute> { RecurringEditScreen(onBack = { nav.popBackStack() }) }
                     composable<MoreRoute> {
-                        MoreScreen(onCategories = { nav.navigate(CategoriesRoute) }, onSettings = { nav.navigate(SettingsRoute) })
+                        MoreScreen(
+                            onCategories = { nav.navigate(CategoriesRoute) },
+                            onRecurring = { nav.navigate(RecurringRoute) },
+                            onSettings = { nav.navigate(SettingsRoute) },
+                        )
                     }
                     composable<CategoriesRoute> {
                         CategoriesScreen(
@@ -225,3 +262,23 @@ fun MainScaffold(prefs: UserPrefs, addRequests: Int = 0) {
     }
 }
 
+
+/**
+ * Returns a function that asks for POST_NOTIFICATIONS (API 33+) once, in context: when the user
+ * sets up a budget, a recurring rule or the summary notification. Older APIs need no runtime permission.
+ */
+@Composable
+fun rememberNotificationPermission(): () -> Unit {
+    val context = androidx.compose.ui.platform.LocalContext.current
+    val launcher = androidx.activity.compose.rememberLauncherForActivityResult(
+        androidx.activity.result.contract.ActivityResultContracts.RequestPermission()
+    ) { }
+    return remember(context, launcher) {
+        {
+            if (android.os.Build.VERSION.SDK_INT >= 33 &&
+                androidx.core.content.ContextCompat.checkSelfPermission(context, android.Manifest.permission.POST_NOTIFICATIONS) !=
+                android.content.pm.PackageManager.PERMISSION_GRANTED
+            ) launcher.launch(android.Manifest.permission.POST_NOTIFICATIONS)
+        }
+    }
+}

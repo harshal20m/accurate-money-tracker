@@ -56,8 +56,21 @@ fun AccountsScreen(onOpen: (Long) -> Unit, onAdd: () -> Unit, selectedId: Long =
                     Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                         Text(stringResource(R.string.accounts_net_worth), style = MaterialTheme.typography.labelLarge)
                         s.netWorthBase?.let { MoneyText(it, style = MaterialTheme.typography.headlineMedium) }
-                        s.otherCurrencyTotals.forEach { MoneyText(it, style = MaterialTheme.typography.bodyMedium) }
-                        if (s.otherCurrencyTotals.isNotEmpty()) {
+                        val f = com.androidwalesir.accuratemoneytracker.ui.LocalFormatting.current.money
+                        s.otherCurrencyTotals.forEachIndexed { i, m ->
+                            val conv = s.otherConverted.getOrNull(i)
+                            Text(
+                                f.format(m) + (conv?.let { "  ≈ " + f.format(it) } ?: ""),
+                                style = MaterialTheme.typography.bodyMedium,
+                            )
+                        }
+                        val total = s.netWorthConverted
+                        if (total != null && s.fxDate != null) {
+                            Text(
+                                stringResource(R.string.accounts_converted_total, f.format(total), s.fxDate.toString()),
+                                style = MaterialTheme.typography.bodyMedium,
+                            )
+                        } else if (s.otherCurrencyTotals.isNotEmpty()) {
                             Text(stringResource(R.string.accounts_other_currencies_note), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                         }
                     }

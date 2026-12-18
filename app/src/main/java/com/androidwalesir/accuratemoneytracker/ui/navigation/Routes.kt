@@ -13,3 +13,6 @@ import kotlinx.serialization.Serializable
 @Serializable data object SettingsRoute
 @Serializable data class AccountDetailRoute(val id: Long)
 @Serializable data object SearchRoute
+@Serializable data class BudgetEditRoute(val id: Long = 0)
+@Serializable data object RecurringRoute
+@Serializable data class RecurringEditRoute(val id: Long = 0)

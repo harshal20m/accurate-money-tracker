@@ -1,0 +1,102 @@
+package com.androidwalesir.accuratemoneytracker.work
+
+import android.content.Context
+import androidx.hilt.work.HiltWorker
+import androidx.work.BackoffPolicy
+import androidx.work.Constraints
+import androidx.work.CoroutineWorker
+import androidx.work.ExistingPeriodicWorkPolicy
+import androidx.work.ExistingWorkPolicy
+import androidx.work.NetworkType
+import androidx.work.OneTimeWorkRequestBuilder
+import androidx.work.PeriodicWorkRequestBuilder
+import androidx.work.WorkManager
+import androidx.work.WorkerParameters
+import com.androidwalesir.accuratemoneytracker.data.repo.FxRepository
+import dagger.assisted.Assisted
+import dagger.assisted.AssistedInject
+import dagger.hilt.android.qualifiers.ApplicationContext
+import java.io.IOException
+import java.util.concurrent.TimeUnit
+import javax.inject.Inject
+import javax.inject.Singleton
+
+/** Recurring entries, budget alerts and summaries. Runs daily and once at app start. */
+@HiltWorker
+class DailyWorker @AssistedInject constructor(
+    @Assisted context: Context,
+    @Assisted params: WorkerParameters,
+    private val tasks: BackgroundTasks,
+) : CoroutineWorker(context, params) {
+    override suspend fun doWork(): Result = runCatching { tasks.runDaily() }.fold({ Result.success() }, { Result.retry() })
+}
+
+/** Checks budgets after a transaction is saved. */
+@HiltWorker
+class BudgetCheckWorker @AssistedInject constructor(
+    @Assisted context: Context,
+    @Assisted params: WorkerParameters,
+    private val tasks: BackgroundTasks,
+) : CoroutineWorker(context, params) {
+    override suspend fun doWork(): Result = runCatching { tasks.checkBudgets() }.fold({ Result.success() }, { Result.failure() })
+}
+
+/** Refreshes the optional ECB reference rates (only scheduled while the setting is on). */
+@HiltWorker
+class FxRatesWorker @AssistedInject constructor(
+    @Assisted context: Context,
+    @Assisted params: WorkerParameters,
+    private val fx: FxRepository,
+) : CoroutineWorker(context, params) {
+    override suspend fun doWork(): Result = try {
+        fx.refresh(); Result.success()
+    } catch (e: IOException) {
+        android.util.Log.w("FxRatesWorker", "Reference rate refresh failed", e)
+        if (runAttemptCount < 3) Result.retry() else Result.failure()
+    }
+}
+
+/** All WorkManager scheduling in one place. Inexact, battery-friendly; no exact alarms. */
+@Singleton
+class WorkScheduler @Inject constructor(@ApplicationContext private val context: Context) {
+    private val wm get() = WorkManager.getInstance(context)
+
+    fun onAppStart() {
+        wm.enqueueUniquePeriodicWork(
+            "daily", ExistingPeriodicWorkPolicy.KEEP,
+            PeriodicWorkRequestBuilder<DailyWorker>(1, TimeUnit.DAYS).build(),
+        )
+        // Also catch up now, so recurring entries due today appear when the app opens.
+        wm.enqueueUniqueWork("daily-now", ExistingWorkPolicy.REPLACE, OneTimeWorkRequestBuilder<DailyWorker>().build())
+    }
+
+    fun checkBudgetsSoon() {
+        wm.enqueueUniqueWork(
+            "budget-check", ExistingWorkPolicy.REPLACE,
+            OneTimeWorkRequestBuilder<BudgetCheckWorker>().setInitialDelay(2, TimeUnit.SECONDS).build(),
+        )
+    }
+
+    fun setFxEnabled(on: Boolean) {
+        if (!on) {
+            wm.cancelUniqueWork("fx"); wm.cancelUniqueWork("fx-now"); return
+        }
+        val network = Constraints.Builder().setRequiredNetworkType(NetworkType.CONNECTED).build()
+        wm.enqueueUniquePeriodicWork(
+            "fx", ExistingPeriodicWorkPolicy.KEEP,
+            // KEEP: re-enabling or restarting the app doesn't trigger extra downloads. A new periodic
+            // request runs right away, so turning the setting on fetches rates once.
+            PeriodicWorkRequestBuilder<FxRatesWorker>(1, TimeUnit.DAYS).setConstraints(network)
+                .setBackoffCriteria(BackoffPolicy.EXPONENTIAL, 15, TimeUnit.MINUTES).build(),
+        )
+    }
+
+    fun refreshFxNow() {
+        val network = Constraints.Builder().setRequiredNetworkType(NetworkType.CONNECTED).build()
+        wm.enqueueUniqueWork(
+            "fx-now", ExistingWorkPolicy.REPLACE,
+            OneTimeWorkRequestBuilder<FxRatesWorker>().setConstraints(network)
+                .setBackoffCriteria(BackoffPolicy.EXPONENTIAL, 30, TimeUnit.SECONDS).build(),
+        )
+    }
+}

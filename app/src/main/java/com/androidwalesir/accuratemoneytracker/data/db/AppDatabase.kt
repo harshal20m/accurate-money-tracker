@@ -26,6 +26,11 @@ abstract class AppDatabase : RoomDatabase() {
     abstract fun categoryDao(): CategoryDao
     abstract fun transactionDao(): TransactionDao
     abstract fun tagDao(): com.androidwalesir.accuratemoneytracker.data.db.dao.TagDao
+    abstract fun statsDao(): com.androidwalesir.accuratemoneytracker.data.db.dao.StatsDao
+    abstract fun budgetDao(): com.androidwalesir.accuratemoneytracker.data.db.dao.BudgetDao
+    abstract fun recurringDao(): com.androidwalesir.accuratemoneytracker.data.db.dao.RecurringDao
+    abstract fun rateDao(): com.androidwalesir.accuratemoneytracker.data.db.dao.RateDao
+    abstract fun merchantRuleDao(): com.androidwalesir.accuratemoneytracker.data.db.dao.MerchantRuleDao
 
     companion object {
         const val NAME = "money.db"

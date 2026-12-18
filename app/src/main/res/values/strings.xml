@@ -75,13 +75,12 @@
     <string name="account_default_cash">Cash</string>
 
     <!-- Home -->
-    <string name="home_period">This period: %1$s – %2$s</string>
-    <string name="home_calendar_soon">The spending calendar is coming in the next update.</string>
     <string name="checklist_title">Finish setting up</string>
     <string name="checklist_subtitle">Optional. Skip anything you don\'t need.</string>
     <string name="checklist_dismiss">Dismiss setup checklist</string>
     <string name="checklist_accounts">Add more accounts and cards</string>
     <string name="checklist_periods">Set month start and first day of week</string>
+    <string name="checklist_budget">Set a monthly budget</string>
     <string name="checklist_categories">Review categories</string>
 
     <!-- Accounts -->
@@ -144,7 +143,6 @@
     <string name="cat_other_income">Other income</string>
 
     <!-- Insights -->
-    <string name="insights_empty">Charts, budgets and reports will appear here once you start adding transactions.</string>
 
     <!-- Settings -->
     <string name="settings_title">Settings</string>
@@ -248,4 +246,148 @@
     <string name="search_dates">Dates</string>
     <string name="search_empty">No matching transactions.</string>
     <string name="shortcut_add_expense">Add expense</string>
+    <!-- Phase 3: insights, budgets, reports, recurring -->
+    <string name="channel_budget">Budget alerts</string>
+    <string name="channel_budget_desc">When spending reaches a budget threshold</string>
+    <string name="channel_bills">Bills &amp; EMIs</string>
+    <string name="channel_bills_desc">Reminders for recurring payments</string>
+    <string name="channel_reports">Reports</string>
+    <string name="channel_reports_desc">Weekly and monthly summaries</string>
+    <string name="notif_reminder_title">%1$s is due</string>
+    <string name="notif_reminder_text">%1$s on %2$s. Tap to add it.</string>
+    <string name="notif_budget_title">%1$s: %2$d%% used</string>
+    <string name="notif_budget_left">%1$s left of %2$s</string>
+    <string name="notif_budget_over">Over budget by %1$s</string>
+    <string name="notif_summary_month">Your monthly summary</string>
+    <string name="notif_summary_week">Your weekly summary</string>
+    <string name="notif_summary_text">Spent %1$s, income %2$s.</string>
+    <string name="notif_summary_change">%1$+d%% vs the period before.</string>
+    <string name="kind_subscription">Subscription</string>
+    <string name="kind_rent">Rent</string>
+    <string name="kind_emi">EMI / loan</string>
+    <string name="kind_salary">Salary</string>
+    <string name="kind_other">Other</string>
+    <string name="insights_tab_charts">Charts</string>
+    <string name="insights_tab_budgets">Budgets</string>
+    <string name="insights_tab_reports">Reports</string>
+    <string name="insights_no_data">No transactions in this period.</string>
+    <string name="insights_by_category">By category</string>
+    <string name="insights_by_account">By account</string>
+    <string name="insights_by_payment_mode">By payment mode</string>
+    <string name="insights_not_set">Not set</string>
+    <string name="insights_top_merchants">Top merchants</string>
+    <string name="insights_range">Period</string>
+    <string name="insights_tag">Tag</string>
+    <string name="insights_any">Any</string>
+    <string name="insights_currency">Currency</string>
+    <string name="insights_all_currencies">All (in base currency)</string>
+    <string name="insights_currency_note">Only %1$s entries, at face value.</string>
+    <string name="insights_other">Other</string>
+    <string name="insights_daily">Daily spending</string>
+    <string name="insights_monthly">Monthly spending</string>
+    <string name="insights_peak">Highest: %1$s, %2$s</string>
+    <string name="insights_trend">Income vs expense, last 6 months</string>
+    <string name="insights_mom_up">Spending up %1$d%% from last month</string>
+    <string name="insights_mom_down">Spending down %1$d%% from last month</string>
+    <string name="insights_weekday">Spending by weekday</string>
+    <string name="range_this_month">This month</string>
+    <string name="range_last_month">Last month</string>
+    <string name="range_last_3_months">Last 3 months</string>
+    <string name="range_this_year">This year</string>
+    <string name="range_custom">Custom…</string>
+    <string name="budgets_empty">No budgets yet. Add one to track spending against a limit.</string>
+    <string name="budget_add">Add budget</string>
+    <string name="budget_edit">Edit budget</string>
+    <string name="budget_overall">Overall</string>
+    <string name="budget_left">%1$s left</string>
+    <string name="budget_over_by">%1$s over</string>
+    <string name="budget_rollover_applied">Includes what carried over from the last period.</string>
+    <string name="budget_for">Budget for</string>
+    <string name="budget_amount">Amount (%1$s)</string>
+    <string name="budget_amount_hint">In your base currency</string>
+    <string name="budget_period">Period</string>
+    <string name="budget_dates">Dates</string>
+    <string name="budget_choose_dates">Choose dates</string>
+    <string name="budget_rollover">Roll over</string>
+    <string name="budget_rollover_hint">Carry what\'s left (or overspent) into the next period</string>
+    <string name="budget_alerts">Alerts</string>
+    <string name="budget_alerts_hint">Get a notification when spending reaches:</string>
+    <string name="budget_delete_title">Delete this budget?</string>
+    <string name="budget_monthly_header">Monthly budget</string>
+    <string name="period_weekly">Weekly</string>
+    <string name="period_monthly">Monthly</string>
+    <string name="period_custom">Custom</string>
+    <string name="csv_date">Date</string>
+    <string name="csv_type">Type</string>
+    <string name="csv_amount">Amount</string>
+    <string name="csv_currency">Currency</string>
+    <string name="csv_base_amount">Base amount</string>
+    <string name="csv_account">Account</string>
+    <string name="csv_to_account">To account</string>
+    <string name="csv_category">Category</string>
+    <string name="csv_merchant">Merchant</string>
+    <string name="csv_note">Note</string>
+    <string name="csv_payment_mode">Payment mode</string>
+    <string name="csv_tags">Tags</string>
+    <string name="report_transactions">Transactions</string>
+    <string name="report_weekly">Weekly report</string>
+    <string name="report_monthly">Monthly report</string>
+    <string name="report_week">Week</string>
+    <string name="report_month">Month</string>
+    <string name="report_exported">Report saved</string>
+    <string name="report_export_failed">Couldn\'t save the report</string>
+    <string name="report_no_previous">No spending in the period before.</string>
+    <string name="report_vs_previous_up">Up %1$d%% from %2$s the period before</string>
+    <string name="report_vs_previous_down">Down %1$d%% from %2$s the period before</string>
+    <string name="report_top_categories">Top categories</string>
+    <string name="report_export_csv">Export CSV</string>
+    <string name="report_export_pdf">Export PDF</string>
+    <string name="report_summary_notification">Summary notification</string>
+    <string name="report_summary_notification_hint">A short summary when a week or month ends</string>
+    <string name="cal_previous">Previous period</string>
+    <string name="cal_next">Next period</string>
+    <string name="recurring_title">Recurring</string>
+    <string name="recurring_more_hint">Bills, subscriptions, EMIs and salary</string>
+    <string name="recurring_add">Add recurring</string>
+    <string name="recurring_edit">Edit recurring</string>
+    <string name="recurring_empty">No recurring payments yet.</string>
+    <string name="recurring_next">Next %1$s</string>
+    <string name="recurring_paused">Paused</string>
+    <string name="recurring_mode_auto_short">Auto</string>
+    <string name="recurring_mode_remind_short">Remind</string>
+    <string name="recurring_amount">Amount (%1$s)</string>
+    <string name="recurring_repeat">Repeat</string>
+    <string name="recurring_every">Every</string>
+    <string name="recurring_start">Starts</string>
+    <string name="recurring_ends">Ends</string>
+    <string name="recurring_end_never">Never</string>
+    <string name="recurring_end_on_date">On a date</string>
+    <string name="recurring_end_after_count">After a number of times</string>
+    <string name="recurring_times">Times</string>
+    <string name="recurring_when_due">When it\'s due</string>
+    <string name="recurring_mode_auto">Add automatically</string>
+    <string name="recurring_mode_remind">Remind me</string>
+    <string name="recurring_mode_auto_hint">The transaction is added on the due date.</string>
+    <string name="recurring_mode_remind_hint">You get a notification and add it with one tap.</string>
+    <string name="recurring_active">Active</string>
+    <string name="recurring_delete_title">Delete this recurring payment?</string>
+    <string name="recurring_delete_body">Transactions already added are kept.</string>
+    <string name="unit_days">days</string>
+    <string name="unit_weeks">weeks</string>
+    <string name="unit_months">months</string>
+    <string name="unit_years">years</string>
+    <string name="field_account">Account</string>
+    <string name="field_category">Category</string>
+    <string name="tx_rate_use_reference">Use reference rate %1$s (ECB, %2$s)</string>
+    <string name="settings_section_rates">Exchange rates</string>
+    <string name="settings_fx_online">Online reference rates</string>
+    <string name="settings_fx_online_hint">Downloads daily ECB rates to show converted totals and suggest a rate. Your data never leaves the device.</string>
+    <string name="settings_fx_updated">Rates updated (tap to refresh)</string>
+    <string name="accounts_converted_total">≈ %1$s in total at reference rates (%2$s)</string>
+    <string name="settings_fx_never">Not downloaded yet</string>
+    <plurals name="every_n_days"><item quantity="one">Every day</item><item quantity="other">Every %d days</item></plurals>
+    <plurals name="every_n_weeks"><item quantity="one">Every week</item><item quantity="other">Every %d weeks</item></plurals>
+    <plurals name="every_n_months"><item quantity="one">Every month</item><item quantity="other">Every %d months</item></plurals>
+    <plurals name="every_n_years"><item quantity="one">Every year</item><item quantity="other">Every %d years</item></plurals>
+    <plurals name="recurring_end_after"><item quantity="one">After %d time</item><item quantity="other">After %d times</item></plurals>
 </resources>

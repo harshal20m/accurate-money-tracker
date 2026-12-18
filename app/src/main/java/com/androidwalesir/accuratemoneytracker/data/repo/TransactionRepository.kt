@@ -2,6 +2,9 @@ package com.androidwalesir.accuratemoneytracker.data.repo
 
 import androidx.room.withTransaction
 import androidx.sqlite.db.SimpleSQLiteQuery
+import com.androidwalesir.accuratemoneytracker.data.db.dao.MerchantRuleDao
+import com.androidwalesir.accuratemoneytracker.data.db.entity.MerchantRuleEntity
+import com.androidwalesir.accuratemoneytracker.domain.InsightsCalculator
 import com.androidwalesir.accuratemoneytracker.data.db.AppDatabase
 import com.androidwalesir.accuratemoneytracker.data.db.dao.DayTotal
 import com.androidwalesir.accuratemoneytracker.data.db.dao.TagDao
@@ -35,6 +38,7 @@ class TransactionRepository @Inject constructor(
     private val db: AppDatabase,
     private val dao: TransactionDao,
     private val tags: TagDao,
+    private val merchantRules: MerchantRuleDao,
     private val clock: Clock,
 ) {
     fun observeDayTotals(fromDay: Int, toDay: Int): Flow<List<DayTotal>> = dao.observeDayTotals(fromDay, toDay)
@@ -73,6 +77,10 @@ class TransactionRepository @Inject constructor(
     suspend fun get(id: Long) = dao.get(id)
     suspend fun tagsFor(id: Long) = tags.namesFor(id)
 
+    /** Rows plus a txId → "tag1 tag2" map, for export. */
+    suspend fun exportRows(fromDay: Int, toDay: Int): Pair<List<TransactionRow>, Map<Long, String>> =
+        dao.rowsBetween(fromDay, toDay) to tags.namesBetween(fromDay, toDay).associate { it.txId to it.names }
+
     /** Inserts (id == 0) or updates, and replaces the transaction's tags. Returns the id. */
     suspend fun save(tx: TransactionEntity, tagNames: List<String> = emptyList()): Long = db.withTransaction {
         val now = clock.millis()
@@ -83,8 +91,26 @@ class TransactionRepository @Inject constructor(
             val tagId = tags.idOf(name) ?: tags.insertTag(TagEntity(name = name))
             tags.link(TransactionTagEntity(id, tagId))
         }
+        learnMerchant(tx)
         id
     }
+
+    /** Remembers merchant → category from the user's own entries (the rules engine's learned mappings). */
+    private suspend fun learnMerchant(tx: TransactionEntity) {
+        val merchant = tx.merchant?.takeIf { it.isNotBlank() } ?: return
+        val category = tx.categoryId ?: return
+        if (tx.type == TransactionType.TRANSFER) return
+        val key = InsightsCalculator.merchantKey(merchant)
+        val old = merchantRules.get(key)
+        val hits = if (old?.categoryId == category) old.hits + 1 else 1
+        merchantRules.upsert(MerchantRuleEntity(key, category, hits, clock.millis()))
+    }
+
+    /** The category last used with this merchant, if any. */
+    suspend fun suggestCategory(merchant: String): Long? =
+        merchant.takeIf { it.isNotBlank() }?.let { merchantRules.get(InsightsCalculator.merchantKey(it))?.categoryId }
+
+    suspend fun countForRule(ruleId: Long, day: Int) = dao.countForRule(ruleId, day)
 
     /** Soft delete, so it can be undone. */
     suspend fun delete(id: Long) = dao.setDeleted(id, true, clock.millis())

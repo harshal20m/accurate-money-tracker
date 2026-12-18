@@ -30,6 +30,11 @@ object  AppModule {
     @Provides fun categoryDao(db: AppDatabase) = db.categoryDao()
     @Provides fun transactionDao(db: AppDatabase) = db.transactionDao()
     @Provides fun tagDao(db: AppDatabase) = db.tagDao()
+    @Provides fun statsDao(db: AppDatabase) = db.statsDao()
+    @Provides fun budgetDao(db: AppDatabase) = db.budgetDao()
+    @Provides fun recurringDao(db: AppDatabase) = db.recurringDao()
+    @Provides fun rateDao(db: AppDatabase) = db.rateDao()
+    @Provides fun merchantRuleDao(db: AppDatabase) = db.merchantRuleDao()
 
     @Provides @Singleton
     fun dataStore(@ApplicationContext context: Context): DataStore<Preferences> =

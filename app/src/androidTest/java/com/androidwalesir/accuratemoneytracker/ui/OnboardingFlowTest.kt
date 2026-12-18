@@ -13,6 +13,7 @@ import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import com.androidwalesir.accuratemoneytracker.MainActivity
 import com.androidwalesir.accuratemoneytracker.R
+import com.androidwalesir.accuratemoneytracker.data.prefs.SetupItem
 import com.androidwalesir.accuratemoneytracker.data.db.AppDatabase
 import org.junit.Before
 import org.junit.Rule
@@ -46,8 +47,8 @@ class OnboardingFlowTest {
             compose.onNodeWithTag("onboarding_use_default").performClick()       // first account: Cash
 
             compose.waitUntilAtLeastOneExists(hasText(s(R.string.checklist_title)), 10_000)
-            // Skip all three optional items; the card disappears.
-            repeat(3) {
+            // Skip every optional item; the card disappears.
+            repeat(SetupItem.entries.size) {
                 compose.onAllNodesWithText(s(R.string.action_skip))[0].performClick()
                 compose.waitForIdle()
             }

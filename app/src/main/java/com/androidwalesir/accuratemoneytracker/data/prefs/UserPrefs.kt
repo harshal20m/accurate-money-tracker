@@ -10,6 +10,7 @@ import androidx.datastore.preferences.core.stringPreferencesKey
 import androidx.datastore.preferences.core.stringSetPreferencesKey
 import com.androidwalesir.accuratemoneytracker.core.money.CurrencyCode
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
 import java.time.DayOfWeek
 import javax.inject.Inject
@@ -18,7 +19,7 @@ import javax.inject.Singleton
 enum class ThemeMode { SYSTEM, LIGHT, DARK, AMOLED }
 
 /** Optional setup steps shown on the home "Finish setting up" card. */
-enum class SetupItem { ACCOUNTS, PERIODS, CATEGORIES }
+enum class SetupItem { ACCOUNTS, PERIODS, CATEGORIES, BUDGET }
 
 data class UserPrefs(
     val onboardingDone: Boolean = false,
@@ -33,6 +34,10 @@ data class UserPrefs(
     val setupChecklistDismissed: Boolean = false,
     val setupCompleted: Set<SetupItem> = emptySet(),
     val lastUsedAccountId: Long? = null,
+    /** Opt-in: fetch ECB reference rates (only for showing converted values and suggesting rates). */
+    val fxOnlineEnabled: Boolean = false,
+    /** Weekly and monthly summary notifications. */
+    val reportSummaryEnabled: Boolean = false,
 )
 
 @Singleton
@@ -51,6 +56,8 @@ class UserPrefsRepository @Inject constructor(private val store: DataStore<Prefe
             setupCompleted = p[SETUP_COMPLETED].orEmpty()
                 .mapNotNull { runCatching { SetupItem.valueOf(it) }.getOrNull() }.toSet(),
             lastUsedAccountId = p[LAST_ACCOUNT],
+            fxOnlineEnabled = p[FX_ONLINE] ?: false,
+            reportSummaryEnabled = p[REPORT_SUMMARY] ?: false,
         )
     }
 
@@ -75,6 +82,17 @@ class UserPrefsRepository @Inject constructor(private val store: DataStore<Prefe
     }
     suspend fun setLastUsedAccount(id: Long) = store.edit { it[LAST_ACCOUNT] = id }
 
+    suspend fun setFxOnline(on: Boolean) = store.edit { it[FX_ONLINE] = on }
+    suspend fun setReportSummary(on: Boolean) = store.edit { it[REPORT_SUMMARY] = on }
+
+    /** Budget alert keys ("budgetId:periodStart:threshold") already notified, so each fires once per period. */
+    suspend fun sentBudgetAlerts(): Set<String> = store.data.first()[BUDGET_ALERTS_SENT].orEmpty()
+    suspend fun setSentBudgetAlerts(keys: Set<String>) = store.edit { it[BUDGET_ALERTS_SENT] = keys }
+
+    /** Last summary period sent, e.g. "W20261214" or "M20261201". */
+    suspend fun sentSummaries(): Set<String> = store.data.first()[SUMMARIES_SENT].orEmpty()
+    suspend fun setSentSummaries(keys: Set<String>) = store.edit { it[SUMMARIES_SENT] = keys }
+
     private companion object {
         val ONBOARDING_DONE = booleanPreferencesKey("onboarding_done")
         val REGION = stringPreferencesKey("region")
@@ -86,5 +104,9 @@ class UserPrefsRepository @Inject constructor(private val store: DataStore<Prefe
         val CHECKLIST_DISMISSED = booleanPreferencesKey("setup_checklist_dismissed")
         val SETUP_COMPLETED = stringSetPreferencesKey("setup_completed")
         val LAST_ACCOUNT = longPreferencesKey("last_used_account")
+        val FX_ONLINE = booleanPreferencesKey("fx_online_enabled")
+        val REPORT_SUMMARY = booleanPreferencesKey("report_summary_enabled")
+        val BUDGET_ALERTS_SENT = stringSetPreferencesKey("budget_alerts_sent")
+        val SUMMARIES_SENT = stringSetPreferencesKey("summaries_sent")
     }
 }

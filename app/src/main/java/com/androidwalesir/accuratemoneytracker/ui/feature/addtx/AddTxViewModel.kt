@@ -36,6 +36,12 @@ import kotlinx.coroutines.flow.receiveAsFlow
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.delay
+import com.androidwalesir.accuratemoneytracker.data.repo.FxRepository
+import com.androidwalesir.accuratemoneytracker.data.repo.RecurringRepository
+import com.androidwalesir.accuratemoneytracker.domain.FxRates
+import com.androidwalesir.accuratemoneytracker.work.WorkScheduler
 import java.math.BigDecimal
 import java.math.RoundingMode
 import java.time.Clock
@@ -54,6 +60,8 @@ data class AddRequest(
     val accountId: Long? = null,
     /** Copy this transaction into a new one dated today. */
     val duplicateOf: Long = 0,
+    /** Prefill from a recurring rule (a bill reminder tap). */
+    val ruleId: Long = 0,
 )
 
 data class AddTxForm(
@@ -85,6 +93,8 @@ data class AddTxRefs(
     val categories: List<CategoryEntity> = emptyList(),
     val baseCurrency: CurrencyCode? = null,
     val paymentModes: List<String> = emptyList(),
+    /** Optional ECB reference rates, only to suggest a rate; null when the setting is off. */
+    val fx: FxRates? = null,
 )
 
 sealed interface AddTxEvent {
@@ -98,8 +108,12 @@ class AddTxViewModel @Inject constructor(
     private val accountRepo: AccountRepository,
     private val categoryRepo: CategoryRepository,
     private val prefs: UserPrefsRepository,
+    private val recurring: RecurringRepository,
+    private val scheduler: WorkScheduler,
+    fx: FxRepository,
     private val clock: Clock,
 ) : ViewModel() {
+    private var suggestJob: Job? = null
 
     private val _form = MutableStateFlow(AddTxForm())
     val form = _form.asStateFlow()
@@ -124,8 +138,9 @@ class AddTxViewModel @Inject constructor(
             }
         },
         prefs.prefs,
-    ) { accounts, cats, p ->
-        AddTxRefs(accounts, cats, p.baseCurrency, RegionDefaults.paymentModesFor(p.region))
+        fx.latest,
+    ) { accounts, cats, p, rates ->
+        AddTxRefs(accounts, cats, p.baseCurrency, RegionDefaults.paymentModesFor(p.region), rates)
     }.stateIn(viewModelScope, SharingStarted.Eagerly, AddTxRefs())
 
     fun open(req: AddRequest) {
@@ -138,7 +153,20 @@ class AddTxViewModel @Inject constructor(
                 ?: accounts.firstOrNull()?.id ?: 0
             val sourceId = if (req.txId != 0L) req.txId else req.duplicateOf
             val src = if (sourceId != 0L) txRepo.get(sourceId) else null
-            _form.value = if (src != null) {
+            val rule = if (req.ruleId != 0L) recurring.get(req.ruleId) else null
+            _form.value = if (rule != null) {
+                AddTxForm(
+                    visible = true, ready = true,
+                    type = rule.type,
+                    expr = plain(Money(rule.amountMinor, CurrencyCode(rule.currency))),
+                    accountId = rule.accountId.takeIf { id -> accounts.any { it.id == id } } ?: defaultAccount,
+                    categoryId = rule.categoryId,
+                    date = req.date ?: LocalDate.now(clock),
+                    note = rule.note.orEmpty(),
+                    merchant = rule.merchant.orEmpty(),
+                    showMore = !rule.note.isNullOrEmpty() || !rule.merchant.isNullOrEmpty(),
+                )
+            } else if (src != null) {
                 val editing = req.txId != 0L
                 val zoned = Instant.ofEpochMilli(src.dateTime).atZone(ZoneId.of(src.zoneId))
                 val toCurrency = src.toAccountId?.let { accountRepo.get(it) }?.currency?.let(::CurrencyCode)
@@ -181,6 +209,19 @@ class AddTxViewModel @Inject constructor(
             categoryId = if (t == it.type) it.categoryId else null,
             toAccountId = if (t == TransactionType.TRANSFER) it.toAccountId else null,
         )
+    }
+
+    /** Merchant typed: if no category is chosen yet, pick the one learned for this merchant. */
+    fun setMerchant(v: String) {
+        update { it.copy(merchant = v) }
+        suggestJob?.cancel()
+        if (_form.value.categoryId != null || v.isBlank() || _form.value.type == TransactionType.TRANSFER) return
+        suggestJob = viewModelScope.launch {
+            delay(300)
+            val id = txRepo.suggestCategory(v) ?: return@launch
+            if (refs.value.categories.none { it.id == id }) return@launch // other type or archived
+            _form.update { if (it.categoryId == null && it.merchant == v) it.copy(categoryId = id) else it }
+        }
     }
 
     fun currencyOf(accountId: Long?): CurrencyCode? =
@@ -268,6 +309,7 @@ class AddTxViewModel @Inject constructor(
                 viewModelScope.launch {
                     txRepo.save(r.entity, f.tagsText.split(','))
                     prefs.setLastUsedAccount(f.accountId)
+                    scheduler.checkBudgetsSoon()
                 }
             }
         }

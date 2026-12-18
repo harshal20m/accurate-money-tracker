@@ -12,11 +12,25 @@ import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 import java.time.DayOfWeek
+import com.androidwalesir.accuratemoneytracker.data.repo.FxRepository
+import com.androidwalesir.accuratemoneytracker.work.WorkScheduler
+import kotlinx.coroutines.flow.map
 import javax.inject.Inject
 
 @HiltViewModel
-class SettingsViewModel @Inject constructor(private val prefs: UserPrefsRepository) : ViewModel() {
+class SettingsViewModel @Inject constructor(
+    private val prefs: UserPrefsRepository,
+    fx: FxRepository,
+    private val scheduler: WorkScheduler,
+) : ViewModel() {
     val state = prefs.prefs.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), UserPrefs())
+
+    /** Date of the stored reference rates, or null if none yet (or the setting is off). */
+    val fxDate = fx.latest.map { it?.date }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), null)
+
+    // App observes this setting and schedules/cancels the daily refresh.
+    fun setFxOnline(on: Boolean) = launch { prefs.setFxOnline(on) }
+    fun refreshFx() = scheduler.refreshFxNow()
 
     fun setRegion(r: String) = launch { prefs.setRegion(r) }
     fun setBaseCurrency(c: CurrencyCode) = launch { prefs.setBaseCurrency(c) }

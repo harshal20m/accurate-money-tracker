@@ -1,0 +1,74 @@
+package com.androidwalesir.accuratemoneytracker.notification
+
+import android.Manifest
+import android.app.NotificationChannel
+import android.app.NotificationManager
+import android.app.PendingIntent
+import android.content.Context
+import android.content.Intent
+import android.content.pm.PackageManager
+import android.os.Build
+import androidx.core.app.NotificationCompat
+import androidx.core.app.NotificationManagerCompat
+import androidx.core.content.ContextCompat
+import com.androidwalesir.accuratemoneytracker.MainActivity
+import com.androidwalesir.accuratemoneytracker.R
+
+/** Notification channels (created once at startup) and a permission-aware post helper. */
+object Notifications {
+    const val CH_BUDGET = "budget_alerts"
+    const val CH_BILLS = "bills"
+    const val CH_REPORTS = "reports"
+
+    // Notification ids: one slot per kind and entity.
+    fun budgetId(budgetId: Long) = 10_000 + budgetId.toInt()
+    fun ruleId(ruleId: Long) = 20_000 + ruleId.toInt()
+    const val SUMMARY_ID = 30_000
+
+    fun createChannels(context: Context) {
+        val nm = context.getSystemService(NotificationManager::class.java)
+        nm.createNotificationChannels(
+            listOf(
+                NotificationChannel(CH_BUDGET, context.getString(R.string.channel_budget), NotificationManager.IMPORTANCE_DEFAULT)
+                    .apply { description = context.getString(R.string.channel_budget_desc) },
+                NotificationChannel(CH_BILLS, context.getString(R.string.channel_bills), NotificationManager.IMPORTANCE_DEFAULT)
+                    .apply { description = context.getString(R.string.channel_bills_desc) },
+                NotificationChannel(CH_REPORTS, context.getString(R.string.channel_reports), NotificationManager.IMPORTANCE_LOW)
+                    .apply { description = context.getString(R.string.channel_reports_desc) },
+            )
+        )
+    }
+
+    fun canPost(context: Context): Boolean =
+        (Build.VERSION.SDK_INT < 33 ||
+            ContextCompat.checkSelfPermission(context, Manifest.permission.POST_NOTIFICATIONS) == PackageManager.PERMISSION_GRANTED) &&
+            NotificationManagerCompat.from(context).areNotificationsEnabled()
+
+    /** An intent that opens the app and is handled by [MainActivity] (see its ACTION_* constants). */
+    fun openApp(context: Context, action: String, requestCode: Int, extras: Intent.() -> Unit = {}): PendingIntent =
+        PendingIntent.getActivity(
+            context,
+            requestCode,
+            Intent(context, MainActivity::class.java).setAction(action).apply(extras)
+                .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_SINGLE_TOP),
+            PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT,
+        )
+
+    /** Posts if allowed; silently does nothing when the user hasn't granted notifications. */
+    fun post(context: Context, id: Int, channel: String, title: String, text: String, tap: PendingIntent) {
+        if (!canPost(context)) return
+        val n = NotificationCompat.Builder(context, channel)
+            .setSmallIcon(R.drawable.ic_stat_money)
+            .setContentTitle(title)
+            .setContentText(text)
+            .setStyle(NotificationCompat.BigTextStyle().bigText(text))
+            .setContentIntent(tap)
+            .setAutoCancel(true)
+            .build()
+        try {
+            NotificationManagerCompat.from(context).notify(id, n)
+        } catch (_: SecurityException) {
+            // Permission revoked between the check and the call.
+        }
+    }
+}

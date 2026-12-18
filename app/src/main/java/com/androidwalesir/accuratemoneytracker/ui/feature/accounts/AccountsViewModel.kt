@@ -25,6 +25,7 @@ import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
+import com.androidwalesir.accuratemoneytracker.data.repo.FxRepository
 import javax.inject.Inject
 
 data class AccountsUiState(
@@ -35,6 +36,11 @@ data class AccountsUiState(
     val netWorthBase: Money? = null,
     /** Per-currency totals for accounts in other currencies (converted totals come with FX rates later). */
     val otherCurrencyTotals: List<Money> = emptyList(),
+    /** Each other-currency total converted at reference rates (null where no rate). Display only. */
+    val otherConverted: List<Money?> = emptyList(),
+    /** Base total plus all others converted, when every currency has a reference rate. */
+    val netWorthConverted: Money? = null,
+    val fxDate: java.time.LocalDate? = null,
     val showArchived: Boolean = false,
 )
 
@@ -42,6 +48,7 @@ data class AccountsUiState(
 class AccountsViewModel @Inject constructor(
     private val repo: AccountRepository,
     prefs: UserPrefsRepository,
+    fx: FxRepository,
 ) : ViewModel() {
     private val showArchived = MutableStateFlow(false)
 
@@ -49,11 +56,15 @@ class AccountsViewModel @Inject constructor(
         showArchived.flatMapLatest { repo.observeWithBalances(it) },
         prefs.prefs,
         showArchived,
-    ) { list, p, archived ->
+        fx.latest,
+    ) { list, p, archived, rates ->
         val base = p.baseCurrency
         val active = list.filterNot { it.account.isArchived }
         val byCurrency = active.groupBy { it.account.currency }
             .map { (code, items) -> Money(items.sumOf { it.balanceMinor }, CurrencyCode(code)) }
+        val others = byCurrency.filter { it.currency != base }.sortedBy { it.currency.code }
+        val baseTotal = base?.let { b -> byCurrency.firstOrNull { it.currency == b } ?: Money.zero(b) }
+        val converted = others.map { m -> if (base != null) rates?.convert(m, base) else null }
         AccountsUiState(
             loading = false,
             accounts = list,
@@ -61,6 +72,10 @@ class AccountsViewModel @Inject constructor(
             netWorthBase = base?.let { b -> byCurrency.firstOrNull { it.currency == b } ?: Money.zero(b) },
             otherCurrencyTotals = byCurrency.filter { it.currency != base }.sortedBy { it.currency.code },
             showArchived = archived,
+            otherConverted = converted,
+            netWorthConverted = if (baseTotal != null && others.isNotEmpty() && converted.all { it != null })
+                converted.fold(baseTotal) { acc, m -> acc + m!! } else null,
+            fxDate = rates?.date,
         )
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), AccountsUiState())
 

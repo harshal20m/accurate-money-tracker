@@ -28,14 +28,17 @@ import com.androidwalesir.accuratemoneytracker.ui.theme.AppTheme
 import com.androidwalesir.accuratemoneytracker.ui.uiLocale
 import dagger.hilt.android.AndroidEntryPoint
 
+/** A shortcut or notification tap for the UI to act on once. */
+data class LaunchEvent(val seq: Int, val action: String, val ruleId: Long = 0, val date: Int = 0)
+
 // AppCompatActivity (not ComponentActivity) so AppCompatDelegate per-app language works on API 29–32.
 @AndroidEntryPoint
 class MainActivity : AppCompatActivity() {
 
     private val viewModel: AppViewModel by viewModels()
 
-    /** Incremented for each "Add expense" launcher-shortcut intent. */
-    private val addRequests = MutableStateFlow(0)
+    /** The latest shortcut/notification intent to act on; [LaunchEvent.seq] makes repeats distinct. */
+    private val launchEvents = MutableStateFlow<LaunchEvent?>(null)
 
     override fun onCreate(savedInstanceState: Bundle?) {
         installSplashScreen().setKeepOnScreenCondition { viewModel.state.value is AppUiState.Loading }
@@ -46,12 +49,12 @@ class MainActivity : AppCompatActivity() {
         setContent {
             val state by viewModel.state.collectAsStateWithLifecycle()
             val ready = state as? AppUiState.Ready ?: return@setContent
-            val adds by addRequests.collectAsStateWithLifecycle()
+            val launch by launchEvents.collectAsStateWithLifecycle()
             AppTheme(mode = ready.prefs.theme, dynamicColor = ready.prefs.dynamicColor) {
                 val formatting = Formatting(formattingLocale(uiLocale(), ready.prefs.region))
                 CompositionLocalProvider(LocalFormatting provides formatting) {
                     // Exposes testTags as resource ids for UI Automator / accessibility tooling.
-                    Box(Modifier.semantics { testTagsAsResourceId = true }) { AppRoot(ready.prefs, adds) }
+                    Box(Modifier.semantics { testTagsAsResourceId = true }) { AppRoot(ready.prefs, launch) }
                 }
             }
         }
@@ -63,7 +66,10 @@ class MainActivity : AppCompatActivity() {
     }
 
     private fun handleIntent(intent: Intent?) {
-        if (intent?.action == ACTION_ADD_EXPENSE) addRequests.value++
+        val action = intent?.action ?: return
+        if (action !in HANDLED) return
+        val seq = (launchEvents.value?.seq ?: 0) + 1
+        launchEvents.value = LaunchEvent(seq, action, intent.getLongExtra(EXTRA_RULE_ID, 0), intent.getIntExtra(EXTRA_DATE, 0))
     }
 
     // Dynamic (not static XML) so the target package is right for both the play and foss flavors.
@@ -78,5 +84,11 @@ class MainActivity : AppCompatActivity() {
 
     companion object {
         const val ACTION_ADD_EXPENSE = "com.androidwalesir.accuratemoneytracker.ADD_EXPENSE"
+        const val ACTION_ADD_FROM_RULE = "com.androidwalesir.accuratemoneytracker.ADD_FROM_RULE"
+        const val ACTION_OPEN_BUDGETS = "com.androidwalesir.accuratemoneytracker.OPEN_BUDGETS"
+        const val ACTION_OPEN_REPORTS = "com.androidwalesir.accuratemoneytracker.OPEN_REPORTS"
+        const val EXTRA_RULE_ID = "rule_id"
+        const val EXTRA_DATE = "date"
+        private val HANDLED = setOf(ACTION_ADD_EXPENSE, ACTION_ADD_FROM_RULE, ACTION_OPEN_BUDGETS, ACTION_OPEN_REPORTS)
     }
 }

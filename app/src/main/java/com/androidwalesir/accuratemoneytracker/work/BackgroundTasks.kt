@@ -1,0 +1,166 @@
+package com.androidwalesir.accuratemoneytracker.work
+
+import android.content.Context
+import android.content.res.Configuration
+import androidx.appcompat.app.AppCompatDelegate
+import com.androidwalesir.accuratemoneytracker.MainActivity
+import com.androidwalesir.accuratemoneytracker.R
+import com.androidwalesir.accuratemoneytracker.core.money.CurrencyCode
+import com.androidwalesir.accuratemoneytracker.core.money.Money
+import com.androidwalesir.accuratemoneytracker.core.money.MoneyFormatter
+import com.androidwalesir.accuratemoneytracker.core.time.DateRange
+import com.androidwalesir.accuratemoneytracker.core.time.DayKey
+import com.androidwalesir.accuratemoneytracker.core.time.Periods
+import com.androidwalesir.accuratemoneytracker.data.prefs.UserPrefs
+import com.androidwalesir.accuratemoneytracker.data.prefs.UserPrefsRepository
+import com.androidwalesir.accuratemoneytracker.data.repo.BudgetRepository
+import com.androidwalesir.accuratemoneytracker.data.repo.CategoryRepository
+import com.androidwalesir.accuratemoneytracker.data.repo.RecurringRepository
+import com.androidwalesir.accuratemoneytracker.data.repo.Reminder
+import com.androidwalesir.accuratemoneytracker.data.repo.StatsFilter
+import com.androidwalesir.accuratemoneytracker.data.repo.StatsRepository
+import com.androidwalesir.accuratemoneytracker.domain.BudgetMath
+import com.androidwalesir.accuratemoneytracker.domain.InsightsCalculator
+import com.androidwalesir.accuratemoneytracker.notification.Notifications
+import com.androidwalesir.accuratemoneytracker.ui.feature.categories.categoryName
+import com.androidwalesir.accuratemoneytracker.ui.formattingLocale
+import dagger.hilt.android.qualifiers.ApplicationContext
+import kotlinx.coroutines.flow.first
+import java.time.Clock
+import java.time.LocalDate
+import java.time.format.DateTimeFormatter
+import java.time.format.FormatStyle
+import java.util.Locale
+import javax.inject.Inject
+import javax.inject.Singleton
+
+/** The work the background workers do: recurring entries, budget alerts and period summaries. */
+@Singleton
+class BackgroundTasks @Inject constructor(
+    @ApplicationContext private val app: Context,
+    private val prefs: UserPrefsRepository,
+    private val recurring: RecurringRepository,
+    private val budgets: BudgetRepository,
+    private val categories: CategoryRepository,
+    private val stats: StatsRepository,
+    private val clock: Clock,
+) {
+    /** A context in the app's chosen language (AppCompat per-app locales don't reach workers on API 29–32). */
+    private fun localized(): Context {
+        val chosen = AppCompatDelegate.getApplicationLocales()[0] ?: return app
+        val config = Configuration(app.resources.configuration).apply { setLocale(chosen) }
+        return app.createConfigurationContext(config)
+    }
+
+    private fun formatter(ctx: Context, p: UserPrefs) =
+        MoneyFormatter(formattingLocale(ctx.resources.configuration.locales[0] ?: Locale.getDefault(), p.region))
+
+    suspend fun runDaily() {
+        val p = prefs.prefs.first()
+        val base = p.baseCurrency ?: return
+        if (!p.onboardingDone) return
+        postReminders(recurring.processDue(base), p)
+        checkBudgets()
+        if (p.reportSummaryEnabled) sendSummaries(p, base)
+    }
+
+    private fun postReminders(reminders: List<Reminder>, p: UserPrefs) {
+        if (reminders.isEmpty()) return
+        val ctx = localized()
+        val f = formatter(ctx, p)
+        val dateFmt = DateTimeFormatter.ofLocalizedDate(FormatStyle.MEDIUM).withLocale(ctx.resources.configuration.locales[0])
+        for ((rule, date) in reminders) {
+            val what = rule.merchant ?: rule.note ?: ctx.getString(kindLabel(rule.kind))
+            val amount = f.format(Money(rule.amountMinor, CurrencyCode(rule.currency)))
+            Notifications.post(
+                ctx, Notifications.ruleId(rule.id), Notifications.CH_BILLS,
+                ctx.getString(R.string.notif_reminder_title, what),
+                ctx.getString(R.string.notif_reminder_text, amount, dateFmt.format(date)),
+                Notifications.openApp(ctx, MainActivity.ACTION_ADD_FROM_RULE, Notifications.ruleId(rule.id)) {
+                    putExtra(MainActivity.EXTRA_RULE_ID, rule.id)
+                    putExtra(MainActivity.EXTRA_DATE, DayKey.of(date))
+                },
+            )
+        }
+    }
+
+    /** Alerts once per threshold per budget period. */
+    suspend fun checkBudgets() {
+        val p = prefs.prefs.first()
+        val base = p.baseCurrency ?: return
+        val statuses = budgets.statusesNow()
+        if (statuses.isEmpty()) return
+        val sent = prefs.sentBudgetAlerts().toMutableSet()
+        val ctx = localized()
+        val f = formatter(ctx, p)
+        var changed = false
+        for (s in statuses) {
+            val prefix = "${s.budget.id}:${s.range.startKey}:"
+            val already = sent.filter { it.startsWith(prefix) }.mapNotNull { it.removePrefix(prefix).toIntOrNull() }.toSet()
+            val threshold = BudgetMath.alertFor(s, already) ?: continue
+            sent += BudgetMath.alertKey(s, threshold)
+            changed = true
+            val name = s.budget.categoryId?.let { categories.get(it) }?.let { categoryName(it, ctx.resources) }
+                ?: ctx.getString(R.string.budget_overall)
+            val text = if (s.remainingMinor >= 0)
+                ctx.getString(R.string.notif_budget_left, f.format(Money(s.remainingMinor, base)), f.format(Money(s.limitMinor, base)))
+            else ctx.getString(R.string.notif_budget_over, f.format(Money(-s.remainingMinor, base)))
+            Notifications.post(
+                ctx, Notifications.budgetId(s.budget.id), Notifications.CH_BUDGET,
+                ctx.getString(R.string.notif_budget_title, name, s.percent),
+                text,
+                Notifications.openApp(ctx, MainActivity.ACTION_OPEN_BUDGETS, Notifications.budgetId(s.budget.id)),
+            )
+        }
+        if (changed) {
+            // Keep only keys of current periods so the set doesn't grow forever.
+            val current = statuses.map { "${it.budget.id}:${it.range.startKey}:" }
+            prefs.setSentBudgetAlerts(sent.filter { k -> current.any(k::startsWith) }.toSet())
+        }
+    }
+
+    /** On the first run of a new week/month, summarises the one that just ended. */
+    private suspend fun sendSummaries(p: UserPrefs, base: CurrencyCode) {
+        val today = LocalDate.now(clock)
+        val sent = prefs.sentSummaries().toMutableSet()
+        val firstDay = BudgetRepository.firstDay(p)
+        val lastWeek = Periods.weekContaining(today.minusWeeks(1), firstDay)
+        val lastMonth = Periods.monthContaining(Periods.monthContaining(today, p.monthStartDay).start.minusDays(1), p.monthStartDay)
+        val candidates = listOf(
+            "M${lastMonth.startKey}" to lastMonth,
+            "W${lastWeek.startKey}" to lastWeek,
+        ).filter { it.first !in sent }
+        // Only right after a period ends, not for old periods when the setting is switched on later.
+        val fresh = candidates.firstOrNull { (_, r) -> !today.isAfter(r.endInclusive.plusDays(3)) } ?: return
+        val (key, range) = fresh
+        val prev = if (key.startsWith("M")) Periods.monthContaining(range.start.minusDays(1), p.monthStartDay)
+        else DateRange(range.start.minusWeeks(1), range.start.minusDays(1))
+        val rows = stats.get(StatsFilter(DateRange(prev.start, range.endInclusive)))
+        val cur = InsightsCalculator.compute(rows, range, useBase = true)
+        val before = InsightsCalculator.perPeriod(rows, listOf(prev), useBase = true).single()
+        val ctx = localized()
+        val f = formatter(ctx, p)
+        val change = InsightsCalculator.changePercent(cur.expenseMinor, before.expenseMinor)
+        val title = ctx.getString(if (key.startsWith("M")) R.string.notif_summary_month else R.string.notif_summary_week)
+        val text = buildString {
+            append(ctx.getString(R.string.notif_summary_text, f.format(Money(cur.expenseMinor, base)), f.format(Money(cur.incomeMinor, base))))
+            if (change != null) append(" ").append(ctx.getString(R.string.notif_summary_change, change))
+        }
+        Notifications.post(
+            ctx, Notifications.SUMMARY_ID, Notifications.CH_REPORTS, title, text,
+            Notifications.openApp(ctx, MainActivity.ACTION_OPEN_REPORTS, Notifications.SUMMARY_ID),
+        )
+        sent += key
+        prefs.setSentSummaries(sent.sortedDescending().take(8).toSet())
+    }
+
+    companion object {
+        fun kindLabel(kind: com.androidwalesir.accuratemoneytracker.data.db.entity.RecurringKind) = when (kind) {
+            com.androidwalesir.accuratemoneytracker.data.db.entity.RecurringKind.SUBSCRIPTION -> R.string.kind_subscription
+            com.androidwalesir.accuratemoneytracker.data.db.entity.RecurringKind.RENT -> R.string.kind_rent
+            com.androidwalesir.accuratemoneytracker.data.db.entity.RecurringKind.EMI -> R.string.kind_emi
+            com.androidwalesir.accuratemoneytracker.data.db.entity.RecurringKind.SALARY -> R.string.kind_salary
+            com.androidwalesir.accuratemoneytracker.data.db.entity.RecurringKind.OTHER -> R.string.kind_other
+        }
+    }
+}

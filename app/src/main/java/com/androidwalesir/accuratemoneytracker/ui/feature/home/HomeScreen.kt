@@ -1,5 +1,12 @@
 package com.androidwalesir.accuratemoneytracker.ui.feature.home
 
+import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.foundation.layout.size
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.androidwalesir.accuratemoneytracker.domain.BudgetStatus
+import com.androidwalesir.accuratemoneytracker.ui.LocalFormatting
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -82,6 +89,7 @@ fun HomeScreen(
     onOpenSettings: () -> Unit,
     onOpenCategories: () -> Unit,
     onOpenSearch: () -> Unit,
+    onOpenBudget: () -> Unit,
     vm: CalendarViewModel = hiltViewModel(),
 ) {
     val settings by vm.settings.collectAsStateWithLifecycle()
@@ -165,13 +173,17 @@ fun HomeScreen(
                                 SetupItem.ACCOUNTS -> onOpenAccounts()
                                 SetupItem.PERIODS -> onOpenSettings()
                                 SetupItem.CATEGORIES -> onOpenCategories()
+                                SetupItem.BUDGET -> onOpenBudget()
                             }
                         },
                         onSkip = { vm.markSetupDone(it) },
                         onDismiss = { vm.dismissChecklist() },
                     )
                 }
-                settings.baseCurrency?.let { SummaryHeader(header, it) }
+                val budget by vm.budget.collectAsStateWithLifecycle()
+                val today = LocalDate.now()
+                val showsToday = !today.isBefore(headerFrom) && !today.isAfter(headerTo)
+                settings.baseCurrency?.let { SummaryHeader(header, it, budget?.takeIf { showsToday }) }
                 WeekdayHeader(settings.firstDayOfWeek)
 
                 if (!settings.weekMode) {
@@ -224,8 +236,9 @@ fun HomeScreen(
 }
 
 @Composable
-private fun SummaryHeader(t: RangeTotals, base: CurrencyCode) {
+private fun SummaryHeader(t: RangeTotals, base: CurrencyCode, budget: BudgetStatus?) {
     Card(Modifier.fillMaxWidth()) {
+        if (budget != null) BudgetRing(budget, base)
         Row(Modifier.fillMaxWidth().padding(16.dp), horizontalArrangement = Arrangement.SpaceBetween) {
             Stat(stringResource(R.string.cal_spent), Money(t.expenseMinor, base), expenseColor())
             Stat(stringResource(R.string.cal_income), Money(t.incomeMinor, base), incomeColor())
@@ -281,4 +294,35 @@ private fun SetupItem.titleRes() = when (this) {
     SetupItem.ACCOUNTS -> R.string.checklist_accounts
     SetupItem.PERIODS -> R.string.checklist_periods
     SetupItem.CATEGORIES -> R.string.checklist_categories
+    SetupItem.BUDGET -> R.string.checklist_budget
+}
+
+/** Remaining overall monthly budget: a ring with the percentage spent and the amount left. */
+@Composable
+private fun BudgetRing(b: BudgetStatus, base: CurrencyCode) {
+    val f = LocalFormatting.current.money
+    val over = b.remainingMinor < 0
+    val left = if (over) stringResource(R.string.budget_over_by, f.format(Money(-b.remainingMinor, base)))
+    else stringResource(R.string.budget_left, f.format(Money(b.remainingMinor, base)))
+    val color = if (over || b.percent >= 80) expenseColor() else MaterialTheme.colorScheme.primary
+    Row(
+        Modifier.fillMaxWidth().padding(start = 16.dp, end = 16.dp, top = 12.dp)
+            .semantics(mergeDescendants = true) { contentDescription = "${b.percent}%. $left" },
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Box(contentAlignment = Alignment.Center) {
+            CircularProgressIndicator(
+                progress = { b.fraction.coerceIn(0f, 1f) },
+                color = color,
+                strokeWidth = 5.dp,
+                gapSize = 0.dp,
+                modifier = Modifier.size(48.dp),
+            )
+            Text("${b.percent}%", style = MaterialTheme.typography.labelSmall)
+        }
+        Column(Modifier.padding(start = 12.dp)) {
+            Text(stringResource(R.string.budget_monthly_header), style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            Text(left, style = MaterialTheme.typography.titleSmall, color = if (over) expenseColor() else MaterialTheme.colorScheme.onSurface)
+        }
+    }
 }

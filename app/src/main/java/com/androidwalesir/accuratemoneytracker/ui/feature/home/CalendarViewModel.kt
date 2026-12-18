@@ -23,6 +23,10 @@ import kotlinx.coroutines.launch
 import java.time.DayOfWeek
 import java.time.LocalDate
 import java.time.YearMonth
+import com.androidwalesir.accuratemoneytracker.data.db.entity.BudgetPeriod
+import com.androidwalesir.accuratemoneytracker.data.repo.BudgetRepository
+import com.androidwalesir.accuratemoneytracker.domain.BudgetStatus
+import kotlinx.coroutines.flow.map
 import javax.inject.Inject
 
 data class CalendarSettings(
@@ -45,8 +49,14 @@ data class RangeTotals(
 class CalendarViewModel @Inject constructor(
     private val repo: TransactionRepository,
     private val prefs: UserPrefsRepository,
+    budgets: BudgetRepository,
 ) : ViewModel() {
     private val weekMode = MutableStateFlow(false)
+
+    /** The overall monthly budget for the current period, if one is set (header ring). */
+    val budget: StateFlow<BudgetStatus?> = budgets.observeStatuses()
+        .map { list -> list.firstOrNull { it.budget.categoryId == null && it.budget.period == BudgetPeriod.MONTHLY } }
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), null)
 
     val settings: StateFlow<CalendarSettings> = combine(prefs.prefs, weekMode) { p, w ->
         CalendarSettings(

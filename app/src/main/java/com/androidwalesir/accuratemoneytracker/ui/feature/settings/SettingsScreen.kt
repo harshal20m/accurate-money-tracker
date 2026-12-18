@@ -96,6 +96,23 @@ fun SettingsScreen(onBack: () -> Unit, onCategories: () -> Unit, vm: SettingsVie
                 )
             }
 
+            SectionHeader(stringResource(R.string.settings_section_rates))
+            val fxDate by vm.fxDate.collectAsStateWithLifecycle()
+            ListItem(
+                headlineContent = { Text(stringResource(R.string.settings_fx_online)) },
+                supportingContent = { Text(stringResource(R.string.settings_fx_online_hint)) },
+                trailingContent = { Switch(checked = p.fxOnlineEnabled, onCheckedChange = null) },
+                modifier = Modifier.toggleable(p.fxOnlineEnabled, role = Role.Switch) { vm.setFxOnline(it) },
+            )
+            if (p.fxOnlineEnabled) {
+                ValueRow(
+                    stringResource(R.string.settings_fx_updated),
+                    fxDate?.let { java.time.format.DateTimeFormatter.ofLocalizedDate(java.time.format.FormatStyle.MEDIUM).withLocale(locale).format(it) }
+                        ?: stringResource(R.string.settings_fx_never),
+                    { vm.refreshFx() },
+                )
+            }
+
             SectionHeader(stringResource(R.string.settings_section_data))
             ValueRow(stringResource(R.string.categories_title), stringResource(R.string.settings_categories_hint), onCategories)
             ValueRow(stringResource(R.string.settings_rerun_setup), stringResource(R.string.settings_rerun_setup_hint), { dialog = "rerun" })

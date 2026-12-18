@@ -34,7 +34,7 @@ class TransactionRepositoryTest {
     @Before fun setUp() = runTest {
         db = Room.inMemoryDatabaseBuilder(ApplicationProvider.getApplicationContext<Context>(), AppDatabase::class.java)
             .allowMainThreadQueries().build()
-        repo = TransactionRepository(db, db.transactionDao(), db.tagDao(), Clock.systemUTC())
+        repo = TransactionRepository(db, db.transactionDao(), db.tagDao(), db.merchantRuleDao(), Clock.systemUTC())
         fun acc(n: String, c: String) = AccountEntity(name = n, type = AccountType.BANK, currency = c, color = 0, icon = "", createdAt = 0, updatedAt = 0)
         bank = db.accountDao().insert(acc("Bank", "INR"))
         usdCash = db.accountDao().insert(acc("Dollars", "USD"))

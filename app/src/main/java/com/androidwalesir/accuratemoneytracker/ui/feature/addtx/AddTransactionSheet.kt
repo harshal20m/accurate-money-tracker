@@ -293,7 +293,7 @@ private fun MoreFields(vm: AddTxViewModel, form: AddTxForm, refs: AddTxRefs, cur
             )
             OutlinedTextField(
                 value = form.merchant,
-                onValueChange = { v -> vm.update { it.copy(merchant = v) } },
+                onValueChange = vm::setMerchant,
                 label = { Text(stringResource(R.string.tx_merchant)) },
                 singleLine = true,
                 modifier = Modifier.fillMaxWidth(),
@@ -330,7 +330,15 @@ private fun MoreFields(vm: AddTxViewModel, form: AddTxForm, refs: AddTxRefs, cur
                 value = form.rateText,
                 onValueChange = { v -> vm.update { it.copy(rateText = v) } },
                 label = { Text(stringResource(R.string.tx_rate_to_base, currency.code, base.code)) },
-                supportingText = { Text(stringResource(R.string.tx_rate_hint)) },
+                supportingText = {
+                    val suggested = refs.fx?.rate(currency, base)
+                    if (suggested != null && form.rateText.isBlank()) {
+                        val plain = suggested.setScale(4, java.math.RoundingMode.HALF_EVEN).stripTrailingZeros().toPlainString()
+                        TextButton(onClick = { vm.update { it.copy(rateText = plain) } }) {
+                            Text(stringResource(R.string.tx_rate_use_reference, plain, refs.fx.date.toString()))
+                        }
+                    } else Text(stringResource(R.string.tx_rate_hint))
+                },
                 keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
                 singleLine = true,
                 modifier = Modifier.fillMaxWidth(),

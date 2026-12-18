@@ -7,7 +7,8 @@ The product spec is `theorder.md` and the approved Phase 0 plan is `PLAN.md`. Wo
 - Phase 0 (plan): done.
 - Phase 1 (foundation): done. Covers project setup, theme, the money/currency/locale layer, Room v1, onboarding with the checklist, accounts and categories CRUD, and Settings.
 - Phase 2 (core tracking): done. Covers the calendar home (month/week), day sheet, add/edit sheet with keypad, transfers (incl. cross-currency), soft delete with Undo, search with filters, account detail (two-pane on expanded width), and the "Add expense" launcher shortcut.
-- Next is Phase 3.
+- Phase 3 (insights): done. Covers charts (Insights → Charts), budgets with alerts and rollover, recurring rules (auto-create or remind), weekly/monthly reports with CSV/PDF export, learned merchant→category, optional ECB reference rates, the calendar budget ring and converted net worth.
+- Next is Phase 4.
 
 ## Commands (Windows; use Git Bash or PowerShell)
 ```
@@ -20,6 +21,7 @@ The product spec is `theorder.md` and the approved Phase 0 plan is `PLAN.md`. Wo
 - Emulators are the AVDs `api29` (Android 10) and `api37` (Android 17).
 - Start one with `$LOCALAPPDATA/Android/Sdk/emulator/emulator.exe -avd api29 -no-window -no-snapshot`.
 - In Git Bash, `adb shell` paths need `MSYS_NO_PATHCONV=1`.
+- **Always set `ANDROID_SERIAL=emulator-5554`** before `install*`/`connected*` tasks or adb: a personal phone may be attached over wireless ADB.
 - The SDK uses the new `android` CLI (`cmdline-tools/latest/bin/android.exe sdk install <path/with/slashes>`). `sdkmanager` is deprecated.
 
 ## Toolchain (versions in gradle/libs.versions.toml)
@@ -67,6 +69,18 @@ The product spec is `theorder.md` and the approved Phase 0 plan is `PLAN.md`. Wo
 - Test tags: `fab_add`, `key_<char>`, `category_chip`, `save_tx`, `day_<yyyyMMdd>`, `day_sheet`, `day_add`, `tx_row`. `testTagsAsResourceId` is on at the root and in both sheets (sheets are separate windows), so UI Automator can find them.
 - Instrumented tests run under the Android Test Orchestrator with `clearPackageData`, because Hilt singletons keep DataStore/Room open across tests in one process.
 
+## Phase 3 structure
+- Stats: `StatsDao`/`StatsRepository` run one filtered query (`StatRow`, LEFT JOIN categories+projects, no transfers, no deleted, no `excludeFromMonthlyStats` projects). All aggregation is pure Kotlin in `domain/InsightsCalculator`, `BudgetMath`, `Recurrence` (unit-tested).
+- Charts use Vico 3.4 (`com.patrykandpatrick.vico.compose.*`, Compose-only, `rememberM3VicoTheme`). Vico has no pie chart, so the category donut is a Canvas (`insights/Charts.kt`).
+- Insights is one screen with tabs Charts | Budgets | Reports; the tab is hoisted to `MainScaffold` so notification taps can open Budgets/Reports.
+- Background: `work/Workers.kt` (Hilt workers + `WorkScheduler`), logic in `work/BackgroundTasks.kt`. `App` is the `Configuration.Provider`; the WorkManager App Startup initializer is removed in the manifest.
+  - `DailyWorker` (daily + once at app start): recurring catch-up, reminders, budget alerts, period summaries.
+  - `BudgetCheckWorker`: after each transaction or budget save.
+  - `FxRatesWorker`: daily, network-constrained, only while the setting is on.
+- Notifications: `notification/Notifications.kt` (channels budget/bills/reports). Taps reach `MainActivity` as `LaunchEvent`s (`ACTION_ADD_FROM_RULE`, `ACTION_OPEN_BUDGETS`, `ACTION_OPEN_REPORTS`). POST_NOTIFICATIONS is asked in context (`rememberNotificationPermission`).
+- Dedupe state lives in DataStore: `budget_alerts_sent` (`budgetId:periodStart:threshold`), `summaries_sent`.
+- Export: `export/Csv.kt` (RFC 4180, BOM, formula-injection guard) and `export/ReportExport.kt` (CSV + `PdfDocument`), written via SAF `CreateDocument`.
+
 ## Decisions log
 - Phase 1: all Phase 1–4 tables are created in Room v1. Phase 5 and 6 tables will arrive through migrations.
 - Phase 1: the account list-detail pane is deferred to Phase 2, when account detail has content (transactions).
@@ -77,3 +91,12 @@ The product spec is `theorder.md` and the approved Phase 0 plan is `PLAN.md`. Wo
 - Phase 2: a foreign-currency expense without a rate is saved with a null base amount. It shows "Not converted" and is left out of totals, with a note in the header. Phase 3 FX rates will fill these in.
 - Phase 2: search matches note, merchant and category name with LIKE. Text starting with `#` searches by tag. FTS is not needed at this scale.
 - Phase 2: no budget ring on the calendar header yet; that arrives with budgets in Phase 3.
+- Phase 3: no DB migration needed; budgets, recurring rules, rates and merchant rules use the v1 tables.
+- Phase 3: a recurring rule never back-fills: saving schedules from the first occurrence on or after today. Monthly/yearly rules on the 29th–31st clamp to month end.
+- Phase 3: rollover carries exactly one period (leftover or overspend), never accumulates.
+- Phase 3: a budget alert fires once per threshold per period, and only the highest new threshold (crossing 50% and 80% at once sends 80%).
+- Phase 3: reference rates are display/suggestion only. They never write `baseAmountMinor`; auto-created foreign recurring entries stay unconverted.
+- Phase 3: recurring rules require a category, because `TransactionBuilder` rejects uncategorized income/expense.
+- Phase 3: ranges over 62 days are charted by month; the 6-month trend uses budget months (`monthStartDay`).
+- Phase 3: ECB's CDN (myracloud) answered the emulators with a 503 "Security Check" page, while desktop clients got 200. Rates fail soft (retry with backoff, "Not downloaded yet"). Verify on a real device before relying on it.
+- Phase 3: on API 29 the ECB download fails TLS ("Trust anchor not found"): ecb.europa.eu chains to Sectigo Root E46, which is missing from Android 10's trust store. The fix (a network security config bundling that root for ecb.europa.eu only) is not committed, because the managed secret scanner blocks .pem files. Pending the user's decision.

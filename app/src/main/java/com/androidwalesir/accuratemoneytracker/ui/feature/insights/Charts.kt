@@ -1,0 +1,186 @@
+package com.androidwalesir.accuratemoneytracker.ui.feature.insights
+
+import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.LinearProgressIndicator
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.remember
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.lerp
+import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.dp
+import com.androidwalesir.accuratemoneytracker.core.money.CurrencyCode
+import com.androidwalesir.accuratemoneytracker.core.money.Money
+import com.androidwalesir.accuratemoneytracker.ui.LocalFormatting
+import com.patrykandpatrick.vico.compose.cartesian.CartesianChartHost
+import com.patrykandpatrick.vico.compose.cartesian.CartesianMeasuringContext
+import com.patrykandpatrick.vico.compose.cartesian.axis.Axis
+import com.patrykandpatrick.vico.compose.cartesian.axis.HorizontalAxis
+import com.patrykandpatrick.vico.compose.cartesian.axis.VerticalAxis
+import com.patrykandpatrick.vico.compose.cartesian.data.CartesianChartModelProducer
+import com.patrykandpatrick.vico.compose.cartesian.data.CartesianValueFormatter
+import com.patrykandpatrick.vico.compose.cartesian.data.columnSeries
+import com.patrykandpatrick.vico.compose.cartesian.layer.ColumnCartesianLayer
+import com.patrykandpatrick.vico.compose.cartesian.layer.rememberColumnCartesianLayer
+import com.patrykandpatrick.vico.compose.cartesian.rememberCartesianChart
+import com.patrykandpatrick.vico.compose.common.Fill
+import com.patrykandpatrick.vico.compose.common.ProvideVicoTheme
+import com.patrykandpatrick.vico.compose.common.component.rememberLineComponent
+import com.patrykandpatrick.vico.compose.m3.common.rememberM3VicoTheme
+import java.math.BigDecimal
+
+/**
+ * Vico column chart of money values (one or more series, grouped). Values are minor units in [currency];
+ * the y axis uses compact locale-aware money labels. [spoken] describes the chart for TalkBack.
+ */
+@Composable
+fun MoneyColumnChart(
+    series: List<List<Long>>,
+    colors: List<Color>,
+    currency: CurrencyCode,
+    xLabel: (Int) -> String,
+    spoken: String,
+    modifier: Modifier = Modifier,
+) {
+    if (series.isEmpty() || series.all { it.isEmpty() }) return
+    val f = LocalFormatting.current.money
+    val producer = remember { CartesianChartModelProducer() }
+    val scale = BigDecimal.TEN.pow(currency.minorUnits)
+    LaunchedEffect(series, currency) {
+        producer.runTransaction {
+            columnSeries { series.forEach { s -> series(s.map { BigDecimal.valueOf(it).divide(scale).toDouble() }) } }
+        }
+    }
+    val yFormatter = remember(currency, f) {
+        object : CartesianValueFormatter {
+            override fun format(context: CartesianMeasuringContext, value: Double, verticalAxisPosition: Axis.Position.Vertical?): CharSequence =
+                f.formatCompact(Money.ofMajor(BigDecimal.valueOf(value), currency))
+        }
+    }
+    val xFormatter = remember(xLabel) {
+        object : CartesianValueFormatter {
+            override fun format(context: CartesianMeasuringContext, value: Double, verticalAxisPosition: Axis.Position.Vertical?): CharSequence =
+                xLabel(value.toInt())
+        }
+    }
+    val columns = colors.map { c -> rememberLineComponent(fill = Fill(c), thickness = 10.dp, shape = RoundedCornerShape(4.dp)) }
+    ProvideVicoTheme(rememberM3VicoTheme()) {
+        CartesianChartHost(
+            chart = rememberCartesianChart(
+                rememberColumnCartesianLayer(ColumnCartesianLayer.ColumnProvider.series(columns)),
+                startAxis = VerticalAxis.rememberStart(valueFormatter = yFormatter),
+                bottomAxis = HorizontalAxis.rememberBottom(valueFormatter = xFormatter),
+            ),
+            modelProducer = producer,
+            modifier = modifier.fillMaxWidth().height(200.dp).clearAndSetSemantics { contentDescription = spoken },
+        )
+    }
+}
+
+/** Donut of shares, drawn directly (Vico has no pie chart). */
+@Composable
+fun Donut(values: List<Long>, colors: List<Color>, modifier: Modifier = Modifier, center: @Composable () -> Unit = {}) {
+    val total = values.sum().toFloat()
+    val track = MaterialTheme.colorScheme.surfaceContainerHighest
+    Box(modifier, contentAlignment = Alignment.Center) {
+        Canvas(Modifier.size(160.dp)) {
+            val stroke = 28.dp.toPx()
+            val inset = stroke / 2
+            val arcSize = Size(size.width - stroke, size.height - stroke)
+            if (total <= 0f) {
+                drawArc(track, 0f, 360f, false, Offset(inset, inset), arcSize, style = Stroke(stroke))
+                return@Canvas
+            }
+            var start = -90f
+            values.forEachIndexed { i, v ->
+                val sweep = v / total * 360f
+                // Small gap between segments, never more than the segment itself.
+                val gap = if (values.size > 1) minOf(1.5f, sweep / 3) else 0f
+                drawArc(colors[i % colors.size], start + gap / 2, sweep - gap, false, Offset(inset, inset), arcSize, style = Stroke(stroke, cap = StrokeCap.Butt))
+                start += sweep
+            }
+        }
+        center()
+    }
+}
+
+/** A legend/ranking row: colour dot, label, amount, share bar. */
+@Composable
+fun ShareRow(label: String, minor: Long, total: Long, currency: CurrencyCode, color: Color, modifier: Modifier = Modifier) {
+    val f = LocalFormatting.current.money
+    val money = Money(minor, currency)
+    val share = if (total > 0) minor.toFloat() / total else 0f
+    val pct = Math.round(share * 100)
+    Column(
+        modifier.fillMaxWidth().padding(vertical = 4.dp)
+            .semantics(mergeDescendants = true) { contentDescription = "$label, ${f.formatSpoken(money)}, $pct%" },
+    ) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Box(Modifier.size(10.dp).clip(CircleShape).background(color))
+            Text(label, Modifier.weight(1f).padding(start = 8.dp), maxLines = 1, overflow = TextOverflow.Ellipsis, style = MaterialTheme.typography.bodyMedium)
+            Text("$pct%", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(end = 8.dp))
+            Text(f.format(money), style = MaterialTheme.typography.bodyMedium)
+        }
+        LinearProgressIndicator(
+            progress = { share },
+            color = color,
+            drawStopIndicator = {},
+            modifier = Modifier.fillMaxWidth().padding(start = 18.dp, top = 4.dp).height(4.dp),
+        )
+    }
+}
+
+/** Seven tinted cells: spend per weekday. */
+@Composable
+fun WeekdayHeat(labels: List<String>, values: List<Long>, currency: CurrencyCode, spokenDays: List<String>) {
+    val f = LocalFormatting.current.money
+    val max = values.maxOrNull()?.takeIf { it > 0 } ?: 1
+    val scheme = MaterialTheme.colorScheme
+    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+        values.forEachIndexed { i, v ->
+            val level = v.toFloat() / max
+            val money = Money(v, currency)
+            Column(
+                Modifier.weight(1f).clip(RoundedCornerShape(10.dp))
+                    .background(if (v == 0L) scheme.surfaceContainerLow else lerp(scheme.surfaceContainerHigh, scheme.primary, 0.15f + 0.7f * level))
+                    .padding(vertical = 8.dp)
+                    .semantics(mergeDescendants = true) { contentDescription = "${spokenDays[i]}, ${f.formatSpoken(money)}" },
+                horizontalAlignment = Alignment.CenterHorizontally,
+            ) {
+                val onColor = if (level > 0.6f) scheme.onPrimary else scheme.onSurface
+                Text(labels[i], style = MaterialTheme.typography.labelMedium, color = onColor)
+                Text(f.formatCompact(money), style = MaterialTheme.typography.labelSmall, color = onColor, textAlign = TextAlign.Center, maxLines = 1)
+            }
+        }
+    }
+}
+
+/** A palette for categories without their own colour, and for ranked lists. */
+fun chartPalette(primary: Color, secondary: Color, tertiary: Color): List<Color> = listOf(
+    primary, tertiary, secondary,
+    Color(0xFFE57373), Color(0xFF64B5F6), Color(0xFFFFB74D), Color(0xFF81C784), Color(0xFFBA68C8), Color(0xFF90A4AE),
+)
