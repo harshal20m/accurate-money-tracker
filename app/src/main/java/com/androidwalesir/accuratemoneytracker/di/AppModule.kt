@@ -35,6 +35,9 @@ object  AppModule {
     @Provides fun recurringDao(db: AppDatabase) = db.recurringDao()
     @Provides fun rateDao(db: AppDatabase) = db.rateDao()
     @Provides fun merchantRuleDao(db: AppDatabase) = db.merchantRuleDao()
+    @Provides fun projectDao(db: AppDatabase) = db.projectDao()
+    @Provides fun lendDao(db: AppDatabase) = db.lendDao()
+    @Provides fun habitDao(db: AppDatabase) = db.habitDao()
 
     @Provides @Singleton
     fun dataStore(@ApplicationContext context: Context): DataStore<Preferences> =

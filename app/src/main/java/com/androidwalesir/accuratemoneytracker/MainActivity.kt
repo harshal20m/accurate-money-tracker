@@ -16,6 +16,10 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.testTagsAsResourceId
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.LaunchedEffect
+import android.view.WindowManager
+import com.androidwalesir.accuratemoneytracker.ui.AppLock
+import com.androidwalesir.accuratemoneytracker.ui.LockScreen
 import androidx.core.splashscreen.SplashScreen.Companion.installSplashScreen
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.androidwalesir.accuratemoneytracker.ui.AppRoot
@@ -50,14 +54,34 @@ class MainActivity : AppCompatActivity() {
             val state by viewModel.state.collectAsStateWithLifecycle()
             val ready = state as? AppUiState.Ready ?: return@setContent
             val launch by launchEvents.collectAsStateWithLifecycle()
+            val locked by AppLock.locked.collectAsStateWithLifecycle()
+            val secure = ready.prefs.secureScreen
+            LaunchedEffect(secure) {
+                // Blocks screenshots/screen recording and blanks the app in Recents.
+                if (secure) window.addFlags(WindowManager.LayoutParams.FLAG_SECURE)
+                else window.clearFlags(WindowManager.LayoutParams.FLAG_SECURE)
+            }
             AppTheme(mode = ready.prefs.theme, dynamicColor = ready.prefs.dynamicColor) {
-                val formatting = Formatting(formattingLocale(uiLocale(), ready.prefs.region))
+                val formatting = Formatting(formattingLocale(uiLocale(), ready.prefs.region), ready.prefs.hideAmounts)
                 CompositionLocalProvider(LocalFormatting provides formatting) {
                     // Exposes testTags as resource ids for UI Automator / accessibility tooling.
-                    Box(Modifier.semantics { testTagsAsResourceId = true }) { AppRoot(ready.prefs, launch) }
+                    Box(Modifier.semantics { testTagsAsResourceId = true }) {
+                        if (ready.prefs.appLock && locked) LockScreen() else AppRoot(ready.prefs, launch)
+                    }
                 }
             }
         }
+    }
+
+    override fun onStart() {
+        super.onStart()
+        AppLock.onStart()
+    }
+
+    override fun onStop() {
+        super.onStop()
+        // A rotation isn't "leaving the app".
+        if (!isChangingConfigurations) AppLock.onStop()
     }
 
     override fun onNewIntent(intent: Intent) {
@@ -87,8 +111,12 @@ class MainActivity : AppCompatActivity() {
         const val ACTION_ADD_FROM_RULE = "com.androidwalesir.accuratemoneytracker.ADD_FROM_RULE"
         const val ACTION_OPEN_BUDGETS = "com.androidwalesir.accuratemoneytracker.OPEN_BUDGETS"
         const val ACTION_OPEN_REPORTS = "com.androidwalesir.accuratemoneytracker.OPEN_REPORTS"
+        const val ACTION_OPEN_LENDING = "com.androidwalesir.accuratemoneytracker.OPEN_LENDING"
+        const val ACTION_OPEN_HABITS = "com.androidwalesir.accuratemoneytracker.OPEN_HABITS"
         const val EXTRA_RULE_ID = "rule_id"
         const val EXTRA_DATE = "date"
-        private val HANDLED = setOf(ACTION_ADD_EXPENSE, ACTION_ADD_FROM_RULE, ACTION_OPEN_BUDGETS, ACTION_OPEN_REPORTS)
+        private val HANDLED = setOf(
+            ACTION_ADD_EXPENSE, ACTION_ADD_FROM_RULE, ACTION_OPEN_BUDGETS, ACTION_OPEN_REPORTS, ACTION_OPEN_LENDING, ACTION_OPEN_HABITS,
+        )
     }
 }

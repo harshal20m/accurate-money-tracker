@@ -13,6 +13,8 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.LazyHorizontalGrid
 import androidx.compose.foundation.lazy.grid.items
@@ -21,6 +23,7 @@ import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.KeyboardArrowDown
 import androidx.compose.material.icons.filled.KeyboardArrowUp
@@ -31,6 +34,8 @@ import androidx.compose.material3.DatePickerDialog
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
+import androidx.compose.material3.InputChip
+import androidx.compose.material3.InputChipDefaults
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
@@ -148,6 +153,21 @@ fun AddTransactionSheet(vm: AddTxViewModel) {
                     )
                 }
                 AssistChip(onClick = { dialog = "date" }, label = { Text(dateLabel(form.date)) })
+                val project = refs.projects.firstOrNull { it.id == form.projectId }
+                if (!transfer && form.projectId != null) {
+                    InputChip(
+                        selected = true,
+                        onClick = { dialog = "project" },
+                        label = { Text(project?.let { "${it.icon} ${it.name}" } ?: stringResource(R.string.project_title)) },
+                        trailingIcon = {
+                            Icon(
+                                Icons.Filled.Close, stringResource(R.string.project_remove_from),
+                                Modifier.size(InputChipDefaults.IconSize).clickable { vm.update { it.copy(projectId = null) } },
+                            )
+                        },
+                        modifier = Modifier.testTag("chip_project"),
+                    )
+                }
                 AssistChip(
                     onClick = { vm.update { it.copy(showMore = !it.showMore) } },
                     label = { Text(stringResource(R.string.tx_more)) },
@@ -168,7 +188,7 @@ fun AddTransactionSheet(vm: AddTxViewModel) {
             }
 
             AnimatedVisibility(form.showMore) {
-                MoreFields(vm, form, refs, currency, transfer)
+                MoreFields(vm, form, refs, currency, transfer, onPickProject = { dialog = "project" })
             }
 
             form.error?.let { Text(stringResource(it.messageRes()), color = MaterialTheme.colorScheme.error) }
@@ -191,6 +211,19 @@ fun AddTransactionSheet(vm: AddTxViewModel) {
                 refs.accounts.firstOrNull { it.id == if (isFrom) form.accountId else form.toAccountId },
                 { a: AccountEntity -> "${a.icon} ${a.name} · ${a.currency}" },
                 { a -> vm.update { if (isFrom) it.copy(accountId = a.id) else it.copy(toAccountId = a.id) } },
+                { dialog = null },
+            )
+        }
+        "project" -> {
+            val options: List<com.androidwalesir.accuratemoneytracker.data.db.entity.ProjectEntity?> =
+                listOf(null) + refs.projects.filter { it.status == com.androidwalesir.accuratemoneytracker.data.db.entity.ProjectStatus.ACTIVE || it.id == form.projectId }
+            val none = stringResource(R.string.project_none)
+            OptionDialog(
+                stringResource(R.string.project_title),
+                options,
+                refs.projects.firstOrNull { it.id == form.projectId },
+                { p -> p?.let { "${it.icon} ${it.name}" } ?: none },
+                { p -> vm.update { it.copy(projectId = p?.id) } },
                 { dialog = null },
             )
         }
@@ -225,7 +258,7 @@ fun dateLabel(date: LocalDate): String {
 
 @Composable
 private fun AmountDisplay(expr: String, currency: CurrencyCode?) {
-    val f = LocalFormatting.current.money
+    val f = LocalFormatting.current.exact
     val value = currency?.let { KeypadExpression.evaluate(expr, it) }
     val main = when {
         currency == null -> expr
@@ -271,7 +304,7 @@ private fun CategoryGrid(categories: List<CategoryEntity>, selected: Long?, onSe
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-private fun MoreFields(vm: AddTxViewModel, form: AddTxForm, refs: AddTxRefs, currency: CurrencyCode?, transfer: Boolean) {
+private fun MoreFields(vm: AddTxViewModel, form: AddTxForm, refs: AddTxRefs, currency: CurrencyCode?, transfer: Boolean, onPickProject: () -> Unit) {
     val res = LocalResources.current
     var quick by rememberSaveable { mutableStateOf("") }
     fun applyQuick() {
@@ -316,6 +349,13 @@ private fun MoreFields(vm: AddTxViewModel, form: AddTxForm, refs: AddTxRefs, cur
                     )
                 }
             }
+        }
+        if (!transfer && form.original?.lendBorrowId == null && refs.projects.any { it.status == com.androidwalesir.accuratemoneytracker.data.db.entity.ProjectStatus.ACTIVE } && form.projectId == null) {
+            AssistChip(
+                onClick = onPickProject,
+                label = { Text(stringResource(R.string.project_add_to)) },
+                modifier = Modifier.testTag("pick_project"),
+            )
         }
         OutlinedTextField(
             value = form.tagsText,

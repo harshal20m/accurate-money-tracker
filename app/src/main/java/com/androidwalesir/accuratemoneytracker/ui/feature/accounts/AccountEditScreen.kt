@@ -36,7 +36,7 @@ import com.androidwalesir.accuratemoneytracker.ui.LocalFormatting
 @Composable
 fun AccountEditScreen(onBack: () -> Unit, vm: AccountEditViewModel = hiltViewModel()) {
     val s by vm.state.collectAsStateWithLifecycle()
-    val formatter = LocalFormatting.current.money
+    val formatter = LocalFormatting.current.exact
     LaunchedEffect(Unit) { vm.load(formatter) }
     LaunchedEffect(s.done) { if (s.done) onBack() }
     var menu by remember { mutableStateOf(false) }

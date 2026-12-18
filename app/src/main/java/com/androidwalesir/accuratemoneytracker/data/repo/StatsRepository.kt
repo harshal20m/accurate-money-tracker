@@ -19,6 +19,8 @@ data class StatsFilter(
     val currency: String? = null,
     /** Monthly stats leave out projects marked "exclude from monthly stats"; exports keep them. */
     val includeExcludedProjects: Boolean = false,
+    /** Only this project's transactions (project screen); implies [includeExcludedProjects]. */
+    val projectId: Long? = null,
 )
 
 @Singleton
@@ -34,9 +36,12 @@ class StatsRepository @Inject constructor(private val dao: StatsDao) {
                 "t.isDeleted = 0",
                 "t.type != 'TRANSFER'",
                 "t.localDate BETWEEN ? AND ?",
+                // Loan payments move money between you and a person; they are not income or spending.
+                "t.lendBorrowId IS NULL",
             )
             val args = mutableListOf<Any>(f.range.startKey, f.range.endKey)
-            if (!f.includeExcludedProjects) where += "(p.id IS NULL OR p.excludeFromMonthlyStats = 0)"
+            f.projectId?.let { where += "t.projectId = ?"; args += it }
+            if (!f.includeExcludedProjects && f.projectId == null) where += "(p.id IS NULL OR p.excludeFromMonthlyStats = 0)"
             if (f.accountIds.isNotEmpty()) where += "t.accountId IN (${f.accountIds.joinToString()})"
             if (f.categoryIds.isNotEmpty()) {
                 val ids = f.categoryIds.joinToString()

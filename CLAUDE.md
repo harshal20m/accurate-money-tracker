@@ -8,7 +8,8 @@ The product spec is `theorder.md` and the approved Phase 0 plan is `PLAN.md`. Wo
 - Phase 1 (foundation): done. Covers project setup, theme, the money/currency/locale layer, Room v1, onboarding with the checklist, accounts and categories CRUD, and Settings.
 - Phase 2 (core tracking): done. Covers the calendar home (month/week), day sheet, add/edit sheet with keypad, transfers (incl. cross-currency), soft delete with Undo, search with filters, account detail (two-pane on expanded width), and the "Add expense" launcher shortcut.
 - Phase 3 (insights): done. Covers charts (Insights → Charts), budgets with alerts and rollover, recurring rules (auto-create or remind), weekly/monthly reports with CSV/PDF export, learned merchant→category, optional ECB reference rates, the calendar budget ring and converted net worth.
-- Next is Phase 4.
+- Phase 4 (life features): done. Covers projects, lending/borrowing, habits, three Glance widgets, Reminders/Lending notification channels, app lock, hide amounts, block screenshots, and encrypted local backup/restore.
+- Next is Phase 5.
 
 ## Commands (Windows; use Git Bash or PowerShell)
 ```
@@ -81,6 +82,16 @@ The product spec is `theorder.md` and the approved Phase 0 plan is `PLAN.md`. Wo
 - Dedupe state lives in DataStore: `budget_alerts_sent` (`budgetId:periodStart:threshold`), `summaries_sent`.
 - Export: `export/Csv.kt` (RFC 4180, BOM, formula-injection guard) and `export/ReportExport.kt` (CSV + `PdfDocument`), written via SAF `CreateDocument`.
 
+## Phase 4 structure
+- DAOs: `data/db/dao/LifeDaos.kt` (`ProjectDao`, `LendDao`, `HabitDao`); repositories: `data/repo/LifeRepositories.kt`. Pure logic: `domain/Lending.kt` (`LoanMath`), `domain/Habits.kt` (`HabitEvaluator`).
+- Projects: `ui/feature/projects`. The Projects tab appears only once a project exists (`AddTxViewModel.refs.projects`); before that it lives under More. The add sheet preselects the active project whose dates contain the day (`AddRequest.projectId` forces one).
+- Loans: linked transactions carry `lendBorrowId`; they move account balances but are left out of stats, budgets, calendar/day-sheet totals and habits. LENT opens with an EXPENSE and settles with INCOME (BORROWED is the reverse). The settled amount is derived from linked transactions; `status` is a synced cache.
+- Habits: evaluated on the fly from `StatRow`s (no cache). Only MANUAL habits store `habit_checkins`.
+- Widgets: `widget/Widgets.kt` (Glance). Data comes from `WidgetData.changes()` (Room invalidation + prefs flow), so an open Glance session refreshes itself; `WidgetWorker` (`WorkScheduler.refreshWidgets()`) covers closed sessions.
+- Security: `ui/AppLock.kt` (BiometricPrompt, `BIOMETRIC_WEAK or DEVICE_CREDENTIAL`; locks at process start and after 30 s in the background). Hide amounts is `MoneyFormatter(hidden = true)`; use `LocalFormatting.current.exact` for values the user types or edits.
+- Backup: `backup/` (`BackupCrypto` PBKDF2-SHA256 600k → AES-256-GCM with the header as AAD; `BackupArchive` zip of JSON table dumps + prefs; `BackupManager` create/inspect/restore in one transaction with a foreign-key check). Bump `BackupArchive.FORMAT` for format changes and add `BackupMigrations` steps when the DB version moves. Prefs in `UserPrefsRepository.NOT_BACKED_UP` stay on the device.
+- Test tags: `more_projects|lending|habits`, `project_name`, `save_project`, `chip_project`, `pick_project`, `loan_add`, `loan_person`, `loan_amount`, `save_loan`, `settle_up`, `habit_name`, `save_habit`, `habit_card`, `habit_done`, `setting_app_lock`, `backup_create`, `backup_restore`.
+
 ## Decisions log
 - Phase 1: all Phase 1–4 tables are created in Room v1. Phase 5 and 6 tables will arrive through migrations.
 - Phase 1: the account list-detail pane is deferred to Phase 2, when account detail has content (transactions).
@@ -100,3 +111,11 @@ The product spec is `theorder.md` and the approved Phase 0 plan is `PLAN.md`. Wo
 - Phase 3: ranges over 62 days are charted by month; the 6-month trend uses budget months (`monthStartDay`).
 - Phase 3: ECB's CDN (myracloud) answered the emulators with a 503 "Security Check" page, while desktop clients got 200. Rates fail soft (retry with backoff, "Not downloaded yet"). Verify on a real device before relying on it.
 - Phase 3: on API 29 the ECB download fails TLS ("Trust anchor not found"): ecb.europa.eu chains to Sectigo Root E46, which is missing from Android 10's trust store. The fix (a network security config bundling that root for ecb.europa.eu only) is not committed, because the managed secret scanner blocks .pem files. Pending the user's decision.
+- Phase 4: no DB migration needed; all Phase 4 tables were in v1.
+- Phase 4: project totals are in the base currency (unconverted entries are counted, not summed); there is no separate project currency.
+- Phase 4: a loan's account must be in the loan's currency. Loan payments need no category.
+- Phase 4: app lock uses the device's biometrics/screen lock, with no app PIN. Unlocking returns to the start screen, because the lock screen replaces the whole UI (this also keeps sheets from showing over it). Pending launch events are handled after unlock.
+- Phase 4: backups have no attachments yet (the app stores none). Restore is offered in Settings only, not during onboarding.
+- Phase 4: Android Auto Backup excludes all app data from cloud backup and allows device-to-device transfer only.
+- Phase 4: the habit nudge is one inexact evening (~20:00) notification for habits still at risk.
+- Phase 4: widget previews use the app icon (no preview layouts yet).

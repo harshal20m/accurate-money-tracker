@@ -90,8 +90,10 @@ fun DayContent(
 ) {
     val rows by remember(date) { vm.day(date) }.collectAsState(emptyList())
     val f = LocalFormatting.current
-    val expense = rows.filter { it.tx.type == TransactionType.EXPENSE }.sumOf { it.tx.baseAmountMinor ?: 0 }
-    val income = rows.filter { it.tx.type == TransactionType.INCOME }.sumOf { it.tx.baseAmountMinor ?: 0 }
+    // Loan payments move money but aren't spending or income, matching the calendar totals.
+    val counted = rows.filter { it.tx.lendBorrowId == null }
+    val expense = counted.filter { it.tx.type == TransactionType.EXPENSE }.sumOf { it.tx.baseAmountMinor ?: 0 }
+    val income = counted.filter { it.tx.type == TransactionType.INCOME }.sumOf { it.tx.baseAmountMinor ?: 0 }
 
     Column(Modifier.fillMaxWidth().padding(vertical = if (inline) 8.dp else 0.dp)) {
         Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp), verticalAlignment = Alignment.CenterVertically) {

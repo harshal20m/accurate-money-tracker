@@ -43,6 +43,8 @@ class BackgroundTasks @Inject constructor(
     private val budgets: BudgetRepository,
     private val categories: CategoryRepository,
     private val stats: StatsRepository,
+    private val lending: com.androidwalesir.accuratemoneytracker.data.repo.LendRepository,
+    private val habits: com.androidwalesir.accuratemoneytracker.data.repo.HabitRepository,
     private val clock: Clock,
 ) {
     /** A context in the app's chosen language (AppCompat per-app locales don't reach workers on API 29–32). */
@@ -62,6 +64,50 @@ class BackgroundTasks @Inject constructor(
         postReminders(recurring.processDue(base), p)
         checkBudgets()
         if (p.reportSummaryEnabled) sendSummaries(p, base)
+        lending.syncAll()
+        remindLoans(p)
+        com.androidwalesir.accuratemoneytracker.widget.Widgets.updateAll(app)
+    }
+
+    /** One reminder per loan and due date, on the due day (or the first run after it). */
+    private suspend fun remindLoans(p: UserPrefs) {
+        val due = lending.due(LocalDate.now(clock))
+        val sent = prefs.sentLoanReminders().toMutableSet()
+        val fresh = due.filter { "${it.loan.id}:${it.loan.dueDate}" !in sent }
+        if (fresh.isEmpty()) return
+        val ctx = localized()
+        val f = formatter(ctx, p)
+        for (row in fresh) {
+            val left = f.format(Money(com.androidwalesir.accuratemoneytracker.domain.LoanMath.outstanding(row), CurrencyCode(row.loan.currency)))
+            val title = ctx.getString(
+                if (row.loan.direction == com.androidwalesir.accuratemoneytracker.data.db.entity.LendDirection.LENT) R.string.notif_loan_lent
+                else R.string.notif_loan_borrowed,
+                row.personName, left,
+            )
+            Notifications.post(
+                ctx, Notifications.loanId(row.loan.id), Notifications.CH_LENDING, title, ctx.getString(R.string.notif_loan_text),
+                Notifications.openApp(ctx, MainActivity.ACTION_OPEN_LENDING, Notifications.loanId(row.loan.id)),
+            )
+            sent += "${row.loan.id}:${row.loan.dueDate}"
+        }
+        // Keep only keys of loans still outstanding.
+        val open = due.map { "${it.loan.id}:${it.loan.dueDate}" }.toSet()
+        prefs.setSentLoanReminders(sent.filter { it in open }.toSet())
+    }
+
+    /** Evening nudge for habits at risk today: not logged yet, close to a limit, or a check-in due. */
+    suspend fun nudgeHabits() {
+        val p = prefs.prefs.first()
+        if (!p.onboardingDone) return
+        val atRisk = habits.progressNow().filter(com.androidwalesir.accuratemoneytracker.domain.HabitEvaluator::needsNudge)
+        if (atRisk.isEmpty()) return
+        val ctx = localized()
+        Notifications.post(
+            ctx, Notifications.HABIT_NUDGE_ID, Notifications.CH_REMINDERS,
+            ctx.resources.getQuantityString(R.plurals.notif_habit_title, atRisk.size, atRisk.size),
+            atRisk.joinToString(" · ") { it.habit.name },
+            Notifications.openApp(ctx, MainActivity.ACTION_OPEN_HABITS, Notifications.HABIT_NUDGE_ID),
+        )
     }
 
     private fun postReminders(reminders: List<Reminder>, p: UserPrefs) {

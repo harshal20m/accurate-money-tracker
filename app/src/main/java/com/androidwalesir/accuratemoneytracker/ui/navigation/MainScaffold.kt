@@ -8,6 +8,16 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.DateRange
 import androidx.compose.material.icons.filled.Menu
+import androidx.compose.material.icons.filled.Place
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.androidwalesir.accuratemoneytracker.ui.feature.habits.HabitEditScreen
+import com.androidwalesir.accuratemoneytracker.ui.feature.habits.HabitsScreen
+import com.androidwalesir.accuratemoneytracker.ui.feature.lending.LendingScreen
+import com.androidwalesir.accuratemoneytracker.ui.feature.lending.LoanDetailScreen
+import com.androidwalesir.accuratemoneytracker.ui.feature.lending.LoanEditScreen
+import com.androidwalesir.accuratemoneytracker.ui.feature.projects.ProjectDetailScreen
+import com.androidwalesir.accuratemoneytracker.ui.feature.projects.ProjectEditScreen
+import com.androidwalesir.accuratemoneytracker.ui.feature.projects.ProjectsScreen
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.SnackbarDuration
@@ -83,11 +93,19 @@ private data class TopLevel(
     val icon: @Composable () -> Painter,
 )
 
-private val topLevels = listOf(
+private val projectRoutes = listOf(ProjectsRoute::class, ProjectDetailRoute::class, ProjectEditRoute::class)
+private val moreRoutes = listOf(
+    CategoriesRoute::class, CategoryEditRoute::class, SettingsRoute::class, RecurringRoute::class, RecurringEditRoute::class,
+    LendingRoute::class, LoanEditRoute::class, LoanDetailRoute::class, HabitsRoute::class, HabitEditRoute::class,
+)
+
+/** Projects gets its own tab only once the user has created a project; until then it lives under More. */
+private fun topLevels(withProjects: Boolean) = listOfNotNull(
     TopLevel(CalendarRoute, CalendarRoute::class, R.string.nav_calendar, listOf(SearchRoute::class)) { rememberVectorPainter(Icons.Filled.DateRange) },
     TopLevel(AccountsRoute, AccountsRoute::class, R.string.nav_accounts, listOf(AccountDetailRoute::class, AccountEditRoute::class)) { painterResource(R.drawable.ic_wallet) },
     TopLevel(InsightsRoute, InsightsRoute::class, R.string.nav_insights, listOf(BudgetEditRoute::class)) { painterResource(R.drawable.ic_insights) },
-    TopLevel(MoreRoute, MoreRoute::class, R.string.nav_more, listOf(CategoriesRoute::class, CategoryEditRoute::class, SettingsRoute::class, RecurringRoute::class, RecurringEditRoute::class)) { rememberVectorPainter(Icons.Filled.Menu) },
+    if (withProjects) TopLevel(ProjectsRoute, ProjectsRoute::class, R.string.nav_projects, projectRoutes) { rememberVectorPainter(Icons.Filled.Place) } else null,
+    TopLevel(MoreRoute, MoreRoute::class, R.string.nav_more, moreRoutes + if (withProjects) emptyList() else projectRoutes) { rememberVectorPainter(Icons.Filled.Menu) },
 )
 
 /**
@@ -116,6 +134,9 @@ fun MainScaffold(prefs: UserPrefs, launch: LaunchEvent? = null) {
     val duplicateTx: (Long) -> Unit = { addVm.open(AddRequest(duplicateOf = it)) }
     val deleteTx: (Long) -> Unit = { addVm.deleteById(it) }
 
+    val refs by addVm.refs.collectAsStateWithLifecycle()
+    val projectsTab = refs.projects.isNotEmpty()
+    val tabs = topLevels(projectsTab)
     var insightsTab by rememberSaveable { mutableStateOf(InsightsTab.CHARTS) }
     val requestNotifications = rememberNotificationPermission()
     LaunchedEffect(launch?.seq) {
@@ -127,6 +148,8 @@ fun MainScaffold(prefs: UserPrefs, launch: LaunchEvent? = null) {
                 insightsTab = if (e.action == MainActivity.ACTION_OPEN_BUDGETS) InsightsTab.BUDGETS else InsightsTab.REPORTS
                 goTop(InsightsRoute)
             }
+            MainActivity.ACTION_OPEN_LENDING -> { goTop(MoreRoute); nav.navigate(LendingRoute) }
+            MainActivity.ACTION_OPEN_HABITS -> { goTop(MoreRoute); nav.navigate(HabitsRoute) }
         }
     }
     LaunchedEffect(Unit) {
@@ -145,7 +168,7 @@ fun MainScaffold(prefs: UserPrefs, launch: LaunchEvent? = null) {
         Box(Modifier.fillMaxSize()) {
             NavigationSuiteScaffold(
                 navigationSuiteItems = {
-                    topLevels.forEach { t ->
+                    tabs.forEach { t ->
                         item(
                             selected = dest?.hierarchy?.any { d -> d.hasRoute(t.cls) || t.children.any { d.hasRoute(it) } } == true,
                             onClick = { goTop(t.route) },
@@ -237,8 +260,57 @@ fun MainScaffold(prefs: UserPrefs, launch: LaunchEvent? = null) {
                             onCategories = { nav.navigate(CategoriesRoute) },
                             onRecurring = { nav.navigate(RecurringRoute) },
                             onSettings = { nav.navigate(SettingsRoute) },
+                            onProjects = { if (projectsTab) goTop(ProjectsRoute) else nav.navigate(ProjectsRoute) },
+                            onLending = { nav.navigate(LendingRoute) },
+                            onHabits = { nav.navigate(HabitsRoute) },
                         )
                     }
+                    composable<ProjectsRoute> {
+                        ProjectsScreen(
+                            onBack = if (projectsTab) null else ({ nav.popBackStack() }),
+                            onOpen = { nav.navigate(ProjectDetailRoute(it)) },
+                            onAdd = { nav.navigate(ProjectEditRoute()) },
+                        )
+                    }
+                    composable<ProjectEditRoute> {
+                        ProjectEditScreen(
+                            onBack = { nav.popBackStack() },
+                            onSaved = { id, isNew ->
+                                nav.popBackStack()
+                                if (isNew) {
+                                    // The first project adds the Projects tab: leave More's stack so More works again.
+                                    nav.popBackStack(MoreRoute, inclusive = false)
+                                    goTop(ProjectsRoute)
+                                    nav.navigate(ProjectDetailRoute(id))
+                                }
+                            },
+                        )
+                    }
+                    composable<ProjectDetailRoute> { e ->
+                        val id = e.toRoute<ProjectDetailRoute>().id
+                        ProjectDetailScreen(
+                            onBack = { nav.popBackStack() },
+                            onEdit = { nav.navigate(ProjectEditRoute(it)) },
+                            onOpenProject = { nav.navigate(ProjectDetailRoute(it)) },
+                            onOpenTx = openTx,
+                            onAddTx = { addVm.open(AddRequest(projectId = id)) },
+                        )
+                    }
+                    composable<LendingRoute> {
+                        LendingScreen(
+                            onBack = { nav.popBackStack() },
+                            onOpen = { nav.navigate(LoanDetailRoute(it)) },
+                            onAdd = { requestNotifications(); nav.navigate(LoanEditRoute) },
+                        )
+                    }
+                    composable<LoanEditRoute> {
+                        LoanEditScreen(onBack = { nav.popBackStack() }, onSaved = { id -> nav.popBackStack(); nav.navigate(LoanDetailRoute(id)) })
+                    }
+                    composable<LoanDetailRoute> { LoanDetailScreen(onBack = { nav.popBackStack() }, onOpenTx = openTx) }
+                    composable<HabitsRoute> {
+                        HabitsScreen(onBack = { nav.popBackStack() }, onEdit = { id -> requestNotifications(); nav.navigate(HabitEditRoute(id)) })
+                    }
+                    composable<HabitEditRoute> { HabitEditScreen(onBack = { nav.popBackStack() }) }
                     composable<CategoriesRoute> {
                         CategoriesScreen(
                             onBack = { nav.popBackStack() },
@@ -248,7 +320,11 @@ fun MainScaffold(prefs: UserPrefs, launch: LaunchEvent? = null) {
                     }
                     composable<CategoryEditRoute> { CategoryEditScreen(onBack = { nav.popBackStack() }) }
                     composable<SettingsRoute> {
-                        SettingsScreen(onBack = { nav.popBackStack() }, onCategories = { nav.navigate(CategoriesRoute) })
+                        SettingsScreen(
+                            onBack = { nav.popBackStack() },
+                            onCategories = { nav.navigate(CategoriesRoute) },
+                            onProjects = { if (projectsTab) goTop(ProjectsRoute) else nav.navigate(ProjectsRoute) },
+                        )
                     }
                     composable<SearchRoute> { SearchScreen(onBack = { nav.popBackStack() }, onOpenTx = openTx) }
                 }

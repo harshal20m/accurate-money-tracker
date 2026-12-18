@@ -390,4 +390,199 @@
     <plurals name="every_n_months"><item quantity="one">Every month</item><item quantity="other">Every %d months</item></plurals>
     <plurals name="every_n_years"><item quantity="one">Every year</item><item quantity="other">Every %d years</item></plurals>
     <plurals name="recurring_end_after"><item quantity="one">After %d time</item><item quantity="other">After %d times</item></plurals>
+
+    <!-- Phase 4: shared -->
+    <string name="action_select_all">Select all</string>
+    <string name="date_none">No date</string>
+    <string name="nav_projects">Projects</string>
+    <string name="checklist_app_lock">Turn on app lock</string>
+    <string name="checklist_backup">Make your first backup</string>
+    <string name="channel_reminders">Reminders</string>
+    <string name="channel_reminders_desc">Gentle nudges for your habits</string>
+    <string name="channel_lending">Lending</string>
+    <string name="channel_lending_desc">When money you lent or borrowed is due</string>
+
+    <!-- Projects -->
+    <string name="projects_title">Projects</string>
+    <string name="projects_more_hint">Trips, weddings, renovations, festivals</string>
+    <string name="projects_empty">Group a trip, a wedding or a renovation. Its entries still appear in the calendar, accounts and charts; the project just collects them in one place.</string>
+    <string name="project_title">Project</string>
+    <string name="project_new">New project</string>
+    <string name="project_edit">Edit project</string>
+    <string name="project_name">Name</string>
+    <string name="project_name_hint">e.g. Goa trip</string>
+    <string name="project_type_trip">Trip</string>
+    <string name="project_type_event">Event</string>
+    <string name="project_type_home">Home</string>
+    <string name="project_type_other">Other</string>
+    <string name="project_status_active">Active</string>
+    <string name="project_status_completed">Completed</string>
+    <string name="project_status_archived">Archived</string>
+    <string name="project_start">Starts</string>
+    <string name="project_end">Ends</string>
+    <string name="project_open_ended">No end date</string>
+    <string name="project_from">From %1$s</string>
+    <string name="project_budget">Budget (%1$s, optional)</string>
+    <string name="project_budget_hint">Leave empty for no budget.</string>
+    <string name="project_exclude">Leave out of monthly stats</string>
+    <string name="project_exclude_hint">For a one-off big project, so it doesn\'t distort monthly budgets and trends. Entries still show in the calendar and account balances.</string>
+    <string name="project_excluded_note">Left out of monthly stats and budgets.</string>
+    <string name="project_notes">Notes</string>
+    <string name="project_spent">%1$s spent</string>
+    <string name="project_spent_of">%1$s of %2$s</string>
+    <string name="project_income">Income: %1$s</string>
+    <string name="project_complete">Mark completed</string>
+    <string name="project_reactivate">Make active again</string>
+    <string name="project_duplicate">Use as template</string>
+    <string name="project_duplicate_hint">Creates a new project with the same settings and budget, without any entries.</string>
+    <string name="project_delete_title">Delete this project?</string>
+    <string name="project_delete_text">Its entries are kept; they just won\'t belong to a project any more.</string>
+    <string name="project_add_existing">Add existing</string>
+    <string name="project_add_new">Add new</string>
+    <string name="project_no_candidates">No other entries in this project\'s dates.</string>
+    <string name="project_long_press_hint">Long-press an entry to remove it from the project.</string>
+    <string name="project_none">No project</string>
+    <string name="project_add_to">Add to a project</string>
+    <string name="project_remove_from">Remove from project</string>
+    <string name="settings_projects_hint">Trips, events and other groups of spending</string>
+    <plurals name="project_entries"><item quantity="one">%d entry</item><item quantity="other">%d entries</item></plurals>
+    <plurals name="project_add_n"><item quantity="one">Add %d</item><item quantity="other">Add %d</item></plurals>
+
+    <!-- Lending -->
+    <string name="lending_title">Lending &amp; borrowing</string>
+    <string name="lending_more_hint">Who owes whom, with reminders</string>
+    <string name="lending_empty">Keep track of money you lend to or borrow from people. When it\'s paid back, "Settle up" records it in your account.</string>
+    <string name="lending_owed_to_you">Owed to you: %1$s</string>
+    <string name="lending_you_owe">You owe: %1$s</string>
+    <string name="lending_people">People</string>
+    <string name="lending_loans">Loans</string>
+    <string name="lending_settled">Settled</string>
+    <string name="lending_they_owe">Owes you %1$s</string>
+    <string name="lending_you_owe_them">You owe %1$s</string>
+    <string name="loan_new">New loan</string>
+    <string name="loan_i_lent">I lent</string>
+    <string name="loan_i_borrowed">I borrowed</string>
+    <string name="loan_person">Person</string>
+    <string name="loan_amount">Amount</string>
+    <string name="loan_date">Date</string>
+    <string name="loan_due_date">Due date</string>
+    <string name="loan_record_out">Money left an account</string>
+    <string name="loan_record_in">Money came into an account</string>
+    <string name="loan_record_hint">Records it in the account so its balance stays right. It isn\'t counted as spending or income.</string>
+    <string name="loan_no_account">No account in %1$s</string>
+    <string name="loan_lent_to">Lent to %1$s</string>
+    <string name="loan_borrowed_from">Borrowed from %1$s</string>
+    <string name="loan_due">Due %1$s</string>
+    <string name="loan_overdue">Overdue since %1$s</string>
+    <string name="loan_since">Since %1$s</string>
+    <string name="loan_of">of %1$s</string>
+    <string name="loan_paid_back">%1$s paid back of %2$s</string>
+    <string name="loan_settle_up">Settle up</string>
+    <string name="loan_settle_error">Enter an amount up to what\'s still owed.</string>
+    <string name="loan_payments">Payments</string>
+    <string name="loan_payment_with">Loan · %1$s</string>
+    <string name="loan_delete_title">Delete this loan?</string>
+    <string name="loan_delete_text">Its payments are deleted too.</string>
+    <string name="notif_loan_lent">%1$s owes you %2$s</string>
+    <string name="notif_loan_borrowed">You owe %1$s %2$s</string>
+    <string name="notif_loan_text">It\'s due. Tap to settle up.</string>
+
+    <!-- Habits -->
+    <string name="habits_title">Habits</string>
+    <string name="habits_more_hint">No-spend days, limits, streaks</string>
+    <string name="habits_empty">Build a money habit, like a no-spend day or a coffee limit. Most habits check themselves from your entries.</string>
+    <string name="habit_new">New habit</string>
+    <string name="habit_edit">Edit habit</string>
+    <string name="habit_name">Name</string>
+    <string name="habit_name_hint">e.g. No takeaway</string>
+    <string name="habit_rule">Rule</string>
+    <string name="habit_rule_no_spend_day">No-spend day</string>
+    <string name="habit_rule_no_category">Don\'t spend on a category</string>
+    <string name="habit_rule_max">Spend at most…</string>
+    <string name="habit_rule_log">Log every day</string>
+    <string name="habit_rule_manual">I\'ll check in myself</string>
+    <string name="habit_rule_no_spend_day_text">No spending at all, every day</string>
+    <string name="habit_rule_no_category_text">Nothing on %1$s, %2$s</string>
+    <string name="habit_rule_max_text">At most %1$s %2$s</string>
+    <string name="habit_rule_max_category_text">At most %1$s on %2$s %3$s</string>
+    <string name="habit_rule_log_text">Add at least one entry each day</string>
+    <string name="habit_rule_manual_text">Check in %1$s</string>
+    <string name="habit_per_day">per day</string>
+    <string name="habit_per_week">per week</string>
+    <string name="habit_daily">Daily</string>
+    <string name="habit_weekly">Weekly</string>
+    <string name="habit_limit">Limit (%1$s)</string>
+    <string name="habit_all_spending">All spending</string>
+    <string name="habit_auto_hint">Except for check-in habits, results come from your entries, so editing an old entry updates the streak.</string>
+    <string name="habit_done">Done</string>
+    <string name="habit_missed">Missed</string>
+    <string name="habit_skip">Skip</string>
+    <string name="habit_met_today">Done for today</string>
+    <string name="habit_met_week">Done this week</string>
+    <string name="habit_missed_today">Not today. Tomorrow is a new day.</string>
+    <string name="habit_missed_week">Not this week. Next week is a fresh start.</string>
+    <string name="habit_skipped">Skipped</string>
+    <string name="habit_on_track">On track so far</string>
+    <string name="habit_spent_so_far">%1$s of %2$s so far</string>
+    <string name="habit_not_logged_yet">Nothing logged yet today</string>
+    <string name="habit_check_in">How did it go?</string>
+    <string name="habit_delete_title">Delete this habit?</string>
+    <string name="habit_strip_spoken">Met %1$d of the last %2$d</string>
+    <plurals name="habit_streak_days"><item quantity="one">%d-day streak</item><item quantity="other">%d-day streak</item></plurals>
+    <plurals name="habit_streak_weeks"><item quantity="one">%d-week streak</item><item quantity="other">%d-week streak</item></plurals>
+    <plurals name="notif_habit_title"><item quantity="one">%d habit could use a moment today</item><item quantity="other">%d habits could use a moment today</item></plurals>
+
+    <!-- Security -->
+    <string name="settings_section_security">Privacy &amp; security</string>
+    <string name="settings_app_lock">App lock</string>
+    <string name="settings_app_lock_hint">Unlock with your fingerprint, face or screen lock when opening the app</string>
+    <string name="settings_hide_amounts">Hide amounts</string>
+    <string name="settings_hide_amounts_hint">Show ••• instead of amounts, including in widgets</string>
+    <string name="settings_secure_screen">Block screenshots</string>
+    <string name="settings_secure_screen_hint">Also hides the app\'s content in recent apps</string>
+    <string name="lock_title">The app is locked</string>
+    <string name="lock_unlock">Unlock</string>
+    <string name="lock_prompt_title">Unlock Accurate Money Tracker</string>
+    <string name="lock_unavailable">Set up a screen lock (PIN, pattern, password or biometrics) in your phone\'s settings first.</string>
+
+    <!-- Backup -->
+    <string name="settings_section_backup">Backup</string>
+    <string name="backup_create">Create backup</string>
+    <string name="backup_restore">Restore from backup</string>
+    <string name="backup_restore_hint">Replaces everything in the app with the backup</string>
+    <string name="backup_last">Last backup: %1$s</string>
+    <string name="backup_never">No backup yet</string>
+    <string name="backup_explainer">Backups are encrypted with your password and saved where you choose (for example Downloads, a USB drive or your own cloud app). Without the password they can\'t be opened, not even by us.</string>
+    <string name="backup_password">Password</string>
+    <string name="backup_password_again">Repeat password</string>
+    <string name="backup_password_hint">Choose a password of at least 8 characters. Write it down: a forgotten password can\'t be recovered.</string>
+    <string name="backup_password_restore_hint">Enter the password used for the backup.</string>
+    <string name="backup_password_short">Use at least 8 characters.</string>
+    <string name="backup_password_mismatch">The passwords don\'t match.</string>
+    <string name="backup_created">Backup saved</string>
+    <string name="backup_restored">Backup restored</string>
+    <string name="backup_restore_confirm_title">Replace all data?</string>
+    <string name="backup_restore_confirm_text">This backup is from %1$s with %2$s and %3$s. Everything currently in the app will be replaced.</string>
+    <string name="backup_restore_replace">Replace</string>
+    <string name="backup_error_password">Wrong password</string>
+    <string name="backup_error_not_backup">That file isn\'t an Accurate Money Tracker backup</string>
+    <string name="backup_error_newer">This backup is from a newer version of the app. Update the app first.</string>
+    <string name="backup_error_corrupt">The backup is damaged; nothing was changed</string>
+    <string name="backup_error_io">Couldn\'t read or write the file</string>
+    <plurals name="backup_transactions"><item quantity="one">%d entry</item><item quantity="other">%d entries</item></plurals>
+    <plurals name="backup_accounts"><item quantity="one">%d account</item><item quantity="other">%d accounts</item></plurals>
+
+    <!-- Widgets -->
+    <string name="widget_name_today">Today\'s spending</string>
+    <string name="widget_name_budget">Monthly budget</string>
+    <string name="widget_name_heatmap">Month calendar</string>
+    <string name="widget_desc_today">What you\'ve spent today, with a quick add button</string>
+    <string name="widget_desc_budget">This month\'s spending against your budget</string>
+    <string name="widget_desc_heatmap">This month as a heatmap of daily spending</string>
+    <string name="widget_setup">Open the app to finish setting up</string>
+    <string name="widget_today">Today</string>
+    <string name="widget_add">Add</string>
+    <string name="widget_this_month">This month</string>
+    <string name="widget_left_of">%1$s left of %2$s</string>
+    <string name="widget_no_budget">No monthly budget yet</string>
 </resources>

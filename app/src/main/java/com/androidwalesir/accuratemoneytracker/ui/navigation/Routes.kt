@@ -16,3 +16,11 @@ import kotlinx.serialization.Serializable
 @Serializable data class BudgetEditRoute(val id: Long = 0)
 @Serializable data object RecurringRoute
 @Serializable data class RecurringEditRoute(val id: Long = 0)
+@Serializable data object ProjectsRoute
+@Serializable data class ProjectDetailRoute(val id: Long)
+@Serializable data class ProjectEditRoute(val id: Long = 0)
+@Serializable data object LendingRoute
+@Serializable data object LoanEditRoute
+@Serializable data class LoanDetailRoute(val id: Long)
+@Serializable data object HabitsRoute
+@Serializable data class HabitEditRoute(val id: Long = 0)

@@ -11,6 +11,10 @@ import com.androidwalesir.accuratemoneytracker.core.time.DayKey
 import com.androidwalesir.accuratemoneytracker.data.db.entity.AccountEntity
 import com.androidwalesir.accuratemoneytracker.data.db.entity.CategoryEntity
 import com.androidwalesir.accuratemoneytracker.data.db.entity.CategoryType
+import com.androidwalesir.accuratemoneytracker.data.db.entity.ProjectEntity
+import com.androidwalesir.accuratemoneytracker.data.db.entity.TransactionEntity
+import com.androidwalesir.accuratemoneytracker.data.repo.LendRepository
+import com.androidwalesir.accuratemoneytracker.data.repo.ProjectRepository
 import com.androidwalesir.accuratemoneytracker.data.db.entity.TransactionType
 import com.androidwalesir.accuratemoneytracker.data.prefs.UserPrefsRepository
 import com.androidwalesir.accuratemoneytracker.data.repo.AccountRepository
@@ -62,6 +66,8 @@ data class AddRequest(
     val duplicateOf: Long = 0,
     /** Prefill from a recurring rule (a bill reminder tap). */
     val ruleId: Long = 0,
+    /** Add straight into this project (from the project screen). */
+    val projectId: Long = 0,
 )
 
 data class AddTxForm(
@@ -84,6 +90,9 @@ data class AddTxForm(
     val createdAt: Long = 0,
     val showMore: Boolean = false,
     val error: BuildResult.Error? = null,
+    val projectId: Long? = null,
+    /** The entry being edited, so links the sheet doesn't show (rule, loan, source) survive an edit. */
+    val original: TransactionEntity? = null,
 )
 
 /** Data the sheet needs besides the form. */
@@ -95,6 +104,8 @@ data class AddTxRefs(
     val paymentModes: List<String> = emptyList(),
     /** Optional ECB reference rates, only to suggest a rate; null when the setting is off. */
     val fx: FxRates? = null,
+    /** All projects (the picker offers active ones). */
+    val projects: List<ProjectEntity> = emptyList(),
 )
 
 sealed interface AddTxEvent {
@@ -110,6 +121,8 @@ class AddTxViewModel @Inject constructor(
     private val prefs: UserPrefsRepository,
     private val recurring: RecurringRepository,
     private val scheduler: WorkScheduler,
+    private val projects: ProjectRepository,
+    private val lending: LendRepository,
     fx: FxRepository,
     private val clock: Clock,
 ) : ViewModel() {
@@ -139,8 +152,9 @@ class AddTxViewModel @Inject constructor(
         },
         prefs.prefs,
         fx.latest,
-    ) { accounts, cats, p, rates ->
-        AddTxRefs(accounts, cats, p.baseCurrency, RegionDefaults.paymentModesFor(p.region), rates)
+        projects.observeAll(),
+    ) { accounts, cats, p, rates, ps ->
+        AddTxRefs(accounts, cats, p.baseCurrency, RegionDefaults.paymentModesFor(p.region), rates, ps)
     }.stateIn(viewModelScope, SharingStarted.Eagerly, AddTxRefs())
 
     fun open(req: AddRequest) {
@@ -154,6 +168,9 @@ class AddTxViewModel @Inject constructor(
             val sourceId = if (req.txId != 0L) req.txId else req.duplicateOf
             val src = if (sourceId != 0L) txRepo.get(sourceId) else null
             val rule = if (req.ruleId != 0L) recurring.get(req.ruleId) else null
+            val day = req.date ?: LocalDate.now(clock)
+            // During an active project (a trip, say), new entries are tagged with it; the chip can be removed.
+            val autoProject = req.projectId.takeIf { it != 0L } ?: projects.activeOn(day)?.id
             _form.value = if (rule != null) {
                 AddTxForm(
                     visible = true, ready = true,
@@ -165,6 +182,7 @@ class AddTxViewModel @Inject constructor(
                     note = rule.note.orEmpty(),
                     merchant = rule.merchant.orEmpty(),
                     showMore = !rule.note.isNullOrEmpty() || !rule.merchant.isNullOrEmpty(),
+                    projectId = autoProject,
                 )
             } else if (src != null) {
                 val editing = req.txId != 0L
@@ -188,11 +206,13 @@ class AddTxViewModel @Inject constructor(
                     tagsText = txRepo.tagsFor(src.id).joinToString(", "),
                     createdAt = if (editing) src.createdAt else 0,
                     showMore = !src.note.isNullOrEmpty() || !src.merchant.isNullOrEmpty(),
+                    projectId = if (editing) src.projectId else src.projectId ?: autoProject,
+                    original = if (editing) src else null,
                 )
             } else {
                 AddTxForm(
                     visible = true, ready = true, type = req.type, accountId = defaultAccount,
-                    date = req.date ?: LocalDate.now(clock),
+                    date = day, projectId = autoProject,
                 )
             }
         }
@@ -300,15 +320,22 @@ class AddTxViewModel @Inject constructor(
             date = f.date,
             time = f.time,
             createdAt = f.createdAt,
+            projectId = f.projectId,
+            lendBorrowId = f.original?.lendBorrowId,
         )
         val zone = ZoneId.systemDefault()
         when (val r = TransactionBuilder.build(input, base, zone, ZonedDateTime.now(clock.withZone(zone)))) {
             is BuildResult.Error -> _form.update { it.copy(error = r) }
             is BuildResult.Ok -> {
                 _form.update { it.copy(visible = false) }
+                val o = f.original
+                val entity = if (o == null) r.entity else r.entity.copy(
+                    source = o.source, recurringRuleId = o.recurringRuleId, importBatchId = o.importBatchId, attachmentUri = o.attachmentUri,
+                )
                 viewModelScope.launch {
-                    txRepo.save(r.entity, f.tagsText.split(','))
+                    txRepo.save(entity, f.tagsText.split(','))
                     prefs.setLastUsedAccount(f.accountId)
+                    entity.lendBorrowId?.let { lending.syncStatus(it) }
                     scheduler.checkBudgetsSoon()
                 }
             }
@@ -326,12 +353,18 @@ class AddTxViewModel @Inject constructor(
     fun deleteById(id: Long) {
         viewModelScope.launch {
             txRepo.delete(id)
+            txRepo.get(id)?.lendBorrowId?.let { lending.syncStatus(it) }
+            scheduler.checkBudgetsSoon()
             events.send(AddTxEvent.Deleted(id))
         }
     }
 
     fun restore(id: Long) {
-        viewModelScope.launch { txRepo.restore(id) }
+        viewModelScope.launch {
+            txRepo.restore(id)
+            txRepo.get(id)?.lendBorrowId?.let { lending.syncStatus(it) }
+            scheduler.checkBudgetsSoon()
+        }
     }
 
     private companion object {

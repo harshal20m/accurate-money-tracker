@@ -14,13 +14,41 @@ import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.platform.testTag
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import com.androidwalesir.accuratemoneytracker.R
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun MoreScreen(onCategories: () -> Unit, onRecurring: () -> Unit, onSettings: () -> Unit) {
+fun MoreScreen(
+    onCategories: () -> Unit,
+    onRecurring: () -> Unit,
+    onSettings: () -> Unit,
+    onProjects: () -> Unit,
+    onLending: () -> Unit,
+    onHabits: () -> Unit,
+) {
     Scaffold(topBar = { TopAppBar(title = { Text(stringResource(R.string.nav_more)) }) }) { padding ->
-        Column(Modifier.padding(padding)) {
+        Column(Modifier.padding(padding).verticalScroll(rememberScrollState())) {
+            ListItem(
+                leadingContent = { Text("🧳") },
+                headlineContent = { Text(stringResource(R.string.projects_title)) },
+                supportingContent = { Text(stringResource(R.string.projects_more_hint)) },
+                modifier = Modifier.clickable(onClick = onProjects).testTag("more_projects"),
+            )
+            ListItem(
+                leadingContent = { Text("🤝") },
+                headlineContent = { Text(stringResource(R.string.lending_title)) },
+                supportingContent = { Text(stringResource(R.string.lending_more_hint)) },
+                modifier = Modifier.clickable(onClick = onLending).testTag("more_lending"),
+            )
+            ListItem(
+                leadingContent = { Text("🎯") },
+                headlineContent = { Text(stringResource(R.string.habits_title)) },
+                supportingContent = { Text(stringResource(R.string.habits_more_hint)) },
+                modifier = Modifier.clickable(onClick = onHabits).testTag("more_habits"),
+            )
             ListItem(
                 leadingContent = { Text("🏷️") },
                 headlineContent = { Text(stringResource(R.string.categories_title)) },

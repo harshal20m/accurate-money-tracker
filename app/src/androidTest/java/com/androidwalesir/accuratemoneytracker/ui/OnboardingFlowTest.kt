@@ -48,11 +48,15 @@ class OnboardingFlowTest {
 
             compose.waitUntilAtLeastOneExists(hasText(s(R.string.checklist_title)), 10_000)
             // Skip every optional item; the card disappears.
+            // Each skip is an async DataStore write: wait for the list to shrink before the next click.
+            val skip = hasText(s(R.string.action_skip))
             repeat(SetupItem.entries.size) {
-                compose.onAllNodesWithText(s(R.string.action_skip))[0].performClick()
-                compose.waitForIdle()
+                val before = compose.onAllNodes(skip).fetchSemanticsNodes().size
+                if (before == 0) return@repeat
+                compose.onAllNodes(skip)[0].performClick()
+                compose.waitUntil(5_000) { compose.onAllNodes(skip).fetchSemanticsNodes().size < before }
             }
-            compose.onNodeWithText(s(R.string.checklist_title)).assertDoesNotExist()
+            compose.waitUntilDoesNotExist(hasText(s(R.string.checklist_title)), 5_000)
 
             // The Cash account exists.
             compose.onNodeWithText(s(R.string.nav_accounts)).performClick()

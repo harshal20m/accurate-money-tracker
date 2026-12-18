@@ -41,6 +41,32 @@ class BudgetCheckWorker @AssistedInject constructor(
     override suspend fun doWork(): Result = runCatching { tasks.checkBudgets() }.fold({ Result.success() }, { Result.failure() })
 }
 
+/** Re-renders home screen widgets after data changes. */
+@HiltWorker
+class WidgetWorker @AssistedInject constructor(
+    @Assisted context: Context,
+    @Assisted params: WorkerParameters,
+) : CoroutineWorker(context, params) {
+    override suspend fun doWork(): Result =
+        runCatching { com.androidwalesir.accuratemoneytracker.widget.Widgets.updateAll(applicationContext) }
+            .fold({ Result.success() }, { Result.failure() })
+}
+
+/** The evening habit nudge; reschedules itself for the next evening. */
+@HiltWorker
+class HabitNudgeWorker @AssistedInject constructor(
+    @Assisted context: Context,
+    @Assisted params: WorkerParameters,
+    private val tasks: BackgroundTasks,
+    private val scheduler: WorkScheduler,
+) : CoroutineWorker(context, params) {
+    override suspend fun doWork(): Result {
+        runCatching { tasks.nudgeHabits() }
+        scheduler.scheduleHabitNudge(replace = true)
+        return Result.success()
+    }
+}
+
 /** Refreshes the optional ECB reference rates (only scheduled while the setting is on). */
 @HiltWorker
 class FxRatesWorker @AssistedInject constructor(
@@ -68,6 +94,34 @@ class WorkScheduler @Inject constructor(@ApplicationContext private val context:
         )
         // Also catch up now, so recurring entries due today appear when the app opens.
         wm.enqueueUniqueWork("daily-now", ExistingWorkPolicy.REPLACE, OneTimeWorkRequestBuilder<DailyWorker>().build())
+        scheduleHabitNudge()
+    }
+
+    private companion object {
+        const val NUDGE_HOUR = 20
+    }
+
+    /** Widgets redraw shortly after a change; rapid changes collapse into one update. */
+    fun refreshWidgets() {
+        wm.enqueueUniqueWork(
+            "widgets", ExistingWorkPolicy.REPLACE,
+            OneTimeWorkRequestBuilder<WidgetWorker>().setInitialDelay(1, TimeUnit.SECONDS).build(),
+        )
+    }
+
+    /**
+     * Inexact one-shot work at about 20:00 local time. Rescheduled by the worker itself, so the time
+     * follows daylight saving changes (a 24 h periodic request would drift).
+     */
+    fun scheduleHabitNudge(replace: Boolean = false) {
+        val now = java.time.ZonedDateTime.now()
+        var at = now.toLocalDate().atTime(NUDGE_HOUR, 0).atZone(now.zone)
+        if (!at.isAfter(now.plusMinutes(1))) at = at.plusDays(1)
+        val delay = java.time.Duration.between(now, at).toMinutes()
+        wm.enqueueUniqueWork(
+            "habit-nudge", if (replace) ExistingWorkPolicy.REPLACE else ExistingWorkPolicy.KEEP,
+            OneTimeWorkRequestBuilder<HabitNudgeWorker>().setInitialDelay(delay, TimeUnit.MINUTES).build(),
+        )
     }
 
     fun checkBudgetsSoon() {
@@ -75,6 +129,7 @@ class WorkScheduler @Inject constructor(@ApplicationContext private val context:
             "budget-check", ExistingWorkPolicy.REPLACE,
             OneTimeWorkRequestBuilder<BudgetCheckWorker>().setInitialDelay(2, TimeUnit.SECONDS).build(),
         )
+        refreshWidgets()
     }
 
     fun setFxEnabled(on: Boolean) {

@@ -19,11 +19,15 @@ object Notifications {
     const val CH_BUDGET = "budget_alerts"
     const val CH_BILLS = "bills"
     const val CH_REPORTS = "reports"
+    const val CH_REMINDERS = "reminders"
+    const val CH_LENDING = "lending"
 
     // Notification ids: one slot per kind and entity.
     fun budgetId(budgetId: Long) = 10_000 + budgetId.toInt()
     fun ruleId(ruleId: Long) = 20_000 + ruleId.toInt()
     const val SUMMARY_ID = 30_000
+    fun loanId(loanId: Long) = 40_000 + loanId.toInt()
+    const val HABIT_NUDGE_ID = 50_000
 
     fun createChannels(context: Context) {
         val nm = context.getSystemService(NotificationManager::class.java)
@@ -35,6 +39,10 @@ object Notifications {
                     .apply { description = context.getString(R.string.channel_bills_desc) },
                 NotificationChannel(CH_REPORTS, context.getString(R.string.channel_reports), NotificationManager.IMPORTANCE_LOW)
                     .apply { description = context.getString(R.string.channel_reports_desc) },
+                NotificationChannel(CH_REMINDERS, context.getString(R.string.channel_reminders), NotificationManager.IMPORTANCE_LOW)
+                    .apply { description = context.getString(R.string.channel_reminders_desc) },
+                NotificationChannel(CH_LENDING, context.getString(R.string.channel_lending), NotificationManager.IMPORTANCE_DEFAULT)
+                    .apply { description = context.getString(R.string.channel_lending_desc) },
             )
         )
     }

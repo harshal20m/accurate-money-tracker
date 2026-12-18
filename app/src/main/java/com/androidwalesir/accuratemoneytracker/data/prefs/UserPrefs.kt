@@ -19,7 +19,7 @@ import javax.inject.Singleton
 enum class ThemeMode { SYSTEM, LIGHT, DARK, AMOLED }
 
 /** Optional setup steps shown on the home "Finish setting up" card. */
-enum class SetupItem { ACCOUNTS, PERIODS, CATEGORIES, BUDGET }
+enum class SetupItem { ACCOUNTS, PERIODS, CATEGORIES, BUDGET, APP_LOCK, BACKUP }
 
 data class UserPrefs(
     val onboardingDone: Boolean = false,
@@ -38,6 +38,14 @@ data class UserPrefs(
     val fxOnlineEnabled: Boolean = false,
     /** Weekly and monthly summary notifications. */
     val reportSummaryEnabled: Boolean = false,
+    /** Ask for the device's biometric/screen lock when the app opens or returns from the background. */
+    val appLock: Boolean = false,
+    /** Show "•••" instead of amounts across the app and widgets. */
+    val hideAmounts: Boolean = false,
+    /** FLAG_SECURE: blocks screenshots and blanks the app in Recents. */
+    val secureScreen: Boolean = false,
+    /** Epoch millis of the last local backup, 0 = never. */
+    val lastBackupAt: Long = 0,
 )
 
 @Singleton
@@ -58,6 +66,10 @@ class UserPrefsRepository @Inject constructor(private val store: DataStore<Prefe
             lastUsedAccountId = p[LAST_ACCOUNT],
             fxOnlineEnabled = p[FX_ONLINE] ?: false,
             reportSummaryEnabled = p[REPORT_SUMMARY] ?: false,
+            appLock = p[APP_LOCK] ?: false,
+            hideAmounts = p[HIDE_AMOUNTS] ?: false,
+            secureScreen = p[SECURE_SCREEN] ?: false,
+            lastBackupAt = p[LAST_BACKUP] ?: 0,
         )
     }
 
@@ -85,6 +97,15 @@ class UserPrefsRepository @Inject constructor(private val store: DataStore<Prefe
     suspend fun setFxOnline(on: Boolean) = store.edit { it[FX_ONLINE] = on }
     suspend fun setReportSummary(on: Boolean) = store.edit { it[REPORT_SUMMARY] = on }
 
+    suspend fun setAppLock(on: Boolean) = store.edit { it[APP_LOCK] = on }
+    suspend fun setHideAmounts(on: Boolean) = store.edit { it[HIDE_AMOUNTS] = on }
+    suspend fun setSecureScreen(on: Boolean) = store.edit { it[SECURE_SCREEN] = on }
+    suspend fun setLastBackup(at: Long) = store.edit { it[LAST_BACKUP] = at }
+
+    /** Loan reminder keys ("loanId:dueDate") already notified. */
+    suspend fun sentLoanReminders(): Set<String> = store.data.first()[LOAN_REMINDERS_SENT].orEmpty()
+    suspend fun setSentLoanReminders(keys: Set<String>) = store.edit { it[LOAN_REMINDERS_SENT] = keys }
+
     /** Budget alert keys ("budgetId:periodStart:threshold") already notified, so each fires once per period. */
     suspend fun sentBudgetAlerts(): Set<String> = store.data.first()[BUDGET_ALERTS_SENT].orEmpty()
     suspend fun setSentBudgetAlerts(keys: Set<String>) = store.edit { it[BUDGET_ALERTS_SENT] = keys }
@@ -93,20 +114,33 @@ class UserPrefsRepository @Inject constructor(private val store: DataStore<Prefe
     suspend fun sentSummaries(): Set<String> = store.data.first()[SUMMARIES_SENT].orEmpty()
     suspend fun setSentSummaries(keys: Set<String>) = store.edit { it[SUMMARIES_SENT] = keys }
 
-    private companion object {
-        val ONBOARDING_DONE = booleanPreferencesKey("onboarding_done")
-        val REGION = stringPreferencesKey("region")
-        val BASE_CURRENCY = stringPreferencesKey("base_currency")
-        val MONTH_START_DAY = intPreferencesKey("month_start_day")
-        val FIRST_DAY_OF_WEEK = intPreferencesKey("first_day_of_week")
-        val THEME = stringPreferencesKey("theme")
-        val DYNAMIC_COLOR = booleanPreferencesKey("dynamic_color")
-        val CHECKLIST_DISMISSED = booleanPreferencesKey("setup_checklist_dismissed")
-        val SETUP_COMPLETED = stringSetPreferencesKey("setup_completed")
-        val LAST_ACCOUNT = longPreferencesKey("last_used_account")
-        val FX_ONLINE = booleanPreferencesKey("fx_online_enabled")
-        val REPORT_SUMMARY = booleanPreferencesKey("report_summary_enabled")
-        val BUDGET_ALERTS_SENT = stringSetPreferencesKey("budget_alerts_sent")
-        val SUMMARIES_SENT = stringSetPreferencesKey("summaries_sent")
+    companion object {
+        /**
+         * Keys a backup leaves out: device-specific security choices and notification bookkeeping.
+         * Restoring must not silently turn app lock on or off, or re-send old alerts.
+         */
+        val NOT_BACKED_UP = setOf(
+            "app_lock", "secure_screen", "last_backup_at",
+            "budget_alerts_sent", "summaries_sent", "loan_reminders_sent",
+        )
+        private val ONBOARDING_DONE = booleanPreferencesKey("onboarding_done")
+        private val REGION = stringPreferencesKey("region")
+        private val BASE_CURRENCY = stringPreferencesKey("base_currency")
+        private val MONTH_START_DAY = intPreferencesKey("month_start_day")
+        private val FIRST_DAY_OF_WEEK = intPreferencesKey("first_day_of_week")
+        private val THEME = stringPreferencesKey("theme")
+        private val DYNAMIC_COLOR = booleanPreferencesKey("dynamic_color")
+        private val CHECKLIST_DISMISSED = booleanPreferencesKey("setup_checklist_dismissed")
+        private val SETUP_COMPLETED = stringSetPreferencesKey("setup_completed")
+        private val LAST_ACCOUNT = longPreferencesKey("last_used_account")
+        private val FX_ONLINE = booleanPreferencesKey("fx_online_enabled")
+        private val REPORT_SUMMARY = booleanPreferencesKey("report_summary_enabled")
+        private val BUDGET_ALERTS_SENT = stringSetPreferencesKey("budget_alerts_sent")
+        private val SUMMARIES_SENT = stringSetPreferencesKey("summaries_sent")
+        private val APP_LOCK = booleanPreferencesKey("app_lock")
+        private val HIDE_AMOUNTS = booleanPreferencesKey("hide_amounts")
+        private val SECURE_SCREEN = booleanPreferencesKey("secure_screen")
+        private val LAST_BACKUP = longPreferencesKey("last_backup_at")
+        private val LOAN_REMINDERS_SENT = stringSetPreferencesKey("loan_reminders_sent")
     }
 }

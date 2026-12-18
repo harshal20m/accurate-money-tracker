@@ -35,6 +35,8 @@ import com.androidwalesir.accuratemoneytracker.core.locale.RegionDefaults
 import com.androidwalesir.accuratemoneytracker.core.time.Periods
 import com.androidwalesir.accuratemoneytracker.data.prefs.ThemeMode
 import com.androidwalesir.accuratemoneytracker.ui.AppLanguage
+import com.androidwalesir.accuratemoneytracker.ui.AppLock
+import androidx.compose.ui.platform.testTag
 import com.androidwalesir.accuratemoneytracker.ui.components.CurrencyPickerDialog
 import com.androidwalesir.accuratemoneytracker.ui.components.LanguagePickerDialog
 import com.androidwalesir.accuratemoneytracker.ui.components.OptionDialog
@@ -48,7 +50,7 @@ import java.time.format.TextStyle
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun SettingsScreen(onBack: () -> Unit, onCategories: () -> Unit, vm: SettingsViewModel = hiltViewModel()) {
+fun SettingsScreen(onBack: () -> Unit, onCategories: () -> Unit, onProjects: () -> Unit, vm: SettingsViewModel = hiltViewModel()) {
     val p by vm.state.collectAsStateWithLifecycle()
     val locale = uiLocale()
     var dialog by rememberSaveable { mutableStateOf<String?>(null) }
@@ -113,8 +115,41 @@ fun SettingsScreen(onBack: () -> Unit, onCategories: () -> Unit, vm: SettingsVie
                 )
             }
 
+            SectionHeader(stringResource(R.string.settings_section_security))
+            val context = androidx.compose.ui.platform.LocalContext.current
+            val lockTitle = stringResource(R.string.lock_prompt_title)
+            val activity = androidx.activity.compose.LocalActivity.current as? androidx.fragment.app.FragmentActivity
+            ListItem(
+                headlineContent = { Text(stringResource(R.string.settings_app_lock)) },
+                supportingContent = { Text(stringResource(R.string.settings_app_lock_hint)) },
+                trailingContent = { Switch(checked = p.appLock, onCheckedChange = null) },
+                modifier = Modifier.testTag("setting_app_lock").toggleable(p.appLock, role = Role.Switch) { on ->
+                    when {
+                        !AppLock.available(context) -> dialog = "noLock"
+                        // Authenticate first either way, so nobody else can switch it off and nobody gets locked out.
+                        activity != null -> AppLock.prompt(activity, lockTitle) { vm.setAppLock(on) }
+                    }
+                },
+            )
+            ListItem(
+                headlineContent = { Text(stringResource(R.string.settings_hide_amounts)) },
+                supportingContent = { Text(stringResource(R.string.settings_hide_amounts_hint)) },
+                trailingContent = { Switch(checked = p.hideAmounts, onCheckedChange = null) },
+                modifier = Modifier.toggleable(p.hideAmounts, role = Role.Switch) { vm.setHideAmounts(it) },
+            )
+            ListItem(
+                headlineContent = { Text(stringResource(R.string.settings_secure_screen)) },
+                supportingContent = { Text(stringResource(R.string.settings_secure_screen_hint)) },
+                trailingContent = { Switch(checked = p.secureScreen, onCheckedChange = null) },
+                modifier = Modifier.toggleable(p.secureScreen, role = Role.Switch) { vm.setSecureScreen(it) },
+            )
+
+            SectionHeader(stringResource(R.string.settings_section_backup))
+            BackupSection(p.lastBackupAt)
+
             SectionHeader(stringResource(R.string.settings_section_data))
             ValueRow(stringResource(R.string.categories_title), stringResource(R.string.settings_categories_hint), onCategories)
+            ValueRow(stringResource(R.string.projects_title), stringResource(R.string.settings_projects_hint), onProjects)
             ValueRow(stringResource(R.string.settings_rerun_setup), stringResource(R.string.settings_rerun_setup_hint), { dialog = "rerun" })
         }
     }
@@ -134,6 +169,12 @@ fun SettingsScreen(onBack: () -> Unit, onCategories: () -> Unit, vm: SettingsVie
         "theme" -> OptionDialog(
             stringResource(R.string.settings_theme), ThemeMode.entries, p.theme, { stringResource(it.labelRes()) }, vm::setTheme,
         ) { dialog = null }
+        "noLock" -> AlertDialog(
+            onDismissRequest = { dialog = null },
+            title = { Text(stringResource(R.string.settings_app_lock)) },
+            text = { Text(stringResource(R.string.lock_unavailable)) },
+            confirmButton = { TextButton(onClick = { dialog = null }) { Text(stringResource(R.string.action_ok)) } },
+        )
         "rerun" -> AlertDialog(
             onDismissRequest = { dialog = null },
             title = { Text(stringResource(R.string.settings_rerun_setup)) },

@@ -9,11 +9,17 @@ import androidx.room.Update
 import androidx.sqlite.db.SupportSQLiteQuery
 import com.androidwalesir.accuratemoneytracker.data.db.entity.AccountEntity
 import com.androidwalesir.accuratemoneytracker.data.db.entity.CategoryEntity
+import com.androidwalesir.accuratemoneytracker.data.db.entity.LendBorrowEntity
+import com.androidwalesir.accuratemoneytracker.data.db.entity.PersonEntity
+import com.androidwalesir.accuratemoneytracker.data.db.entity.ProjectEntity
 import com.androidwalesir.accuratemoneytracker.data.db.entity.TransactionEntity
 import com.androidwalesir.accuratemoneytracker.data.db.entity.TransactionType
 import kotlinx.coroutines.flow.Flow
 
-/** Per-day totals in the base currency. Transfers are excluded; unconverted rows are counted, never added 1:1. */
+/**
+ * Per-day totals in the base currency. Transfers and loan payments are excluded (they move money, they
+ * are not spending); unconverted rows are counted, never added 1:1.
+ */
 data class DayTotal(
     val localDate: Int,
     val expenseMinor: Long,
@@ -32,6 +38,10 @@ data class TransactionRow(
     val accountName: String,
     val toAccountName: String?,
     val toCurrency: String?,
+    val projectName: String? = null,
+    val projectIcon: String? = null,
+    /** For a loan payment: the person it was with. */
+    val personName: String? = null,
 )
 
 @Dao
@@ -45,7 +55,7 @@ interface TransactionDao {
           SUM(CASE WHEN type != 'TRANSFER' AND baseAmountMinor IS NULL THEN 1 ELSE 0 END) AS unconverted,
           COUNT(*) AS count
         FROM transactions
-        WHERE isDeleted = 0 AND localDate BETWEEN :from AND :to
+        WHERE isDeleted = 0 AND lendBorrowId IS NULL AND localDate BETWEEN :from AND :to
         GROUP BY localDate
         """
     )
@@ -61,7 +71,31 @@ interface TransactionDao {
     @Query("$ROW_SELECT WHERE t.isDeleted = 0 AND t.localDate BETWEEN :fromDay AND :toDay ORDER BY t.localDate, t.dateTime, t.id")
     suspend fun rowsBetween(fromDay: Int, toDay: Int): List<TransactionRow>
 
-    @RawQuery(observedEntities = [TransactionEntity::class, AccountEntity::class, CategoryEntity::class])
+    @Query("$ROW_SELECT WHERE t.isDeleted = 0 AND t.projectId = :projectId ORDER BY t.localDate DESC, t.dateTime DESC, t.id DESC")
+    fun observeByProject(projectId: Long): Flow<List<TransactionRow>>
+
+    @Query("$ROW_SELECT WHERE t.isDeleted = 0 AND t.projectId = :projectId ORDER BY t.localDate, t.dateTime, t.id")
+    suspend fun rowsForProject(projectId: Long): List<TransactionRow>
+
+    /** Income/expense rows in a date range that are not in [projectId] yet (candidates to add in bulk). */
+    @Query(
+        "$ROW_SELECT WHERE t.isDeleted = 0 AND t.type != 'TRANSFER' AND t.lendBorrowId IS NULL " +
+            "AND (t.projectId IS NULL OR t.projectId != :projectId) AND t.localDate BETWEEN :fromDay AND :toDay " +
+            "ORDER BY t.localDate DESC, t.dateTime DESC, t.id DESC LIMIT 500"
+    )
+    suspend fun candidatesForProject(projectId: Long, fromDay: Int, toDay: Int): List<TransactionRow>
+
+    @Query("UPDATE transactions SET projectId = :projectId, updatedAt = :now WHERE id IN (:ids)")
+    suspend fun setProject(ids: List<Long>, projectId: Long?, now: Long)
+
+    @Query("$ROW_SELECT WHERE t.isDeleted = 0 AND t.lendBorrowId = :loanId ORDER BY t.localDate, t.dateTime, t.id")
+    fun observeByLoan(loanId: Long): Flow<List<TransactionRow>>
+
+    /** Days with at least one live entry of any kind (for "log every day" habits). */
+    @Query("SELECT DISTINCT localDate FROM transactions WHERE isDeleted = 0 AND localDate BETWEEN :fromDay AND :toDay")
+    fun observeLoggedDays(fromDay: Int, toDay: Int): Flow<List<Int>>
+
+    @RawQuery(observedEntities = [TransactionEntity::class, AccountEntity::class, CategoryEntity::class, ProjectEntity::class, LendBorrowEntity::class, PersonEntity::class])
     fun observeRaw(query: SupportSQLiteQuery): Flow<List<TransactionRow>>
 
     /** Categories used most recently for [type], newest first (for the add sheet's chip order). */
@@ -93,11 +127,15 @@ interface TransactionDao {
     companion object {
         const val ROW_SELECT = """
             SELECT t.*, c.name AS categoryName, c.nameResKey AS categoryNameKey, c.icon AS categoryIcon,
-              c.color AS categoryColor, a.name AS accountName, ta.name AS toAccountName, ta.currency AS toCurrency
+              c.color AS categoryColor, a.name AS accountName, ta.name AS toAccountName, ta.currency AS toCurrency,
+              p.name AS projectName, p.icon AS projectIcon, pe.name AS personName
             FROM transactions t
             JOIN accounts a ON a.id = t.accountId
             LEFT JOIN accounts ta ON ta.id = t.toAccountId
             LEFT JOIN categories c ON c.id = t.categoryId
+            LEFT JOIN projects p ON p.id = t.projectId
+            LEFT JOIN lend_borrow lb ON lb.id = t.lendBorrowId
+            LEFT JOIN people pe ON pe.id = lb.personId
         """
     }
 }

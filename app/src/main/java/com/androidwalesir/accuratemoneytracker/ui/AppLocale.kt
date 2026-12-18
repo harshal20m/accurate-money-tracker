@@ -34,8 +34,11 @@ object AppLanguage {
  * The locale used to format numbers/money: the UI language combined with the user's chosen region,
  * so English + India gives en-IN grouping (1,00,000).
  */
-data class Formatting(val locale: Locale) {
-    val money = MoneyFormatter(locale)
+data class Formatting(val locale: Locale, val hideAmounts: Boolean = false) {
+    /** For displaying amounts; masked when "hide amounts" is on. */
+    val money = MoneyFormatter(locale, hideAmounts)
+    /** Never masked: for amounts the user is typing. */
+    val exact = MoneyFormatter(locale)
 }
 
 val LocalFormatting = staticCompositionLocalOf { Formatting(Locale.getDefault()) }

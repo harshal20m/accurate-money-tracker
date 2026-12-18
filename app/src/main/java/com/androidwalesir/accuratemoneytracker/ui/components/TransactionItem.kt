@@ -38,8 +38,9 @@ fun TransactionTitle(row: TransactionRow): String {
     val category = row.categoryName?.let {
         categoryName(CategoryEntity(name = it, nameResKey = row.categoryNameKey, icon = "", color = 0, type = CategoryType.EXPENSE))
     }
-    return tx.merchant ?: tx.note ?: when (tx.type) {
-        TransactionType.TRANSFER -> stringResource(R.string.tx_transfer_to, row.toAccountName.orEmpty())
+    return tx.merchant ?: tx.note ?: when {
+        row.personName != null && tx.lendBorrowId != null -> stringResource(R.string.loan_payment_with, row.personName)
+        tx.type == TransactionType.TRANSFER -> stringResource(R.string.tx_transfer_to, row.toAccountName.orEmpty())
         else -> category ?: stringResource(R.string.tx_uncategorized)
     }
 }
@@ -70,12 +71,21 @@ fun TransactionItem(
     }
     val color = when (sign) { 1 -> incomeColor(); -1 -> expenseColor(); else -> Color.Unspecified }
     val amountText = when (sign) { 1 -> "+" + f.format(shown); -1 -> "−" + f.format(shown); else -> f.format(shown) }
-    val account = if (tx.type == TransactionType.TRANSFER) "${row.accountName} → ${row.toAccountName.orEmpty()}" else row.accountName
+    val accountOnly = if (tx.type == TransactionType.TRANSFER) "${row.accountName} → ${row.toAccountName.orEmpty()}" else row.accountName
+    // A small project marker so trip/event entries are recognisable in the normal lists.
+    val account = row.projectName?.let { "$accountOnly · ${row.projectIcon.orEmpty()} $it".replace("  ", " ") } ?: accountOnly
     val spoken = "$title, $account, ${if (sign < 0) "−" else ""}${f.formatSpoken(shown)}"
 
     ListItem(
         leadingContent = {
-            IconBadge(if (tx.type == TransactionType.TRANSFER) "🔁" else row.categoryIcon ?: "🏷️", row.categoryColor ?: 0xFF90A4AE.toInt())
+            IconBadge(
+                when {
+                    tx.type == TransactionType.TRANSFER -> "🔁"
+                    tx.lendBorrowId != null && row.categoryIcon == null -> "🤝"
+                    else -> row.categoryIcon ?: "🏷️"
+                },
+                row.categoryColor ?: 0xFF90A4AE.toInt(),
+            )
         },
         headlineContent = { Text(title, maxLines = 1, overflow = TextOverflow.Ellipsis) },
         supportingContent = { Text(account, maxLines = 1, overflow = TextOverflow.Ellipsis) },

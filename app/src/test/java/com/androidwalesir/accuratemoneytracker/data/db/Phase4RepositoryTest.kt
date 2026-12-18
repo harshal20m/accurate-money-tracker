@@ -1,0 +1,205 @@
+package com.androidwalesir.accuratemoneytracker.data.db
+
+import android.content.Context
+import android.net.Uri
+import androidx.datastore.preferences.core.PreferenceDataStoreFactory
+import androidx.room.Room
+import androidx.test.core.app.ApplicationProvider
+import androidx.work.testing.WorkManagerTestInitHelper
+import com.androidwalesir.accuratemoneytracker.backup.BackupError
+import com.androidwalesir.accuratemoneytracker.backup.BackupException
+import com.androidwalesir.accuratemoneytracker.backup.BackupManager
+import com.androidwalesir.accuratemoneytracker.core.money.CurrencyCode
+import com.androidwalesir.accuratemoneytracker.core.money.Money
+import com.androidwalesir.accuratemoneytracker.core.time.DateRange
+import com.androidwalesir.accuratemoneytracker.data.db.entity.AccountEntity
+import com.androidwalesir.accuratemoneytracker.data.db.entity.AccountType
+import com.androidwalesir.accuratemoneytracker.data.db.entity.CategoryEntity
+import com.androidwalesir.accuratemoneytracker.data.db.entity.CategoryType
+import com.androidwalesir.accuratemoneytracker.data.db.entity.LendDirection
+import com.androidwalesir.accuratemoneytracker.data.db.entity.LendStatus
+import com.androidwalesir.accuratemoneytracker.data.db.entity.ProjectEntity
+import com.androidwalesir.accuratemoneytracker.data.db.entity.ProjectStatus
+import com.androidwalesir.accuratemoneytracker.data.db.entity.ProjectType
+import com.androidwalesir.accuratemoneytracker.data.db.entity.TransactionEntity
+import com.androidwalesir.accuratemoneytracker.data.db.entity.TransactionType
+import com.androidwalesir.accuratemoneytracker.data.prefs.UserPrefsRepository
+import com.androidwalesir.accuratemoneytracker.data.repo.LendRepository
+import com.androidwalesir.accuratemoneytracker.data.repo.ProjectRepository
+import com.androidwalesir.accuratemoneytracker.data.repo.StatsFilter
+import com.androidwalesir.accuratemoneytracker.data.repo.StatsRepository
+import com.androidwalesir.accuratemoneytracker.data.repo.TransactionRepository
+import com.androidwalesir.accuratemoneytracker.work.WorkScheduler
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.cancel
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.runBlocking
+import org.junit.After
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNotNull
+import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
+import org.junit.Assert.fail
+import org.junit.Before
+import org.junit.Rule
+import org.junit.Test
+import org.junit.rules.TemporaryFolder
+import org.junit.runner.RunWith
+import org.robolectric.RobolectricTestRunner
+import java.time.Clock
+import java.time.Instant
+import java.time.LocalDate
+import java.time.ZoneOffset
+
+@RunWith(RobolectricTestRunner::class)
+class Phase4RepositoryTest {
+    @get:Rule val tmp = TemporaryFolder()
+
+    private lateinit var context: Context
+    private lateinit var db: AppDatabase
+    private lateinit var scope: CoroutineScope
+    private lateinit var store: androidx.datastore.core.DataStore<androidx.datastore.preferences.core.Preferences>
+    private lateinit var prefs: UserPrefsRepository
+    private lateinit var txRepo: TransactionRepository
+    private lateinit var stats: StatsRepository
+    private lateinit var lending: LendRepository
+    private lateinit var projects: ProjectRepository
+    private val clock = Clock.fixed(Instant.parse("2026-12-18T10:00:00Z"), ZoneOffset.UTC)
+    private val inr = CurrencyCode("INR")
+    private val month = DateRange(LocalDate.of(2026, 12, 1), LocalDate.of(2026, 12, 31))
+    private var bank = 0L
+    private var food = 0L
+
+    @Before fun setUp() = runBlocking {
+        context = ApplicationProvider.getApplicationContext()
+        WorkManagerTestInitHelper.initializeTestWorkManager(context)
+        db = Room.inMemoryDatabaseBuilder(context, AppDatabase::class.java).allowMainThreadQueries().build()
+        scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
+        store = PreferenceDataStoreFactory.create(scope = scope) { tmp.newFile("p.preferences_pb").also { it.delete() } }
+        prefs = UserPrefsRepository(store)
+        prefs.completeOnboarding("IN", inr)
+        txRepo = TransactionRepository(db, db.transactionDao(), db.tagDao(), db.merchantRuleDao(), clock)
+        stats = StatsRepository(db.statsDao())
+        lending = LendRepository(db, db.lendDao(), db.transactionDao(), txRepo, prefs, clock)
+        projects = ProjectRepository(db.projectDao(), db.transactionDao(), clock)
+        bank = db.accountDao().insert(AccountEntity(name = "Bank", type = AccountType.BANK, currency = "INR", color = 0, icon = "", createdAt = 0, updatedAt = 0))
+        food = db.categoryDao().insert(CategoryEntity(name = "Food", icon = "", color = 0, type = CategoryType.EXPENSE))
+    }
+
+    @After fun tearDown() {
+        db.close()
+        scope.cancel()
+    }
+
+    private fun tx(amount: Long, day: Int, project: Long? = null, type: TransactionType = TransactionType.EXPENSE) =
+        TransactionEntity(type = type, amountMinor = amount, currency = "INR", accountId = bank, baseAmountMinor = amount,
+            categoryId = if (type == TransactionType.TRANSFER) null else food, projectId = project,
+            toAccountId = if (type == TransactionType.TRANSFER) bank else null,
+            dateTime = 0, zoneId = "UTC", localDate = day, createdAt = 0, updatedAt = 0)
+
+    private suspend fun balance() = db.accountDao().observeWithBalances().first().single { it.account.id == bank }.balanceMinor
+
+    @Test fun loanMovesMoneyButIsNotSpending() = runBlocking {
+        val id = lending.createLoan("Ravi", LendDirection.LENT, Money(100_000, inr), LocalDate.of(2026, 12, 10), LocalDate.of(2026, 12, 15), "rent share", bank)
+        assertEquals(-100_000, balance())
+        // Not in stats, budgets or calendar totals.
+        assertTrue(stats.get(StatsFilter(month)).isEmpty())
+        assertTrue(txRepo.observeDayTotals(20261201, 20261231).first().all { it.expenseMinor == 0L })
+        assertEquals(1, lending.due(LocalDate.of(2026, 12, 18)).size)
+
+        lending.settle(id, Money(40_000, inr), bank, LocalDate.of(2026, 12, 16))
+        assertEquals(LendStatus.PARTIAL, db.lendDao().loan(id)!!.status)
+        assertEquals(40_000, lending.loan(id)!!.settledMinor)
+        lending.settle(id, Money(60_000, inr), bank, LocalDate.of(2026, 12, 17))
+        assertEquals(LendStatus.SETTLED, db.lendDao().loan(id)!!.status)
+        assertEquals(0, balance())
+        assertTrue(lending.due(LocalDate.of(2026, 12, 18)).isEmpty())
+
+        // Same person is reused; deleting a loan trashes its payments and drops a person with no loans left.
+        val second = lending.createLoan("ravi ", LendDirection.BORROWED, Money(5_000, inr), LocalDate.of(2026, 12, 18), null, null, null)
+        assertEquals(1, lending.observePeople().first().size)
+        lending.deleteLoan(id)
+        assertEquals(0, balance()) // the second loan wasn't recorded in an account
+        assertEquals(1, lending.observePeople().first().size)
+        lending.deleteLoan(second)
+        assertTrue(lending.observePeople().first().isEmpty())
+    }
+
+    @Test fun projectsGroupWithoutDuplicating() = runBlocking {
+        val trip = projects.save(
+            ProjectEntity(name = "Goa", type = ProjectType.TRIP, icon = "🧳", color = 0, startDate = 20261210, endDate = 20261220,
+                budgetMinor = 50_000, budgetCurrency = "INR", createdAt = 0, updatedAt = 0)
+        )
+        assertEquals(trip, projects.activeOn(LocalDate.of(2026, 12, 15))?.id)
+        assertNull(projects.activeOn(LocalDate.of(2026, 12, 25)))
+
+        val inTrip = txRepo.save(tx(1_000, 20261212))
+        txRepo.save(tx(2_000, 20261205)) // before the trip
+        txRepo.save(tx(500, 20261213, type = TransactionType.TRANSFER))
+        txRepo.save(tx(3_000, 20261214, project = trip))
+        val candidates = projects.candidates(trip, DateRange(LocalDate.of(2026, 12, 10), LocalDate.of(2026, 12, 20)))
+        assertEquals(listOf(inTrip), candidates.map { it.tx.id })
+
+        projects.assign(listOf(inTrip), trip)
+        val summary = projects.observeSummaries().first().single()
+        assertEquals(4_000, summary.spentMinor)
+        assertEquals(2, summary.txCount)
+        assertEquals("Goa", txRepo.observeDay(20261212).first().single().projectName)
+        // Still ordinary spending for the month.
+        assertEquals(6_000, stats.get(StatsFilter(month)).sumOf { it.amountMinor })
+        assertEquals(4_000, stats.get(StatsFilter(DateRange(LocalDate.of(1900, 1, 1), LocalDate.of(2999, 1, 1)), projectId = trip)).sumOf { it.amountMinor })
+
+        val copy = projects.duplicate(trip, "Goa 2027", LocalDate.of(2027, 3, 1))!!
+        assertEquals(20270311, projects.get(copy)!!.endDate)
+        projects.setStatus(trip, ProjectStatus.COMPLETED)
+        assertNull(projects.activeOn(LocalDate.of(2026, 12, 15)))
+
+        projects.delete(trip)
+        assertNull(txRepo.get(inTrip)!!.projectId)
+        assertNotNull(txRepo.get(inTrip))
+    }
+
+    @Test fun backupRestoresEverythingAndRejectsWrongPassword() = runBlocking {
+        val backup = BackupManager(context, db, store, prefs, WorkScheduler(context), clock)
+        txRepo.save(tx(1_234, 20261201), listOf("work", "lunch"))
+        lending.createLoan("Asha", LendDirection.LENT, Money(9_900, inr), LocalDate.of(2026, 12, 2), null, null, bank)
+        prefs.setMonthStartDay(25)
+        prefs.setAppLock(true)
+        val file = tmp.newFile("b.amtbackup")
+        val uri = Uri.fromFile(file)
+        backup.create(uri, "secret-pass".toCharArray())
+        assertTrue(file.length() > 0)
+        assertTrue(prefs.prefs.first().lastBackupAt > 0)
+
+        // Change things after the backup.
+        txRepo.save(tx(777, 20261203))
+        db.accountDao().insert(AccountEntity(name = "New", type = AccountType.CASH, currency = "INR", color = 0, icon = "", createdAt = 0, updatedAt = 0))
+        prefs.setMonthStartDay(1)
+        prefs.setAppLock(false)
+
+        try {
+            backup.restore(uri, "wrong-pass".toCharArray()); fail()
+        } catch (e: BackupException) {
+            assertEquals(BackupError.WRONG_PASSWORD, e.error)
+        }
+        assertEquals(2, db.accountDao().count()) // untouched
+
+        val info = backup.inspect(uri, "secret-pass".toCharArray())
+        assertEquals(2, info.transactions)
+        backup.restore(uri, "secret-pass".toCharArray())
+        assertEquals(1, db.accountDao().count())
+        assertEquals(listOf(1_234L), txRepo.observeDay(20261201).first().map { it.tx.amountMinor })
+        assertTrue(txRepo.observeDay(20261203).first().isEmpty())
+        assertEquals(listOf("lunch", "work"), txRepo.tagsFor(txRepo.observeDay(20261201).first().single().tx.id))
+        assertEquals("Asha", lending.observeLoans().first().single().personName)
+        assertEquals(-1_234 - 9_900L, balance())
+        val p = prefs.prefs.first()
+        assertEquals(25, p.monthStartDay)
+        assertEquals(inr, p.baseCurrency)
+        // Device security choices are not part of a backup.
+        assertEquals(false, p.appLock)
+    }
+
+}

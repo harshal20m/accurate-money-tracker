@@ -33,6 +33,9 @@ data class TransactionInput(
     val time: LocalTime? = null,
     val source: TransactionSource = TransactionSource.MANUAL,
     val createdAt: Long = 0,
+    val projectId: Long? = null,
+    /** A loan payment: needs no category (it is not income or spending). */
+    val lendBorrowId: Long? = null,
 )
 
 sealed interface BuildResult {
@@ -48,7 +51,7 @@ object TransactionBuilder {
         if (i.amount.minor <= 0) return BuildResult.Error.AMOUNT_REQUIRED
         if (i.accountId == 0L) return BuildResult.Error.ACCOUNT_REQUIRED
         val transfer = i.type == TransactionType.TRANSFER
-        if (!transfer && i.categoryId == null) return BuildResult.Error.CATEGORY_REQUIRED
+        if (!transfer && i.categoryId == null && i.lendBorrowId == null) return BuildResult.Error.CATEGORY_REQUIRED
         if (transfer) {
             if (i.toAccountId == null || i.toAccountId == 0L) return BuildResult.Error.ACCOUNT_REQUIRED
             if (i.toAccountId == i.accountId) return BuildResult.Error.SAME_ACCOUNT
@@ -93,6 +96,8 @@ object TransactionBuilder {
                 fxRate = fxRate,
                 baseAmountMinor = baseAmount,
                 categoryId = if (transfer) null else i.categoryId,
+                projectId = if (transfer || i.lendBorrowId != null) null else i.projectId,
+                lendBorrowId = if (transfer) null else i.lendBorrowId,
                 note = i.note?.trim()?.ifEmpty { null },
                 merchant = i.merchant?.trim()?.ifEmpty { null },
                 paymentMode = i.paymentMode,

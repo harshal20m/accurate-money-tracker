@@ -40,5 +40,10 @@ class SettingsViewModel @Inject constructor(
     fun setDynamicColor(on: Boolean) = launch { prefs.setDynamicColor(on) }
     fun rerunSetup() = launch { prefs.restartOnboarding() }
 
+    /** Called after a successful authentication, so the user can't lock themselves out. */
+    fun setAppLock(on: Boolean) = launch { prefs.setAppLock(on); if (on) prefs.markSetupDone(SetupItem.APP_LOCK) }
+    fun setHideAmounts(on: Boolean) = launch { prefs.setHideAmounts(on); scheduler.refreshWidgets() }
+    fun setSecureScreen(on: Boolean) = launch { prefs.setSecureScreen(on) }
+
     private fun launch(block: suspend () -> Unit) { viewModelScope.launch { block() } }
 }

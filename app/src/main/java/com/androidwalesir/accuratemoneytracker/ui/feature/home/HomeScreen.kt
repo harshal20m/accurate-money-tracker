@@ -174,6 +174,7 @@ fun HomeScreen(
                                 SetupItem.PERIODS -> onOpenSettings()
                                 SetupItem.CATEGORIES -> onOpenCategories()
                                 SetupItem.BUDGET -> onOpenBudget()
+                                SetupItem.APP_LOCK, SetupItem.BACKUP -> onOpenSettings()
                             }
                         },
                         onSkip = { vm.markSetupDone(it) },
@@ -295,6 +296,8 @@ private fun SetupItem.titleRes() = when (this) {
     SetupItem.PERIODS -> R.string.checklist_periods
     SetupItem.CATEGORIES -> R.string.checklist_categories
     SetupItem.BUDGET -> R.string.checklist_budget
+    SetupItem.APP_LOCK -> R.string.checklist_app_lock
+    SetupItem.BACKUP -> R.string.checklist_backup
 }
 
 /** Remaining overall monthly budget: a ring with the percentage spent and the amount left. */

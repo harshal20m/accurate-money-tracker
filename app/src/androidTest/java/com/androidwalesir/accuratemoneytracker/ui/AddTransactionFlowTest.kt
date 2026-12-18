@@ -10,6 +10,9 @@ import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollTo
+import androidx.compose.ui.test.performSemanticsAction
+import androidx.compose.ui.semantics.SemanticsActions
 import androidx.test.core.app.ActivityScenario
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
@@ -65,7 +68,8 @@ class AddTransactionFlowTest {
             compose.waitUntilAtLeastOneExists(hasTestTag(today) and hasText("250", substring = true), 5_000)
 
             // Open the day, edit the row, delete it, then undo from the snackbar.
-            compose.onNodeWithTag(today).performClick()
+            // Semantic click: after scrolling, the cell can sit under the floating Add button.
+            compose.onNodeWithTag(today).performScrollTo().performSemanticsAction(SemanticsActions.OnClick)
             compose.waitUntilAtLeastOneExists(hasTestTag("tx_row"), 5_000)
             compose.onNodeWithTag("tx_row").performClick()
             compose.waitUntilAtLeastOneExists(hasTestTag("save_tx"), 5_000)
