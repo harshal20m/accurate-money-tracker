@@ -42,6 +42,12 @@ data class UserPrefs(
     val setupChecklistDismissed: Boolean = false,
     val setupCompleted: Set<SetupItem> = emptySet(),
     val lastUsedAccountId: Long? = null,
+    /** The choices of the last entry made in the add sheet, preselected for the next one. */
+    val lastExpenseCategoryId: Long? = null,
+    val lastIncomeCategoryId: Long? = null,
+    val lastPaymentMode: String? = null,
+    /** The user has found out that the category chips scroll sideways. */
+    val categorySwipeSeen: Boolean = false,
     /** Opt-in: fetch ECB reference rates (only for showing converted values and suggesting rates). */
     val fxOnlineEnabled: Boolean = false,
     /** Weekly and monthly summary notifications. */
@@ -111,6 +117,10 @@ class UserPrefsRepository @Inject constructor(private val store: DataStore<Prefe
             setupCompleted = p[SETUP_COMPLETED].orEmpty()
                 .mapNotNull { runCatching { SetupItem.valueOf(it) }.getOrNull() }.toSet(),
             lastUsedAccountId = p[LAST_ACCOUNT],
+            lastExpenseCategoryId = p[LAST_EXPENSE_CATEGORY],
+            lastIncomeCategoryId = p[LAST_INCOME_CATEGORY],
+            lastPaymentMode = p[LAST_PAYMENT_MODE],
+            categorySwipeSeen = p[CATEGORY_SWIPE_SEEN] ?: false,
             fxOnlineEnabled = p[FX_ONLINE] ?: false,
             reportSummaryEnabled = p[REPORT_SUMMARY] ?: false,
             appLock = p[APP_LOCK] ?: false,
@@ -163,6 +173,11 @@ class UserPrefsRepository @Inject constructor(private val store: DataStore<Prefe
         it[SETUP_COMPLETED] = it[SETUP_COMPLETED].orEmpty() + item.name
     }
     suspend fun setLastUsedAccount(id: Long) = store.edit { it[LAST_ACCOUNT] = id }
+    suspend fun setLastChoices(income: Boolean, categoryId: Long?, paymentMode: String?) = store.edit {
+        if (categoryId != null) it[if (income) LAST_INCOME_CATEGORY else LAST_EXPENSE_CATEGORY] = categoryId
+        if (paymentMode != null) it[LAST_PAYMENT_MODE] = paymentMode else it.remove(LAST_PAYMENT_MODE)
+    }
+    suspend fun setCategorySwipeSeen() = store.edit { it[CATEGORY_SWIPE_SEEN] = true }
 
     suspend fun setFxOnline(on: Boolean) = store.edit { it[FX_ONLINE] = on }
     suspend fun setReportSummary(on: Boolean) = store.edit { it[REPORT_SUMMARY] = on }
@@ -257,6 +272,10 @@ class UserPrefsRepository @Inject constructor(private val store: DataStore<Prefe
         private val DYNAMIC_COLOR = booleanPreferencesKey("dynamic_color")
         private val CHECKLIST_DISMISSED = booleanPreferencesKey("setup_checklist_dismissed")
         private val SETUP_COMPLETED = stringSetPreferencesKey("setup_completed")
+        private val LAST_EXPENSE_CATEGORY = longPreferencesKey("last_expense_category")
+        private val LAST_INCOME_CATEGORY = longPreferencesKey("last_income_category")
+        private val LAST_PAYMENT_MODE = stringPreferencesKey("last_payment_mode")
+        private val CATEGORY_SWIPE_SEEN = booleanPreferencesKey("category_swipe_seen")
         private val LAST_ACCOUNT = longPreferencesKey("last_used_account")
         private val FX_ONLINE = booleanPreferencesKey("fx_online_enabled")
         private val REPORT_SUMMARY = booleanPreferencesKey("report_summary_enabled")

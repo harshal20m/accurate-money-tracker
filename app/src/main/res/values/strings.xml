@@ -845,6 +845,11 @@
     <string name="chat_ask_today">How much did I spend today?</string>
     <string name="chat_ask_week">How much did I spend this week?</string>
     <string name="chat_ask_month">How much did I spend this month?</string>
+    <string name="toast_draft_kept">Not saved yet. Tap Add to carry on where you left off.</string>
+    <string name="tx_draft_restored">Carrying on your unsaved entry</string>
+    <string name="tx_draft_clear">Start over</string>
+    <string name="tx_swipe_hint">Swipe for more categories</string>
+    <string name="tx_paid_with">Paid with</string>
     <plurals name="backup_transactions"><item quantity="one">%d entry</item><item quantity="other">%d entries</item></plurals>
     <plurals name="backup_accounts"><item quantity="one">%d account</item><item quantity="other">%d accounts</item></plurals>
 

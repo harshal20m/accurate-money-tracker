@@ -1,5 +1,6 @@
 package com.androidwalesir.accuratemoneytracker.ui.feature.addtx
 
+import androidx.lifecycle.SavedStateHandle
 import com.androidwalesir.accuratemoneytracker.data.db.entity.DetectionStatus
 import com.androidwalesir.accuratemoneytracker.R
 import com.androidwalesir.accuratemoneytracker.ui.components.ToastKind
@@ -108,6 +109,14 @@ data class AddTxForm(
     val aiWorking: Boolean = false,
     /** Some fields came from the AI engine: the sheet says so until the user saves. */
     val aiFilled: Boolean = false,
+    /** Opened with the Add button (not an edit, copy, bill or detection): kept as a draft when not saved. */
+    val plainNew: Boolean = false,
+    /** Brought back from a draft. */
+    val restored: Boolean = false,
+    /** The day the sheet was opened for. */
+    val openedFor: LocalDate = LocalDate.now(),
+    /** The category is last time's choice, not picked now: a known merchant may still change it. */
+    val categoryPreset: Boolean = false,
 )
 
 /** Data the sheet needs besides the form. */
@@ -121,11 +130,14 @@ data class AddTxRefs(
     val fx: FxRates? = null,
     /** All projects (the picker offers active ones). */
     val projects: List<ProjectEntity> = emptyList(),
+    /** Show "Swipe for more" under the categories until the user has done it once. */
+    val showSwipeHint: Boolean = false,
 )
 
 @OptIn(ExperimentalCoroutinesApi::class)
 @HiltViewModel
 class AddTxViewModel @Inject constructor(
+    private val saved: SavedStateHandle,
     private val txRepo: TransactionRepository,
     private val accountRepo: AccountRepository,
     private val categoryRepo: CategoryRepository,
@@ -166,10 +178,44 @@ class AddTxViewModel @Inject constructor(
         fx.latest,
         projects.observeAll(),
     ) { accounts, cats, p, rates, ps ->
-        AddTxRefs(accounts, cats, p.baseCurrency, RegionDefaults.paymentModesFor(p.region), rates, ps)
+        AddTxRefs(accounts, cats, p.baseCurrency, RegionDefaults.paymentModesFor(p.region), rates, ps, showSwipeHint = !p.categorySwipeSeen)
     }.stateIn(viewModelScope, SharingStarted.Eagerly, AddTxRefs())
 
+    private var lastRequest = AddRequest()
+
+    init {
+        // Every change of an unsaved new entry is kept, so nothing depends on how the sheet goes away.
+        viewModelScope.launch {
+            _form.collect { f ->
+                if (!f.visible || !f.ready || !f.plainNew) return@collect
+                val draft = AddDraft.of(f)
+                if (draft != null) saved[DRAFT] = draft.toJson() else saved.remove<String>(DRAFT)
+            }
+        }
+    }
+
+    fun swipeSeen() = viewModelScope.launch { prefs.setCategorySwipeSeen() }
+
+    /** Drops the restored draft and begins an empty entry. */
+    fun startOver() {
+        saved.remove<String>(DRAFT)
+        open(lastRequest)
+    }
+
+    /** Last time's category for [t], if it can still be used. */
+    private suspend fun lastCategory(t: TransactionType): Long? {
+        val p = prefs.prefs.first()
+        val id = when (t) {
+            TransactionType.EXPENSE -> p.lastExpenseCategoryId
+            TransactionType.INCOME -> p.lastIncomeCategoryId
+            TransactionType.TRANSFER -> null
+        } ?: return null
+        val want = if (t == TransactionType.INCOME) CategoryType.INCOME else CategoryType.EXPENSE
+        return categoryRepo.get(id)?.takeIf { !it.isArchived && it.type == want }?.id
+    }
+
     fun open(req: AddRequest) {
+        lastRequest = req
         _form.value = AddTxForm(visible = true, ready = false)
         viewModelScope.launch {
             val p = prefs.prefs.first()
@@ -247,9 +293,13 @@ class AddTxViewModel @Inject constructor(
                     original = if (editing) src else null,
                 )
             } else {
-                AddTxForm(
+                val draft = saved.get<String>(DRAFT)?.let(AddDraft::fromJson)
+                    ?.let { d -> if (accounts.any { it.id == d.accountId }) d else d.copy(accountId = defaultAccount) }
+                draft?.toForm(req, day) ?: AddTxForm(
                     visible = true, ready = true, type = req.type, accountId = defaultAccount,
-                    date = day, projectId = autoProject,
+                    date = day, projectId = autoProject, plainNew = true, openedFor = day,
+                    categoryId = lastCategory(req.type), categoryPreset = true,
+                    paymentMode = p.lastPaymentMode?.takeIf { it in RegionDefaults.paymentModesFor(p.region) },
                 )
             }
         }
@@ -257,27 +307,36 @@ class AddTxViewModel @Inject constructor(
 
     private fun plain(m: Money) = m.toMajor().stripTrailingZeros().toPlainString()
 
-    fun close() = _form.update { it.copy(visible = false) }
+    fun close() {
+        val kept = _form.value.visible && AddDraft.of(_form.value) != null
+        _form.update { it.copy(visible = false) }
+        if (kept) toasts.show(ToastKind.WARNING, R.string.toast_draft_kept)
+    }
     fun update(f: (AddTxForm) -> AddTxForm) = _form.update { f(it).copy(error = null) }
 
-    fun setType(t: TransactionType) = update {
-        it.copy(
-            type = t,
-            categoryId = if (t == it.type) it.categoryId else null,
-            toAccountId = if (t == TransactionType.TRANSFER) it.toAccountId else null,
-        )
+    fun setType(t: TransactionType) {
+        if (t == _form.value.type) return
+        update {
+            it.copy(type = t, categoryId = null, categoryPreset = false, toAccountId = if (t == TransactionType.TRANSFER) it.toAccountId else null)
+        }
+        if (_form.value.plainNew) viewModelScope.launch {
+            val id = lastCategory(t) ?: return@launch
+            _form.update { if (it.type == t && it.categoryId == null) it.copy(categoryId = id, categoryPreset = true) else it }
+        }
     }
+
+    fun setCategory(id: Long) = update { it.copy(categoryId = id, categoryPreset = false) }
 
     /** Merchant typed: if no category is chosen yet, pick the one learned for this merchant. */
     fun setMerchant(v: String) {
         update { it.copy(merchant = v) }
         suggestJob?.cancel()
-        if (_form.value.categoryId != null || v.isBlank() || _form.value.type == TransactionType.TRANSFER) return
+        if (_form.value.categoryId != null && !_form.value.categoryPreset || v.isBlank() || _form.value.type == TransactionType.TRANSFER) return
         suggestJob = viewModelScope.launch {
             delay(300)
             val id = txRepo.suggestCategory(v) ?: return@launch
             if (refs.value.categories.none { it.id == id }) return@launch // other type or archived
-            _form.update { if (it.categoryId == null && it.merchant == v) it.copy(categoryId = id) else it }
+            _form.update { if ((it.categoryId == null || it.categoryPreset) && it.merchant == v) it.copy(categoryId = id) else it }
         }
     }
 
@@ -397,6 +456,7 @@ class AddTxViewModel @Inject constructor(
             is BuildResult.Error -> _form.update { it.copy(error = r) }
             is BuildResult.Ok -> {
                 _form.update { it.copy(visible = false) }
+                if (f.plainNew) saved.remove<String>(DRAFT)
                 val o = f.original
                 val entity = if (o == null) r.entity.copy(source = f.detectionSource ?: r.entity.source) else r.entity.copy(
                     source = o.source, recurringRuleId = o.recurringRuleId, importBatchId = o.importBatchId, attachmentUri = o.attachmentUri,
@@ -405,6 +465,7 @@ class AddTxViewModel @Inject constructor(
                     val savedId = txRepo.save(entity, f.tagsText.split(','))
                     f.detectionId?.let { detections.markAccepted(it, savedId) }
                     prefs.setLastUsedAccount(f.accountId)
+                    if (f.plainNew && f.type != TransactionType.TRANSFER) prefs.setLastChoices(f.type == TransactionType.INCOME, f.categoryId, f.paymentMode)
                     entity.lendBorrowId?.let { lending.syncStatus(it) }
                     scheduler.checkBudgetsSoon()
                     announce(entity.copy(id = savedId), isNew = o == null, f.detectionId)
@@ -464,6 +525,7 @@ class AddTxViewModel @Inject constructor(
     }
 
     private companion object {
+        const val DRAFT = "add_draft"
         val OPS = setOf(KeypadExpression.PLUS, KeypadExpression.MINUS, KeypadExpression.TIMES)
     }
 }

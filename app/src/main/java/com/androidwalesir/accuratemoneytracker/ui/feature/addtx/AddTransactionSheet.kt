@@ -1,5 +1,20 @@
 package com.androidwalesir.accuratemoneytracker.ui.feature.addtx
 
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
+import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.core.Animatable
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.flow.first
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.snapshotFlow
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.foundation.lazy.grid.rememberLazyGridState
+import androidx.compose.material3.Surface
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -130,10 +145,18 @@ fun AddTransactionSheet(vm: AddTxViewModel) {
                 }
             }
 
+            if (form.restored) Surface(shape = MaterialTheme.shapes.large, color = MaterialTheme.colorScheme.tertiaryContainer, modifier = Modifier.fillMaxWidth().testTag("draft_restored")) {
+                Row(Modifier.padding(start = 16.dp, end = 4.dp), verticalAlignment = Alignment.CenterVertically) {
+                    Text("📝 " + stringResource(R.string.tx_draft_restored), Modifier.weight(1f), style = MaterialTheme.typography.bodyMedium)
+                    TextButton(onClick = vm::startOver, modifier = Modifier.testTag("draft_clear")) { Text(stringResource(R.string.tx_draft_clear)) }
+                }
+            }
+
             AmountDisplay(form.expr, currency)
 
             if (!transfer) {
-                CategoryGrid(refs.categories.filterNot { it.isArchived }, form.categoryId) { id -> vm.update { it.copy(categoryId = id) } }
+                CategoryGrid(refs.categories.filterNot { it.isArchived }, form.categoryId, refs.showSwipeHint, vm::swipeSeen, vm::setCategory)
+                PaymentModes(refs.paymentModes, form.paymentMode) { m -> vm.update { it.copy(paymentMode = m) } }
             }
 
             FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -284,8 +307,20 @@ private fun AmountDisplay(expr: String, currency: CurrencyCode?) {
 }
 
 @Composable
-private fun CategoryGrid(categories: List<CategoryEntity>, selected: Long?, onSelect: (Long) -> Unit) {
+private fun CategoryGrid(categories: List<CategoryEntity>, selected: Long?, hint: Boolean, onSwiped: () -> Unit, onSelect: (Long) -> Unit) {
+    val state = rememberLazyGridState()
+    val scope = rememberCoroutineScope()
+    if (hint) LaunchedEffect(state) {
+        snapshotFlow { state.firstVisibleItemIndex > 0 }.first { it }
+        onSwiped()
+    }
+    // A category from last time may sit further along: bring it into view once.
+    LaunchedEffect(categories.isNotEmpty()) {
+        val i = categories.indexOfFirst { it.id == selected }
+        if (i >= 4 && !hint) state.scrollToItem(i)
+    }
     LazyHorizontalGrid(
+        state = state,
         rows = GridCells.Fixed(2),
         modifier = Modifier.fillMaxWidth().height(112.dp),
         horizontalArrangement = Arrangement.spacedBy(8.dp),
@@ -297,6 +332,48 @@ private fun CategoryGrid(categories: List<CategoryEntity>, selected: Long?, onSe
                 onClick = { onSelect(c.id) },
                 label = { Text("${c.icon} ${categoryName(c)}", maxLines = 1) },
                 modifier = Modifier.testTag("category_chip"),
+            )
+        }
+    }
+    if (hint && state.canScrollForward) SwipeHint { scope.launch { state.animateScrollToItem(state.firstVisibleItemIndex + 4) } }
+}
+
+/** For new users: says the chips scroll sideways, with an arrow that nudges a few times. Tapping it scrolls. */
+@Composable
+private fun SwipeHint(onClick: () -> Unit) {
+    val shift = remember { Animatable(0f) }
+    LaunchedEffect(Unit) {
+        repeat(4) {
+            shift.animateTo(8f, tween(350))
+            shift.animateTo(0f, tween(350))
+            delay(500)
+        }
+    }
+    Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.CenterEnd) {
+        Surface(
+            onClick = onClick, shape = CircleShape, color = MaterialTheme.colorScheme.tertiaryContainer, modifier = Modifier.testTag("swipe_hint"),
+        ) {
+            Row(Modifier.padding(horizontal = 14.dp, vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+                Text(stringResource(R.string.tx_swipe_hint), style = MaterialTheme.typography.labelMedium)
+                Icon(
+                    Icons.AutoMirrored.Filled.KeyboardArrowRight, null,
+                    Modifier.padding(start = 4.dp).size(18.dp).graphicsLayer { translationX = shift.value * density },
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun PaymentModes(modes: List<String>, selected: String?, onSelect: (String?) -> Unit) {
+    Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+        Text(stringResource(R.string.tx_paid_with), style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        modes.forEach { m ->
+            FilterChip(
+                selected = selected == m,
+                onClick = { onSelect(if (selected == m) null else m) },
+                label = { Text(paymentModeLabel(m)) },
+                modifier = Modifier.testTag("pay_$m"),
             )
         }
     }
@@ -343,18 +420,6 @@ private fun MoreFields(vm: AddTxViewModel, form: AddTxForm, refs: AddTxRefs, cur
             label = { Text(stringResource(R.string.tx_note)) },
             modifier = Modifier.fillMaxWidth(),
         )
-        if (!transfer) {
-            Text(stringResource(R.string.tx_payment_mode), style = MaterialTheme.typography.labelLarge)
-            FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                refs.paymentModes.forEach { m ->
-                    FilterChip(
-                        selected = form.paymentMode == m,
-                        onClick = { vm.update { it.copy(paymentMode = if (it.paymentMode == m) null else m) } },
-                        label = { Text(paymentModeLabel(m)) },
-                    )
-                }
-            }
-        }
         if (!transfer && form.original?.lendBorrowId == null && refs.projects.any { it.status == com.androidwalesir.accuratemoneytracker.data.db.entity.ProjectStatus.ACTIVE } && form.projectId == null) {
             AssistChip(
                 onClick = onPickProject,
