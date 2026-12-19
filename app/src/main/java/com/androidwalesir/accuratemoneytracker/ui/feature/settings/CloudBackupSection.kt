@@ -53,6 +53,13 @@ import com.androidwalesir.accuratemoneytracker.ui.LocalFormatting
 import com.androidwalesir.accuratemoneytracker.ui.components.LocalSnackbar
 import com.androidwalesir.accuratemoneytracker.ui.components.OptionDialog
 import com.androidwalesir.accuratemoneytracker.ui.components.ValueRow
+import com.androidwalesir.accuratemoneytracker.ui.components.GroupCard
+import com.androidwalesir.accuratemoneytracker.ui.components.GroupDivider
+import com.androidwalesir.accuratemoneytracker.ui.components.NavRow
+import com.androidwalesir.accuratemoneytracker.ui.components.SwitchRow
+import com.androidwalesir.accuratemoneytracker.ui.components.Tone
+import androidx.compose.material3.Surface
+import androidx.compose.foundation.shape.RoundedCornerShape
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -264,51 +271,54 @@ fun CloudBackupSection(vm: CloudBackupViewModel = hiltViewModel()) {
 
     val frequency = stringResource(if (c.weekly) R.string.cloud_weekly else R.string.cloud_daily)
     val network = stringResource(if (c.wifiOnly) R.string.cloud_wifi else R.string.cloud_any_network)
-    ListItem(
-        headlineContent = { Text(stringResource(R.string.cloud_title)) },
-        supportingContent = {
-            if (!c.enabled) Text(stringResource(R.string.cloud_off_hint))
-            else {
-                val lines = listOfNotNull(
-                    stringResource(R.string.cloud_on_summary, frequency, network),
-                    c.account,
-                    if (c.lastAt > 0) stringResource(R.string.cloud_last, date(c.lastAt)) else stringResource(R.string.cloud_never),
+    val summary = if (!c.enabled) stringResource(R.string.cloud_off_hint) else listOfNotNull(
+        stringResource(R.string.cloud_on_summary, frequency, network),
+        c.account,
+        if (c.lastAt > 0) stringResource(R.string.cloud_last, date(c.lastAt)) else stringResource(R.string.cloud_never),
+    ).joinToString("\n")
+    GroupCard(title = stringResource(R.string.cloud_title)) {
+        SwitchRow(
+            "☁️", stringResource(R.string.cloud_title), c.enabled,
+            { on -> if (on) dialog = "enable" else vm.disable() },
+            Modifier.testTag("cloud_toggle"),
+            subtitle = summary, tone = Tone.TERTIARY, enabled = !s.busy,
+        )
+        val error = c.lastError?.let { n -> runCatching { CloudError.valueOf(n) }.getOrNull() }
+        if (c.enabled && error != null) {
+            Surface(
+                shape = RoundedCornerShape(16.dp),
+                color = MaterialTheme.colorScheme.errorContainer,
+                modifier = Modifier.padding(horizontal = 16.dp, vertical = 4.dp).fillMaxWidth(),
+            ) {
+                Text(
+                    "⚠️  " + stringResource(error.messageRes()),
+                    color = MaterialTheme.colorScheme.onErrorContainer,
+                    style = MaterialTheme.typography.bodyMedium,
+                    modifier = Modifier.padding(12.dp).testTag("cloud_error"),
                 )
-                Text(lines.joinToString("\n"))
             }
-        },
-        trailingContent = { Switch(checked = c.enabled, onCheckedChange = null) },
-        modifier = Modifier.testTag("cloud_toggle").toggleable(c.enabled, enabled = !s.busy, role = Role.Switch) { on ->
-            if (on) dialog = "enable" else vm.disable()
-        },
-    )
-    val error = c.lastError?.let { n -> runCatching { CloudError.valueOf(n) }.getOrNull() }
-    if (c.enabled && error != null) {
+        }
+        if (c.enabled) {
+            GroupDivider()
+            ValueRow(stringResource(R.string.cloud_frequency), frequency, { dialog = "frequency" }, Modifier.testTag("cloud_frequency"), icon = "⏱️", tone = Tone.TERTIARY)
+            GroupDivider()
+            SwitchRow("📶", stringResource(R.string.cloud_wifi), c.wifiOnly, { vm.setSchedule(c.weekly, it) }, Modifier.testTag("cloud_wifi"), subtitle = stringResource(R.string.cloud_wifi_hint), tone = Tone.TERTIARY)
+            GroupDivider()
+            NavRow("⬆️", stringResource(R.string.cloud_now), vm::backupNow, Modifier.testTag("cloud_now"), tone = Tone.TERTIARY, enabled = !s.busy)
+        }
+        GroupDivider()
+        NavRow(
+            "⬇️", stringResource(R.string.cloud_restore), vm::openRestore, Modifier.testTag("cloud_restore"),
+            subtitle = stringResource(R.string.cloud_restore_hint), tone = Tone.TERTIARY, enabled = !s.busy,
+        )
+        if (s.busy) LinearProgressIndicator(Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 6.dp))
         Text(
-            stringResource(error.messageRes()),
-            color = MaterialTheme.colorScheme.error,
-            style = MaterialTheme.typography.bodyMedium,
-            modifier = Modifier.padding(horizontal = 16.dp, vertical = 4.dp).testTag("cloud_error"),
+            stringResource(R.string.cloud_explainer),
+            style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            modifier = Modifier.padding(start = 20.dp, end = 20.dp, top = 6.dp, bottom = 10.dp),
         )
     }
-    if (c.enabled) {
-        ValueRow(stringResource(R.string.cloud_frequency), frequency, { dialog = "frequency" }, Modifier.testTag("cloud_frequency"))
-        ListItem(
-            headlineContent = { Text(stringResource(R.string.cloud_wifi)) },
-            supportingContent = { Text(stringResource(R.string.cloud_wifi_hint)) },
-            trailingContent = { Switch(checked = c.wifiOnly, onCheckedChange = null) },
-            modifier = Modifier.testTag("cloud_wifi").toggleable(c.wifiOnly, role = Role.Switch) { vm.setSchedule(c.weekly, it) },
-        )
-        ValueRow(stringResource(R.string.cloud_now), "", vm::backupNow, Modifier.testTag("cloud_now"), enabled = !s.busy)
-    }
-    ValueRow(stringResource(R.string.cloud_restore), stringResource(R.string.cloud_restore_hint), vm::openRestore, Modifier.testTag("cloud_restore"), enabled = !s.busy)
-    if (s.busy) LinearProgressIndicator(Modifier.fillMaxWidth().padding(horizontal = 16.dp))
-    Text(
-        stringResource(R.string.cloud_explainer),
-        style = MaterialTheme.typography.bodySmall,
-        color = MaterialTheme.colorScheme.onSurfaceVariant,
-        modifier = Modifier.padding(horizontal = 16.dp, vertical = 4.dp),
-    )
 
     when (dialog) {
         "enable" -> PasswordDialog(

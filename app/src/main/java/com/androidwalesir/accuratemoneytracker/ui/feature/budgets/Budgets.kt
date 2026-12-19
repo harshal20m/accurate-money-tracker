@@ -22,7 +22,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.Card
+import com.androidwalesir.accuratemoneytracker.ui.components.AppCard
 import androidx.compose.material3.DatePickerDialog
 import androidx.compose.material3.DateRangePicker
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -164,7 +164,7 @@ private fun BudgetCard(st: BudgetStatus, base: CurrencyCode, categories: Map<Lon
     val limit = Money(st.limitMinor, base)
     val remainingText = if (over) stringResource(R.string.budget_over_by, f.format(Money(-st.remainingMinor, base)))
     else stringResource(R.string.budget_left, f.format(Money(st.remainingMinor, base)))
-    Card(
+    AppCard(
         Modifier.widthIn(max = 720.dp).fillMaxWidth().padding(horizontal = 16.dp, vertical = 6.dp).clickable(onClick = onClick)
             .semantics(mergeDescendants = true) { contentDescription = "$name. ${f.formatSpoken(spent)} / ${f.formatSpoken(limit)}. $remainingText" },
     ) {

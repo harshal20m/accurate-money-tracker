@@ -15,7 +15,7 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.KeyboardArrowLeft
 import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
-import androidx.compose.material3.Card
+import com.androidwalesir.accuratemoneytracker.ui.components.AppCard
 import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -240,7 +240,7 @@ fun ReportsTab(onRequestNotifications: () -> Unit, vm: ReportsViewModel = hiltVi
             )
             IconButton(onClick = { vm.step(1) }, enabled = s.offset < 0) { Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, stringResource(R.string.cal_next)) }
         }
-        Card(width) {
+        AppCard(width) {
             Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
                     ReportStat(stringResource(R.string.cal_spent), Money(s.current.expenseMinor, base), expenseColor())
@@ -262,7 +262,7 @@ fun ReportsTab(onRequestNotifications: () -> Unit, vm: ReportsViewModel = hiltVi
         val scheme = MaterialTheme.colorScheme
         val palette = chartPalette(scheme.primary, scheme.secondary, scheme.tertiary)
         if (s.current.byCategory.isNotEmpty()) {
-            Card(width) {
+            AppCard(width) {
                 Column(Modifier.padding(16.dp)) {
                     Text(stringResource(R.string.report_top_categories), style = MaterialTheme.typography.titleMedium, modifier = Modifier.semantics { heading() })
                     s.current.byCategory.take(5).forEachIndexed { i, (id, v) ->
@@ -273,7 +273,7 @@ fun ReportsTab(onRequestNotifications: () -> Unit, vm: ReportsViewModel = hiltVi
             }
         }
         if (s.current.topMerchants.isNotEmpty()) {
-            Card(width) {
+            AppCard(width) {
                 Column(Modifier.padding(16.dp)) {
                     Text(stringResource(R.string.insights_top_merchants), style = MaterialTheme.typography.titleMedium, modifier = Modifier.semantics { heading() })
                     s.current.topMerchants.forEachIndexed { i, (name, v) -> ShareRow(name, v, s.current.expenseMinor, base, palette[i % palette.size]) }
@@ -331,7 +331,7 @@ private fun SummaryCard(s: ReportsUi, base: CurrencyCode, width: Modifier, uncat
         previousSpent = if (change != null) f.money.format(Money(s.previousExpense, base)) else null,
         changePercent = change, topCategories = top,
     ).asText()
-    Card(width.testTag("report_summary")) {
+    AppCard(width.testTag("report_summary")) {
         Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             Text(stringResource(R.string.ai_summary_title), style = MaterialTheme.typography.titleMedium, modifier = Modifier.semantics { heading() })
             val aiText = ai.text?.takeIf { ai.key == key }

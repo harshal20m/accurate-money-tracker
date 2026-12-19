@@ -1,5 +1,13 @@
 package com.androidwalesir.accuratemoneytracker.ui.feature.accounts
 
+import com.androidwalesir.accuratemoneytracker.ui.components.GroupCard
+import com.androidwalesir.accuratemoneytracker.ui.components.GroupDivider
+import com.androidwalesir.accuratemoneytracker.ui.components.HeroCard
+import com.androidwalesir.accuratemoneytracker.ui.components.Tone
+import com.androidwalesir.accuratemoneytracker.ui.components.rowColors
+import androidx.compose.material3.FilledTonalButton
+import androidx.compose.ui.res.pluralStringResource
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -12,7 +20,7 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
-import androidx.compose.material3.Card
+import com.androidwalesir.accuratemoneytracker.ui.components.AppCard
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.ExtendedFloatingActionButton
 import androidx.compose.material3.Icon
@@ -52,10 +60,12 @@ fun AccountsScreen(onOpen: (Long) -> Unit, onAdd: () -> Unit, selectedId: Long =
     ) { padding ->
         LazyColumn(Modifier.padding(padding).fillMaxSize()) {
             item {
-                Card(Modifier.fillMaxWidth().padding(16.dp)) {
-                    Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                        Text(stringResource(R.string.accounts_net_worth), style = MaterialTheme.typography.labelLarge)
-                        s.netWorthBase?.let { MoneyText(it, style = MaterialTheme.typography.headlineMedium) }
+                HeroCard(Modifier.fillMaxWidth().padding(16.dp), Tone.PRIMARY) {
+                    Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                        Text("🏦  " + stringResource(R.string.accounts_net_worth), style = MaterialTheme.typography.labelLarge)
+                        s.netWorthBase?.let { MoneyText(it, style = MaterialTheme.typography.displaySmall.copy(fontWeight = FontWeight.SemiBold)) }
+                        val count = s.accounts.count { !it.account.isArchived }
+                        Text(pluralStringResource(R.plurals.accounts_count, count, count), style = MaterialTheme.typography.bodyMedium)
                         val f = com.androidwalesir.accuratemoneytracker.ui.LocalFormatting.current.money
                         s.otherCurrencyTotals.forEachIndexed { i, m ->
                             val conv = s.otherConverted.getOrNull(i)
@@ -78,17 +88,29 @@ fun AccountsScreen(onOpen: (Long) -> Unit, onAdd: () -> Unit, selectedId: Long =
             }
             val (archived, active) = s.accounts.partition { it.account.isArchived }
             active.groupBy { it.account.type }.toSortedMap().forEach { (type, list) ->
-                item(key = "h$type") { SectionHeader(stringResource(type.labelRes())) }
-                items(list, key = { it.account.id }) { AccountRow(it, it.account.id == selectedId, onOpen) }
+                item(key = "g$type") {
+                    GroupCard(Modifier.animateItem(), title = stringResource(type.labelRes())) {
+                        list.forEachIndexed { i, a ->
+                            if (i > 0) GroupDivider()
+                            AccountRow(a, a.account.id == selectedId, onOpen)
+                        }
+                    }
+                }
             }
             item {
-                TextButton(onClick = vm::toggleArchived, modifier = Modifier.padding(horizontal = 8.dp)) {
-                    Text(stringResource(if (s.showArchived) R.string.accounts_hide_archived else R.string.accounts_show_archived))
+                FilledTonalButton(onClick = vm::toggleArchived, modifier = Modifier.padding(horizontal = 16.dp, vertical = 12.dp)) {
+                    Text("🗄️  " + stringResource(if (s.showArchived) R.string.accounts_hide_archived else R.string.accounts_show_archived))
                 }
             }
             if (s.showArchived && archived.isNotEmpty()) {
-                item { SectionHeader(stringResource(R.string.accounts_archived)) }
-                items(archived, key = { it.account.id }) { AccountRow(it, it.account.id == selectedId, onOpen) }
+                item(key = "archived") {
+                    GroupCard(title = stringResource(R.string.accounts_archived)) {
+                        archived.forEachIndexed { i, a ->
+                            if (i > 0) GroupDivider()
+                            AccountRow(a, a.account.id == selectedId, onOpen)
+                        }
+                    }
+                }
             }
             item { Spacer(Modifier.height(88.dp)) }
         }
@@ -102,7 +124,7 @@ private fun AccountRow(item: AccountWithBalance, selected: Boolean, onOpen: (Lon
     val balance = Money(item.balanceMinor, currency)
     ListItem(
         leadingContent = { IconBadge(a.icon, a.color) },
-        headlineContent = { Text(a.name) },
+        headlineContent = { Text(a.name, fontWeight = FontWeight.Medium) },
         supportingContent = {
             Column {
                 val sub = listOfNotNull(a.institution, a.last4?.let { "•• $it" }).joinToString(" · ")
@@ -117,7 +139,7 @@ private fun AccountRow(item: AccountWithBalance, selected: Boolean, onOpen: (Lon
         },
         trailingContent = { MoneyText(balance, color = if (balance.isNegative) expenseColor() else androidx.compose.ui.graphics.Color.Unspecified) },
         colors = if (selected) androidx.compose.material3.ListItemDefaults.colors(containerColor = MaterialTheme.colorScheme.secondaryContainer)
-            else androidx.compose.material3.ListItemDefaults.colors(),
+            else rowColors(),
         modifier = Modifier.clickable { onOpen(a.id) },
     )
 }

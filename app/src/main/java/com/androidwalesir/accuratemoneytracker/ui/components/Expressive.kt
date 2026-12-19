@@ -1,0 +1,312 @@
+package com.androidwalesir.accuratemoneytracker.ui.components
+
+import androidx.compose.animation.core.Spring
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.spring
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.interaction.collectIsPressedAsState
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ColumnScope
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.selection.toggleable
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
+import androidx.compose.material3.Badge
+import androidx.compose.material3.Icon
+import androidx.compose.material3.ListItem
+import androidx.compose.material3.ListItemDefaults
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Surface
+import androidx.compose.material3.Switch
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.dp
+
+/*
+ * Expressive building blocks shared by the screens: rounded group cards with inset separators,
+ * tonal icon badges, rows with chevrons or switches, and a springy press effect.
+ */
+
+/** Colour family for an icon badge or a tile. */
+enum class Tone { PRIMARY, SECONDARY, TERTIARY, ERROR, NEUTRAL }
+
+@Composable
+fun Tone.container(): Color = when (this) {
+    Tone.PRIMARY -> MaterialTheme.colorScheme.primaryContainer
+    Tone.SECONDARY -> MaterialTheme.colorScheme.secondaryContainer
+    Tone.TERTIARY -> MaterialTheme.colorScheme.tertiaryContainer
+    Tone.ERROR -> MaterialTheme.colorScheme.errorContainer
+    Tone.NEUTRAL -> MaterialTheme.colorScheme.surfaceContainerHighest
+}
+
+@Composable
+fun Tone.onContainer(): Color = when (this) {
+    Tone.PRIMARY -> MaterialTheme.colorScheme.onPrimaryContainer
+    Tone.SECONDARY -> MaterialTheme.colorScheme.onSecondaryContainer
+    Tone.TERTIARY -> MaterialTheme.colorScheme.onTertiaryContainer
+    Tone.ERROR -> MaterialTheme.colorScheme.onErrorContainer
+    Tone.NEUTRAL -> MaterialTheme.colorScheme.onSurfaceVariant
+}
+
+/** Shrinks a little while pressed and springs back: tactile feedback for cards and tiles. */
+@Composable
+fun Modifier.pressScale(source: MutableInteractionSource, pressed: Float = 0.96f): Modifier {
+    val isPressed by source.collectIsPressedAsState()
+    val scale by animateFloatAsState(
+        if (isPressed) pressed else 1f,
+        spring(dampingRatio = Spring.DampingRatioMediumBouncy, stiffness = Spring.StiffnessMedium),
+        label = "pressScale",
+    )
+    return graphicsLayer { scaleX = scale; scaleY = scale }
+}
+
+/** A small label above a group card. */
+@Composable
+fun GroupLabel(text: String, modifier: Modifier = Modifier) {
+    Text(
+        text,
+        style = MaterialTheme.typography.labelLarge,
+        fontWeight = FontWeight.SemiBold,
+        color = MaterialTheme.colorScheme.primary,
+        modifier = modifier.padding(start = 28.dp, end = 28.dp, top = 20.dp, bottom = 8.dp),
+    )
+}
+
+/**
+ * A rounded card that groups related rows; put [GroupDivider] between rows. Rows should use
+ * [rowColors] (transparent) so the card's colour shows through.
+ */
+@Composable
+fun GroupCard(modifier: Modifier = Modifier, title: String? = null, content: @Composable ColumnScope.() -> Unit) {
+    Column(modifier.fillMaxWidth()) {
+        if (title != null) GroupLabel(title)
+        Surface(
+            shape = RoundedCornerShape(28.dp),
+            color = MaterialTheme.colorScheme.surfaceContainerLow,
+            modifier = Modifier.padding(horizontal = 16.dp).fillMaxWidth(),
+        ) {
+            Column(Modifier.padding(vertical = 6.dp), content = content)
+        }
+    }
+}
+
+/** An inset separator inside a [GroupCard]: starts after the icon column and fades at both ends. */
+@Composable
+fun GroupDivider(inset: Boolean = true) {
+    val line = MaterialTheme.colorScheme.outlineVariant
+    Box(
+        Modifier
+            .padding(start = if (inset) 72.dp else 20.dp, end = 20.dp)
+            .fillMaxWidth()
+            .height(1.dp)
+            .background(Brush.horizontalGradient(listOf(line.copy(alpha = 0.9f), line.copy(alpha = 0.9f), line.copy(alpha = 0f)))),
+    )
+}
+
+/** A separator with a label in the middle, for breaking up long lists. */
+@Composable
+fun LabeledDivider(text: String, modifier: Modifier = Modifier) {
+    val line = MaterialTheme.colorScheme.outlineVariant
+    Row(modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 12.dp), verticalAlignment = Alignment.CenterVertically) {
+        Box(Modifier.weight(1f).height(1.dp).background(Brush.horizontalGradient(listOf(line.copy(alpha = 0f), line))))
+        Surface(shape = CircleShape, color = MaterialTheme.colorScheme.secondaryContainer, modifier = Modifier.padding(horizontal = 10.dp)) {
+            Text(
+                text,
+                style = MaterialTheme.typography.labelMedium,
+                color = MaterialTheme.colorScheme.onSecondaryContainer,
+                modifier = Modifier.padding(horizontal = 12.dp, vertical = 4.dp),
+            )
+        }
+        Box(Modifier.weight(1f).height(1.dp).background(Brush.horizontalGradient(listOf(line, line.copy(alpha = 0f)))))
+    }
+}
+
+/** An emoji in a tonal rounded square: the leading icon of rows and tiles. */
+@Composable
+fun RowIcon(emoji: String, tone: Tone = Tone.SECONDARY, size: Int = 40) {
+    Box(
+        Modifier.size(size.dp).clip(RoundedCornerShape((size * 0.32f).dp)).background(tone.container()),
+        contentAlignment = Alignment.Center,
+    ) {
+        Text(emoji, style = if (size >= 48) MaterialTheme.typography.titleLarge else MaterialTheme.typography.titleMedium)
+    }
+}
+
+/** Transparent list item colours, for rows inside a [GroupCard]. */
+@Composable
+fun rowColors() = ListItemDefaults.colors(containerColor = Color.Transparent)
+
+/** A row that opens something: icon, title, optional subtitle, badge and a chevron. */
+@Composable
+fun NavRow(
+    icon: String,
+    title: String,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+    subtitle: String? = null,
+    tone: Tone = Tone.SECONDARY,
+    badge: Int = 0,
+    enabled: Boolean = true,
+) {
+    ListItem(
+        leadingContent = { RowIcon(icon, tone) },
+        headlineContent = { Text(title, fontWeight = FontWeight.Medium) },
+        supportingContent = subtitle?.takeIf { it.isNotEmpty() }?.let { { Text(it, maxLines = 3, overflow = TextOverflow.Ellipsis) } },
+        trailingContent = {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                if (badge > 0) {
+                    Badge(containerColor = MaterialTheme.colorScheme.primary) { Text(badge.toString()) }
+                    Spacer(Modifier.width(8.dp))
+                }
+                Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, null, tint = MaterialTheme.colorScheme.onSurfaceVariant)
+            }
+        },
+        colors = rowColors(),
+        modifier = modifier.heightIn(min = 64.dp).clickable(enabled = enabled, onClick = onClick),
+    )
+}
+
+/** A row with a switch; the whole row toggles. */
+@Composable
+fun SwitchRow(
+    icon: String,
+    title: String,
+    checked: Boolean,
+    onCheckedChange: (Boolean) -> Unit,
+    modifier: Modifier = Modifier,
+    subtitle: String? = null,
+    tone: Tone = Tone.SECONDARY,
+    enabled: Boolean = true,
+) {
+    ListItem(
+        leadingContent = { RowIcon(icon, tone) },
+        headlineContent = { Text(title, fontWeight = FontWeight.Medium) },
+        supportingContent = subtitle?.let { { Text(it) } },
+        trailingContent = { Switch(checked = checked, onCheckedChange = null, enabled = enabled) },
+        colors = rowColors(),
+        modifier = modifier.heightIn(min = 64.dp).toggleable(checked, enabled = enabled, role = Role.Switch, onValueChange = onCheckedChange),
+    )
+}
+
+/** A short note under a group, in muted text. */
+@Composable
+fun GroupNote(text: String, modifier: Modifier = Modifier) {
+    Text(
+        text,
+        style = MaterialTheme.typography.bodySmall,
+        color = MaterialTheme.colorScheme.onSurfaceVariant,
+        modifier = modifier.padding(horizontal = 28.dp, vertical = 6.dp),
+    )
+}
+
+/** A square-ish feature tile with an icon, title, subtitle and optional count; bounces on press. */
+@Composable
+fun FeatureTile(
+    icon: String,
+    title: String,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+    subtitle: String? = null,
+    tone: Tone = Tone.SECONDARY,
+    badge: Int = 0,
+) {
+    val source = remember { MutableInteractionSource() }
+    Surface(
+        onClick = onClick,
+        shape = RoundedCornerShape(28.dp),
+        color = tone.container().copy(alpha = 0.55f),
+        interactionSource = source,
+        modifier = modifier.pressScale(source),
+    ) {
+        Column(Modifier.padding(16.dp).heightIn(min = 112.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            Row(verticalAlignment = Alignment.Top) {
+                RowIcon(icon, tone, size = 44)
+                Spacer(Modifier.weight(1f))
+                if (badge > 0) Badge(containerColor = MaterialTheme.colorScheme.primary) { Text(badge.toString()) }
+            }
+            Text(title, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold, color = tone.onContainer())
+            if (subtitle != null) {
+                Text(subtitle, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 2, overflow = TextOverflow.Ellipsis)
+            }
+        }
+    }
+}
+
+/** A coloured hero card for a screen's headline number or message. */
+@Composable
+fun HeroCard(modifier: Modifier = Modifier, tone: Tone = Tone.PRIMARY, onClick: (() -> Unit)? = null, content: @Composable ColumnScope.() -> Unit) {
+    val source = remember { MutableInteractionSource() }
+    val brush = Brush.linearGradient(listOf(tone.container(), tone.container().copy(alpha = 0.6f)))
+    val shape = RoundedCornerShape(32.dp)
+    val inner: @Composable () -> Unit = {
+        Column(Modifier.background(brush).padding(20.dp), verticalArrangement = Arrangement.spacedBy(6.dp), content = content)
+    }
+    if (onClick != null) {
+        Surface(onClick = onClick, shape = shape, color = Color.Transparent, contentColor = tone.onContainer(), interactionSource = source, modifier = modifier.pressScale(source, 0.98f)) { inner() }
+    } else {
+        Surface(shape = shape, color = Color.Transparent, contentColor = tone.onContainer(), modifier = modifier) { inner() }
+    }
+}
+
+/** A pill showing a status, e.g. "Ready" or "Off". */
+@Composable
+fun StatusPill(text: String, tone: Tone, modifier: Modifier = Modifier) {
+    Surface(shape = CircleShape, color = tone.container(), modifier = modifier) {
+        Text(
+            text,
+            style = MaterialTheme.typography.labelMedium,
+            color = tone.onContainer(),
+            modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp),
+        )
+    }
+}
+
+/** The app's standard card: big rounded corners and a soft tonal surface (drop-in for Material's Card). */
+@Composable
+fun AppCard(
+    modifier: Modifier = Modifier,
+    colors: androidx.compose.material3.CardColors = androidx.compose.material3.CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerLow),
+    content: @Composable ColumnScope.() -> Unit,
+) {
+    androidx.compose.material3.Card(modifier, shape = RoundedCornerShape(28.dp), colors = colors, content = content)
+}
+
+/** A tappable [AppCard] that springs a little when pressed. */
+@Composable
+fun AppCard(
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+    enabled: Boolean = true,
+    colors: androidx.compose.material3.CardColors = androidx.compose.material3.CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerLow),
+    content: @Composable ColumnScope.() -> Unit,
+) {
+    val source = remember { MutableInteractionSource() }
+    androidx.compose.material3.Card(
+        onClick, modifier.pressScale(source, 0.98f), enabled = enabled, shape = RoundedCornerShape(28.dp), colors = colors,
+        interactionSource = source, content = content,
+    )
+}

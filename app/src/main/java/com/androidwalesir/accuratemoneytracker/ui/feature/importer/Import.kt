@@ -21,7 +21,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
-import androidx.compose.material3.Card
+import com.androidwalesir.accuratemoneytracker.ui.components.AppCard
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.Checkbox
 import androidx.compose.material3.DropdownMenu
@@ -415,7 +415,7 @@ private fun PickStep(s: ImportUi, batches: List<ImportBatchEntity>, width: Modif
     val f = LocalFormatting.current
     LazyColumn(Modifier.fillMaxSize(), horizontalAlignment = Alignment.CenterHorizontally) {
         item {
-            Card(width.padding(16.dp)) {
+            AppCard(width.padding(16.dp)) {
                 Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     Text(stringResource(R.string.import_explain_title), style = MaterialTheme.typography.titleMedium)
                     Text(stringResource(R.string.import_explain))
@@ -620,7 +620,7 @@ private fun ReconciliationCard(r: Reconciliation, currency: CurrencyCode, width:
         )
         ReconciliationResult.UNKNOWN -> MaterialTheme.colorScheme.surfaceVariant to stringResource(R.string.import_rec_unknown)
     }
-    Card(width.padding(16.dp).testTag("import_reconciliation"), colors = CardDefaults.cardColors(containerColor = color)) {
+    AppCard(width.padding(16.dp).testTag("import_reconciliation"), colors = CardDefaults.cardColors(containerColor = color)) {
         Text(text, Modifier.padding(16.dp))
     }
 }

@@ -1,6 +1,8 @@
 package com.androidwalesir.accuratemoneytracker.ui.components
 
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -137,21 +139,42 @@ private fun <T> PickerRow(item: T, selected: T?, headline: (T) -> String, suppor
 
 @Composable
 fun SectionHeader(text: String, modifier: Modifier = Modifier) {
-    Text(
-        text,
-        style = MaterialTheme.typography.titleSmall,
-        color = MaterialTheme.colorScheme.primary,
-        modifier = modifier.padding(start = 16.dp, end = 16.dp, top = 16.dp, bottom = 4.dp),
-    )
+    // A short accent bar before the title: a styled separator between sections.
+    androidx.compose.foundation.layout.Row(
+        modifier.padding(start = 16.dp, end = 16.dp, top = 20.dp, bottom = 6.dp),
+        verticalAlignment = androidx.compose.ui.Alignment.CenterVertically,
+    ) {
+        androidx.compose.foundation.layout.Box(
+            Modifier.size(width = 4.dp, height = 18.dp)
+                .background(MaterialTheme.colorScheme.primary, androidx.compose.foundation.shape.RoundedCornerShape(2.dp)),
+        )
+        Text(
+            text,
+            style = MaterialTheme.typography.titleSmall,
+            fontWeight = androidx.compose.ui.text.font.FontWeight.SemiBold,
+            color = MaterialTheme.colorScheme.primary,
+            modifier = Modifier.padding(start = 10.dp),
+        )
+    }
 }
 
 /** A tappable settings/form row showing a label and its current value. */
 @Composable
-fun ValueRow(label: String, value: String, onClick: () -> Unit, modifier: Modifier = Modifier, enabled: Boolean = true) {
+fun ValueRow(
+    label: String,
+    value: String,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+    enabled: Boolean = true,
+    icon: String? = null,
+    tone: Tone = Tone.SECONDARY,
+) {
     ListItem(
-        headlineContent = { Text(label) },
-        supportingContent = { Text(value) },
-        modifier = modifier.heightIn(min = 56.dp).clickable(enabled = enabled, onClick = onClick),
+        leadingContent = icon?.let { { RowIcon(it, tone) } },
+        headlineContent = { Text(label, fontWeight = if (icon != null) androidx.compose.ui.text.font.FontWeight.Medium else null) },
+        supportingContent = value.takeIf { it.isNotEmpty() }?.let { { Text(it) } },
+        colors = rowColors(),
+        modifier = modifier.heightIn(min = if (icon != null) 64.dp else 56.dp).clickable(enabled = enabled, onClick = onClick),
     )
 }
 

@@ -26,7 +26,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.Card
+import com.androidwalesir.accuratemoneytracker.ui.components.AppCard
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.ExtendedFloatingActionButton
 import androidx.compose.material3.FilterChip
@@ -153,7 +153,7 @@ fun HabitsScreen(onBack: () -> Unit, onEdit: (Long) -> Unit, vm: HabitsViewModel
 @Composable
 private fun HabitCard(p: HabitProgress, s: HabitsUi, onClick: () -> Unit, onCheckIn: (HabitResult?) -> Unit) {
     val h = p.habit
-    Card(Modifier.widthIn(max = 720.dp).fillMaxWidth().padding(horizontal = 16.dp, vertical = 6.dp).clickable(onClick = onClick).testTag("habit_card")) {
+    AppCard(Modifier.widthIn(max = 720.dp).fillMaxWidth().padding(horizontal = 16.dp, vertical = 6.dp).clickable(onClick = onClick).testTag("habit_card")) {
         Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Column(Modifier.weight(1f)) {

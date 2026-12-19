@@ -41,6 +41,8 @@ import com.androidwalesir.accuratemoneytracker.backup.BackupInfo
 import com.androidwalesir.accuratemoneytracker.backup.BackupManager
 import com.androidwalesir.accuratemoneytracker.ui.components.LocalSnackbar
 import com.androidwalesir.accuratemoneytracker.ui.components.ValueRow
+import com.androidwalesir.accuratemoneytracker.ui.components.GroupDivider
+import com.androidwalesir.accuratemoneytracker.ui.components.Tone
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -147,14 +149,19 @@ fun BackupSection(lastBackupAt: Long, vm: BackupViewModel = hiltViewModel()) {
         { dialog = "create" },
         Modifier.testTag("backup_create"),
         enabled = !s.busy,
+        icon = "💾", tone = Tone.PRIMARY,
     )
-    ValueRow(stringResource(R.string.backup_restore), stringResource(R.string.backup_restore_hint), { dialog = "restore" }, Modifier.testTag("backup_restore"), enabled = !s.busy)
+    GroupDivider()
+    ValueRow(
+        stringResource(R.string.backup_restore), stringResource(R.string.backup_restore_hint), { dialog = "restore" },
+        Modifier.testTag("backup_restore"), enabled = !s.busy, icon = "♻️", tone = Tone.PRIMARY,
+    )
     if (s.busy) LinearProgressIndicator(Modifier.fillMaxWidth().padding(horizontal = 16.dp))
     Text(
         stringResource(R.string.backup_explainer),
         style = MaterialTheme.typography.bodySmall,
         color = MaterialTheme.colorScheme.onSurfaceVariant,
-        modifier = Modifier.padding(horizontal = 16.dp, vertical = 4.dp),
+        modifier = Modifier.padding(start = 20.dp, end = 20.dp, top = 6.dp, bottom = 10.dp),
     )
 
     when (dialog) {

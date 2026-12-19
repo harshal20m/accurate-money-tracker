@@ -28,3 +28,4 @@ import kotlinx.serialization.Serializable
 @Serializable data object DetectionSettingsRoute
 @Serializable data object ImportRoute
 @Serializable data object AiSettingsRoute
+@Serializable data object AiPlaygroundRoute

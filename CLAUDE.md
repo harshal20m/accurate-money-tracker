@@ -132,6 +132,16 @@ The product spec is `theorder.md` and the approved Phase 0 plan is `PLAN.md`. Wo
 - Drive only works after a Google Cloud project has the Drive API enabled, an OAuth consent screen, and an Android OAuth client for `com.androidwalesir.accuratemoneytracker` with the signing key's SHA-1 (debug and upload key). Without it, authorization fails and Settings shows "Couldn't sign in to Google".
 - Test tags: `cloud_toggle`, `cloud_error`, `cloud_frequency`, `cloud_wifi`, `cloud_now`, `cloud_restore`, `cloud_backup_item`. The backup password dialog now exposes `backup_password`/`backup_password_again` to UI Automator.
 
+## UI kit (expressive pass)
+- `ui/components/Expressive.kt` holds the shared look; use it for new screens instead of bare `Card`/`ListItem`:
+  - `GroupCard` (titled rounded group) with `NavRow` / `SwitchRow` / `ValueRow(icon=…)` rows separated by `GroupDivider` (inset gradient line); `LabeledDivider` for a text separator.
+  - `RowIcon` (emoji in a tonal badge, `Tone`), `FeatureTile` (grid tile), `HeroCard` (gradient banner), `StatusPill`, `AppCard` (28 dp, springs on press via `pressScale`).
+  - `MoneyStatTile` (in `MoneyText.kt`) for spent/income/net tiles; `SectionHeader` has an accent bar.
+- Theme shapes are rounder (`AppShapes` in `theme/Type.kt`). Settings, More and AI settings use `LargeTopAppBar` with `exitUntilCollapsedScrollBehavior`.
+- The home checklist shows progress ("n of 8 done") and the next two items; the rest sit behind "Show n more".
+- AI playground (`ui/feature/ai/AiPlayground.kt`, `AiPlaygroundRoute`, from AI settings): runs a task (bank message, quick entry, merchant clean-up, summary) through the rules and one chosen provider via `AiEngine.trace` (`AiTrace`: raw reply, parsed JSON, validated value, `Stage`, time). Bank messages never go to the cloud provider here either.
+- Test tags: `ai_playground`, `play_task_<task>`, `play_input`, `play_run`, `play_rules`, `play_result`, `more_recurring`, `more_settings`.
+
 ## Decisions log
 - Phase 1: all Phase 1–4 tables are created in Room v1. Phase 5 and 6 tables will arrive through migrations.
 - Phase 1: the account list-detail pane is deferred to Phase 2, when account detail has content (transactions).

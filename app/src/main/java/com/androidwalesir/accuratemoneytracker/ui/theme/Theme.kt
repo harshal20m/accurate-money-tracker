@@ -41,6 +41,7 @@ fun AppTheme(
         colorScheme = scheme,
         motionScheme = MotionScheme.expressive(),
         typography = AppTypography,
+        shapes = AppShapes,
         content = content,
     )
 }

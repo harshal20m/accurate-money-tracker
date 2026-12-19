@@ -1,5 +1,14 @@
 package com.androidwalesir.accuratemoneytracker.ui.feature.settings
 
+import com.androidwalesir.accuratemoneytracker.ui.components.GroupCard
+import com.androidwalesir.accuratemoneytracker.ui.components.GroupDivider
+import com.androidwalesir.accuratemoneytracker.ui.components.GroupNote
+import com.androidwalesir.accuratemoneytracker.ui.components.NavRow
+import com.androidwalesir.accuratemoneytracker.ui.components.SwitchRow
+import com.androidwalesir.accuratemoneytracker.ui.components.Tone
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.ui.input.nestedscroll.nestedScroll
+import androidx.compose.foundation.layout.height
 import android.os.Build
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
@@ -55,117 +64,115 @@ fun SettingsScreen(onBack: () -> Unit, onCategories: () -> Unit, onProjects: () 
     val locale = uiLocale()
     var dialog by rememberSaveable { mutableStateOf<String?>(null) }
 
+    val scroll = androidx.compose.material3.TopAppBarDefaults.exitUntilCollapsedScrollBehavior()
     Scaffold(
         topBar = {
-            TopAppBar(
+            androidx.compose.material3.LargeTopAppBar(
                 title = { Text(stringResource(R.string.settings_title)) },
                 navigationIcon = { IconButton(onClick = onBack) { Icon(Icons.AutoMirrored.Filled.ArrowBack, stringResource(R.string.action_back)) } },
+                scrollBehavior = scroll,
             )
         },
+        modifier = Modifier.nestedScroll(scroll.nestedScrollConnection),
     ) { padding ->
         Column(Modifier.padding(padding).fillMaxSize().verticalScroll(rememberScrollState())) {
-            SectionHeader(stringResource(R.string.settings_section_region))
-            ValueRow(stringResource(R.string.settings_language), languageLabel(AppLanguage.current()), { dialog = "language" })
-            ValueRow(stringResource(R.string.settings_region), RegionDefaults.regionName(p.region, locale), { dialog = "region" })
-            ValueRow(
-                stringResource(R.string.settings_base_currency),
-                p.baseCurrency?.let { "${it.code} · ${it.displayName(locale)}" } ?: "",
-                { dialog = "currency" },
-            )
-            Text(
-                stringResource(R.string.settings_base_currency_hint),
-                style = androidx.compose.material3.MaterialTheme.typography.bodySmall,
-                modifier = Modifier.padding(horizontal = 16.dp),
-            )
-
-            SectionHeader(stringResource(R.string.settings_section_periods))
-            ValueRow(stringResource(R.string.settings_month_start), stringResource(R.string.settings_month_start_value, p.monthStartDay), { dialog = "monthStart" })
-            ValueRow(
-                stringResource(R.string.settings_first_day),
-                p.firstDayOfWeek?.getDisplayName(TextStyle.FULL, locale)
-                    ?: stringResource(R.string.settings_first_day_auto, RegionDefaults.firstDayOfWeekFor(p.region.ifEmpty { "US" }).getDisplayName(TextStyle.FULL, locale)),
-                { dialog = "firstDay" },
-            )
-
-            SectionHeader(stringResource(R.string.settings_section_appearance))
-            ValueRow(stringResource(R.string.settings_theme), stringResource(p.theme.labelRes()), { dialog = "theme" })
-            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
-                ListItem(
-                    headlineContent = { Text(stringResource(R.string.settings_dynamic_color)) },
-                    supportingContent = { Text(stringResource(R.string.settings_dynamic_color_hint)) },
-                    trailingContent = { Switch(checked = p.dynamicColor, onCheckedChange = null) },
-                    modifier = Modifier.toggleable(p.dynamicColor, role = Role.Switch) { vm.setDynamicColor(it) },
-                )
-            }
-
-            SectionHeader(stringResource(R.string.settings_section_rates))
-            val fxDate by vm.fxDate.collectAsStateWithLifecycle()
-            ListItem(
-                headlineContent = { Text(stringResource(R.string.settings_fx_online)) },
-                supportingContent = { Text(stringResource(R.string.settings_fx_online_hint)) },
-                trailingContent = { Switch(checked = p.fxOnlineEnabled, onCheckedChange = null) },
-                modifier = Modifier.toggleable(p.fxOnlineEnabled, role = Role.Switch) { vm.setFxOnline(it) },
-            )
-            if (p.fxOnlineEnabled) {
+            GroupCard(title = stringResource(R.string.settings_section_region)) {
+                ValueRow(stringResource(R.string.settings_language), languageLabel(AppLanguage.current()), { dialog = "language" }, icon = "🗣️", tone = Tone.PRIMARY)
+                GroupDivider()
+                ValueRow(stringResource(R.string.settings_region), RegionDefaults.regionName(p.region, locale), { dialog = "region" }, icon = "🌍", tone = Tone.PRIMARY)
+                GroupDivider()
                 ValueRow(
-                    stringResource(R.string.settings_fx_updated),
-                    fxDate?.let { java.time.format.DateTimeFormatter.ofLocalizedDate(java.time.format.FormatStyle.MEDIUM).withLocale(locale).format(it) }
-                        ?: stringResource(R.string.settings_fx_never),
-                    { vm.refreshFx() },
+                    stringResource(R.string.settings_base_currency),
+                    p.baseCurrency?.let { "${it.code} · ${it.displayName(locale)}" } ?: "",
+                    { dialog = "currency" },
+                    icon = "💱", tone = Tone.PRIMARY,
+                )
+            }
+            GroupNote(stringResource(R.string.settings_base_currency_hint))
+
+            GroupCard(title = stringResource(R.string.settings_section_periods)) {
+                ValueRow(stringResource(R.string.settings_month_start), stringResource(R.string.settings_month_start_value, p.monthStartDay), { dialog = "monthStart" }, icon = "📅", tone = Tone.TERTIARY)
+                GroupDivider()
+                ValueRow(
+                    stringResource(R.string.settings_first_day),
+                    p.firstDayOfWeek?.getDisplayName(TextStyle.FULL, locale)
+                        ?: stringResource(R.string.settings_first_day_auto, RegionDefaults.firstDayOfWeekFor(p.region.ifEmpty { "US" }).getDisplayName(TextStyle.FULL, locale)),
+                    { dialog = "firstDay" },
+                    icon = "🗓️", tone = Tone.TERTIARY,
                 )
             }
 
-            SectionHeader(stringResource(R.string.settings_section_security))
+            GroupCard(title = stringResource(R.string.settings_section_appearance)) {
+                ValueRow(stringResource(R.string.settings_theme), stringResource(p.theme.labelRes()), { dialog = "theme" }, icon = "🌗", tone = Tone.SECONDARY)
+                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+                    GroupDivider()
+                    SwitchRow("🎨", stringResource(R.string.settings_dynamic_color), p.dynamicColor, vm::setDynamicColor, subtitle = stringResource(R.string.settings_dynamic_color_hint))
+                }
+            }
+
+            val fxDate by vm.fxDate.collectAsStateWithLifecycle()
+            GroupCard(title = stringResource(R.string.settings_section_rates)) {
+                SwitchRow("📈", stringResource(R.string.settings_fx_online), p.fxOnlineEnabled, vm::setFxOnline, subtitle = stringResource(R.string.settings_fx_online_hint), tone = Tone.TERTIARY)
+                if (p.fxOnlineEnabled) {
+                    GroupDivider()
+                    ValueRow(
+                        stringResource(R.string.settings_fx_updated),
+                        fxDate?.let { java.time.format.DateTimeFormatter.ofLocalizedDate(java.time.format.FormatStyle.MEDIUM).withLocale(locale).format(it) }
+                            ?: stringResource(R.string.settings_fx_never),
+                        { vm.refreshFx() },
+                        icon = "🔄", tone = Tone.TERTIARY,
+                    )
+                }
+            }
+
             val context = androidx.compose.ui.platform.LocalContext.current
             val lockTitle = stringResource(R.string.lock_prompt_title)
             val activity = androidx.activity.compose.LocalActivity.current as? androidx.fragment.app.FragmentActivity
-            ListItem(
-                headlineContent = { Text(stringResource(R.string.settings_app_lock)) },
-                supportingContent = { Text(stringResource(R.string.settings_app_lock_hint)) },
-                trailingContent = { Switch(checked = p.appLock, onCheckedChange = null) },
-                modifier = Modifier.testTag("setting_app_lock").toggleable(p.appLock, role = Role.Switch) { on ->
-                    when {
-                        !AppLock.available(context) -> dialog = "noLock"
-                        // Authenticate first either way, so nobody else can switch it off and nobody gets locked out.
-                        activity != null -> AppLock.prompt(activity, lockTitle) { vm.setAppLock(on) }
-                    }
-                },
-            )
-            ListItem(
-                headlineContent = { Text(stringResource(R.string.settings_hide_amounts)) },
-                supportingContent = { Text(stringResource(R.string.settings_hide_amounts_hint)) },
-                trailingContent = { Switch(checked = p.hideAmounts, onCheckedChange = null) },
-                modifier = Modifier.toggleable(p.hideAmounts, role = Role.Switch) { vm.setHideAmounts(it) },
-            )
-            ListItem(
-                headlineContent = { Text(stringResource(R.string.settings_secure_screen)) },
-                supportingContent = { Text(stringResource(R.string.settings_secure_screen_hint)) },
-                trailingContent = { Switch(checked = p.secureScreen, onCheckedChange = null) },
-                modifier = Modifier.toggleable(p.secureScreen, role = Role.Switch) { vm.setSecureScreen(it) },
-            )
+            GroupCard(title = stringResource(R.string.settings_section_security)) {
+                SwitchRow(
+                    "🔒", stringResource(R.string.settings_app_lock), p.appLock,
+                    { on ->
+                        when {
+                            !AppLock.available(context) -> dialog = "noLock"
+                            // Authenticate first either way, so nobody else can switch it off and nobody gets locked out.
+                            activity != null -> AppLock.prompt(activity, lockTitle) { vm.setAppLock(on) }
+                        }
+                    },
+                    Modifier.testTag("setting_app_lock"),
+                    subtitle = stringResource(R.string.settings_app_lock_hint), tone = Tone.ERROR,
+                )
+                GroupDivider()
+                SwitchRow("🙈", stringResource(R.string.settings_hide_amounts), p.hideAmounts, vm::setHideAmounts, subtitle = stringResource(R.string.settings_hide_amounts_hint), tone = Tone.ERROR)
+                GroupDivider()
+                SwitchRow("📵", stringResource(R.string.settings_secure_screen), p.secureScreen, vm::setSecureScreen, subtitle = stringResource(R.string.settings_secure_screen_hint), tone = Tone.ERROR)
+            }
 
-            SectionHeader(stringResource(R.string.settings_section_detection))
-            ValueRow(
-                stringResource(R.string.detect_settings_title),
-                stringResource(if (p.detectionEnabled) R.string.detect_state_on else R.string.detect_state_off),
-                onDetection,
-                Modifier.testTag("setting_detection"),
-            )
-            ValueRow(
-                stringResource(R.string.ai_title),
-                stringResource(if (p.ai.nanoEnabled || p.ai.localEnabled || p.ai.cloudEnabled) R.string.ai_state_on else R.string.ai_state_off),
-                onAi,
-                Modifier.testTag("setting_ai"),
-            )
+            GroupCard(title = stringResource(R.string.settings_section_detection)) {
+                NavRow(
+                    "📨", stringResource(R.string.detect_settings_title), onDetection, Modifier.testTag("setting_detection"),
+                    subtitle = stringResource(if (p.detectionEnabled) R.string.detect_state_on else R.string.detect_state_off), tone = Tone.PRIMARY,
+                )
+                GroupDivider()
+                NavRow(
+                    "✨", stringResource(R.string.ai_title), onAi, Modifier.testTag("setting_ai"),
+                    subtitle = stringResource(if (p.ai.nanoEnabled || p.ai.localEnabled || p.ai.cloudEnabled) R.string.ai_state_on else R.string.ai_state_off),
+                    tone = Tone.TERTIARY,
+                )
+            }
 
-            SectionHeader(stringResource(R.string.settings_section_backup))
-            BackupSection(p.lastBackupAt)
+            GroupCard(title = stringResource(R.string.settings_section_backup)) {
+                BackupSection(p.lastBackupAt)
+            }
             CloudBackupSection()
 
-            SectionHeader(stringResource(R.string.settings_section_data))
-            ValueRow(stringResource(R.string.categories_title), stringResource(R.string.settings_categories_hint), onCategories)
-            ValueRow(stringResource(R.string.projects_title), stringResource(R.string.settings_projects_hint), onProjects)
-            ValueRow(stringResource(R.string.settings_rerun_setup), stringResource(R.string.settings_rerun_setup_hint), { dialog = "rerun" })
+            GroupCard(title = stringResource(R.string.settings_section_data)) {
+                NavRow("🏷️", stringResource(R.string.categories_title), onCategories, subtitle = stringResource(R.string.settings_categories_hint))
+                GroupDivider()
+                NavRow("🧳", stringResource(R.string.projects_title), onProjects, subtitle = stringResource(R.string.settings_projects_hint))
+                GroupDivider()
+                NavRow("🔁", stringResource(R.string.settings_rerun_setup), { dialog = "rerun" }, subtitle = stringResource(R.string.settings_rerun_setup_hint))
+            }
+            Spacer(Modifier.height(24.dp))
         }
     }
 

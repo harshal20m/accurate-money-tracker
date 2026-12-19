@@ -11,7 +11,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.material3.Card
+import com.androidwalesir.accuratemoneytracker.ui.components.AppCard
 import androidx.compose.material3.DatePickerDialog
 import androidx.compose.material3.DateRangePicker
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -43,6 +43,7 @@ import com.androidwalesir.accuratemoneytracker.domain.CalendarMath
 import com.androidwalesir.accuratemoneytracker.domain.InsightsCalculator
 import com.androidwalesir.accuratemoneytracker.ui.LocalFormatting
 import com.androidwalesir.accuratemoneytracker.ui.components.MoneyText
+import com.androidwalesir.accuratemoneytracker.ui.components.MoneyStatTile
 import com.androidwalesir.accuratemoneytracker.ui.components.MultiOptionDialog
 import com.androidwalesir.accuratemoneytracker.ui.components.OptionDialog
 import com.androidwalesir.accuratemoneytracker.ui.feature.addtx.paymentModeLabel
@@ -161,7 +162,7 @@ fun ChartsTab(s: InsightsUi, onFilter: ((ChartFilter) -> ChartFilter) -> Unit) {
 
 @Composable
 private fun Section(content: @Composable () -> Unit) {
-    Card(Modifier.widthIn(max = 720.dp).fillMaxWidth().padding(horizontal = 16.dp, vertical = 6.dp)) {
+    AppCard(Modifier.widthIn(max = 720.dp).fillMaxWidth().padding(horizontal = 16.dp, vertical = 6.dp)) {
         Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) { content() }
     }
 }
@@ -206,10 +207,10 @@ private fun withCount(res: Int, n: Int) = stringResource(res) + if (n > 0) " ($n
 @Composable
 private fun SummaryCard(s: InsightsUi, currency: CurrencyCode) {
     val r = s.result
-    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-        Stat(stringResource(R.string.cal_spent), Money(r.expenseMinor, currency), expenseColor())
-        Stat(stringResource(R.string.cal_income), Money(r.incomeMinor, currency), incomeColor())
-        Stat(stringResource(R.string.cal_net), Money(r.netMinor, currency), Color.Unspecified)
+    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        MoneyStatTile("💸", stringResource(R.string.cal_spent), Money(r.expenseMinor, currency), expenseColor(), Modifier.weight(1f))
+        MoneyStatTile("💰", stringResource(R.string.cal_income), Money(r.incomeMinor, currency), incomeColor(), Modifier.weight(1f))
+        MoneyStatTile("⚖️", stringResource(R.string.cal_net), Money(r.netMinor, currency), Color.Unspecified, Modifier.weight(1f))
     }
     if (s.filter.currency != null) {
         Text(stringResource(R.string.insights_currency_note, currency.code), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
@@ -221,13 +222,6 @@ private fun SummaryCard(s: InsightsUi, currency: CurrencyCode) {
     }
 }
 
-@Composable
-private fun Stat(label: String, value: Money, color: Color) {
-    Column {
-        Text(label, style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
-        MoneyText(value, style = MaterialTheme.typography.titleMedium, color = color)
-    }
-}
 
 @Composable
 private fun CategoryCard(s: InsightsUi, currency: CurrencyCode) {

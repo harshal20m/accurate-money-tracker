@@ -28,7 +28,7 @@ import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material.icons.filled.MoreVert
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.AssistChip
-import androidx.compose.material3.Card
+import com.androidwalesir.accuratemoneytracker.ui.components.AppCard
 import androidx.compose.material3.Checkbox
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
@@ -180,7 +180,7 @@ fun ProjectsScreen(onBack: (() -> Unit)?, onOpen: (Long) -> Unit, onAdd: () -> U
 private fun ProjectCard(s: ProjectSummary, base: CurrencyCode, onClick: () -> Unit) {
     val p = s.project
     val f = LocalFormatting.current.money
-    Card(
+    AppCard(
         Modifier.widthIn(max = 720.dp).fillMaxWidth().padding(horizontal = 16.dp, vertical = 6.dp).clickable(onClick = onClick).testTag("project_card"),
     ) {
         Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
@@ -531,9 +531,9 @@ fun ProjectDetailScreen(
             val width = Modifier.widthIn(max = 720.dp).fillMaxWidth().padding(horizontal = 16.dp, vertical = 6.dp)
             item { SummaryCard(p, s, base, width) }
             if (s.result.expenseMinor > 0) {
-                item { Card(width) { Column(Modifier.padding(16.dp)) { CategoryShares(s, base) } } }
+                item { AppCard(width) { Column(Modifier.padding(16.dp)) { CategoryShares(s, base) } } }
                 item {
-                    Card(width) {
+                    AppCard(width) {
                         Column(Modifier.padding(16.dp)) {
                             val daily = s.result.bucketSize == BucketSize.DAY
                             val locale = formatting.locale
@@ -546,7 +546,7 @@ fun ProjectDetailScreen(
                     }
                 }
                 item {
-                    Card(width) {
+                    AppCard(width) {
                         Column(Modifier.padding(16.dp)) {
                             Shares(stringResource(R.string.insights_by_account), s.result.byAccount.map { (id, v) -> (s.accounts[id]?.name ?: "?") to v }, s.result.expenseMinor, base)
                             val unknown = stringResource(R.string.insights_not_set)
@@ -600,7 +600,7 @@ fun ProjectDetailScreen(
 private fun SummaryCard(p: ProjectEntity, s: ProjectDetailUi, base: CurrencyCode, modifier: Modifier) {
     val f = LocalFormatting.current.money
     val r = s.result
-    Card(modifier) {
+    AppCard(modifier) {
         Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
             Text(dates(p), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
             Text(f.format(Money(r.expenseMinor, base)), style = MaterialTheme.typography.headlineMedium)

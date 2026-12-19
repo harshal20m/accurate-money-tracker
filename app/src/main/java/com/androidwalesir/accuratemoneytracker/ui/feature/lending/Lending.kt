@@ -25,7 +25,7 @@ import androidx.compose.material.icons.filled.Add
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.AssistChip
 import androidx.compose.material3.Button
-import androidx.compose.material3.Card
+import com.androidwalesir.accuratemoneytracker.ui.components.AppCard
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.ExtendedFloatingActionButton
 import androidx.compose.material3.Icon
@@ -146,7 +146,7 @@ fun LendingScreen(onBack: () -> Unit, onOpen: (Long) -> Unit, onAdd: () -> Unit,
                 Text(stringResource(R.string.lending_empty), width.padding(32.dp), style = MaterialTheme.typography.bodyLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
             if (s.totals.isNotEmpty()) item {
-                Card(width.padding(horizontal = 16.dp, vertical = 8.dp)) {
+                AppCard(width.padding(horizontal = 16.dp, vertical = 8.dp)) {
                     Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                         s.totals.forEach { (code, t) ->
                             val c = CurrencyCode(code)
@@ -448,7 +448,7 @@ fun LoanDetailScreen(onBack: () -> Unit, onOpenTx: (Long) -> Unit, vm: LoanDetai
         LazyColumn(Modifier.padding(padding).fillMaxSize(), horizontalAlignment = Alignment.CenterHorizontally) {
             val width = Modifier.widthIn(max = 720.dp).fillMaxWidth()
             item {
-                Card(width.padding(16.dp)) {
+                AppCard(width.padding(16.dp)) {
                     Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                         Text(
                             stringResource(if (lent) R.string.loan_lent_to else R.string.loan_borrowed_from, row.personName) +

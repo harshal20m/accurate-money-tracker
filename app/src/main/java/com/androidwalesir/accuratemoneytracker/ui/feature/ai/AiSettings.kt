@@ -1,5 +1,17 @@
 package com.androidwalesir.accuratemoneytracker.ui.feature.ai
 
+import com.androidwalesir.accuratemoneytracker.ui.components.GroupDivider
+import com.androidwalesir.accuratemoneytracker.ui.components.HeroCard
+import com.androidwalesir.accuratemoneytracker.ui.components.RowIcon
+import com.androidwalesir.accuratemoneytracker.ui.components.StatusPill
+import com.androidwalesir.accuratemoneytracker.ui.components.Tone
+import com.androidwalesir.accuratemoneytracker.ui.components.rowColors
+import androidx.compose.animation.animateContentSize
+import androidx.compose.foundation.layout.ColumnScope
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.FilledTonalButton
+import androidx.compose.material3.Surface
+import androidx.compose.ui.text.font.FontWeight
 import android.net.Uri
 import android.text.format.Formatter
 import androidx.activity.compose.rememberLauncherForActivityResult
@@ -20,7 +32,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
-import androidx.compose.material3.Card
+import com.androidwalesir.accuratemoneytracker.ui.components.AppCard
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.HorizontalDivider
@@ -204,7 +216,7 @@ class AiSettingsViewModel @Inject constructor(
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun AiSettingsScreen(onBack: () -> Unit, vm: AiSettingsViewModel = hiltViewModel()) {
+fun AiSettingsScreen(onBack: () -> Unit, onPlayground: () -> Unit, vm: AiSettingsViewModel = hiltViewModel()) {
     val s by vm.state.collectAsStateWithLifecycle()
     val context = LocalContext.current
     fun size(bytes: Long) = Formatter.formatShortFileSize(context, bytes)
@@ -220,21 +232,26 @@ fun AiSettingsScreen(onBack: () -> Unit, vm: AiSettingsViewModel = hiltViewModel
     ) { padding ->
         Column(Modifier.padding(padding).fillMaxSize().verticalScroll(rememberScrollState()), horizontalAlignment = Alignment.CenterHorizontally) {
             val width = Modifier.widthIn(max = 720.dp).fillMaxWidth()
-            Card(width.padding(16.dp)) {
-                Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Text(stringResource(R.string.ai_explain_title), style = MaterialTheme.typography.titleMedium)
-                    Text(stringResource(R.string.ai_explain))
+            HeroCard(width.padding(16.dp), Tone.TERTIARY) {
+                Text("✨", style = MaterialTheme.typography.headlineMedium)
+                Text(stringResource(R.string.ai_explain_title), style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.SemiBold)
+                Text(stringResource(R.string.ai_explain))
+                FilledTonalButton(onClick = onPlayground, modifier = Modifier.padding(top = 4.dp).testTag("ai_playground")) {
+                    Text("🧪  " + stringResource(R.string.ai_playground_open))
                 }
             }
-            ListItem(
-                modifier = width,
-                headlineContent = { Text(stringResource(R.string.ai_rules)) },
-                supportingContent = { Text(stringResource(R.string.ai_rules_hint)) },
-                trailingContent = { Text(stringResource(R.string.ai_always_on), color = MaterialTheme.colorScheme.primary) },
-            )
+            ProviderCard(width, "⚙️", stringResource(R.string.ai_rules), stringResource(R.string.ai_always_on) to Tone.PRIMARY) {
+                Text(stringResource(R.string.ai_rules_hint), Modifier.padding(horizontal = 20.dp, vertical = 4.dp), style = MaterialTheme.typography.bodyMedium)
+            }
 
             // 1. Gemini Nano (play builds on supported phones).
-            Section(width, stringResource(R.string.ai_nano))
+            val nanoPill = when {
+                s.nano == NanoState.AVAILABLE && s.ai.nanoEnabled -> stringResource(R.string.ai_pill_on) to Tone.PRIMARY
+                s.nano == NanoState.AVAILABLE -> stringResource(R.string.ai_pill_ready) to Tone.SECONDARY
+                s.nano == NanoState.UNSUPPORTED -> stringResource(R.string.ai_pill_unavailable) to Tone.NEUTRAL
+                else -> stringResource(R.string.ai_pill_off) to Tone.NEUTRAL
+            }
+            ProviderCard(width, "🔮", stringResource(R.string.ai_nano), nanoPill) {
             val nanoHint = when (s.nano) {
                 NanoState.UNSUPPORTED -> stringResource(R.string.ai_nano_unsupported)
                 NanoState.DOWNLOADABLE -> stringResource(R.string.ai_nano_downloadable)
@@ -242,6 +259,7 @@ fun AiSettingsScreen(onBack: () -> Unit, vm: AiSettingsViewModel = hiltViewModel
                 NanoState.AVAILABLE -> stringResource(R.string.ai_nano_available)
             }
             ListItem(
+                colors = rowColors(),
                 modifier = width.toggleable(s.ai.nanoEnabled, enabled = s.nano == NanoState.AVAILABLE, role = Role.Switch, onValueChange = vm::setNano).testTag("ai_nano"),
                 headlineContent = { Text(stringResource(R.string.ai_nano_use)) },
                 supportingContent = { Text(nanoHint) },
@@ -249,15 +267,23 @@ fun AiSettingsScreen(onBack: () -> Unit, vm: AiSettingsViewModel = hiltViewModel
             )
             if (s.nano == NanoState.DOWNLOADABLE) OutlinedButton(onClick = { vm.downloadNano() }, modifier = width.padding(horizontal = 16.dp)) { Text(stringResource(R.string.ai_nano_download)) }
             if (s.nano == NanoState.AVAILABLE && s.ai.nanoEnabled) TestRow(s, AiProviderId.NANO, width, vm)
+            }
 
             // 2. Downloadable model (LiteRT-LM).
-            Section(width, stringResource(R.string.ai_local))
+            val localReady = s.ai.localModel in s.installed
+            val localPill = when {
+                s.ai.localEnabled && localReady -> stringResource(R.string.ai_pill_on) to Tone.PRIMARY
+                localReady -> stringResource(R.string.ai_pill_downloaded) to Tone.SECONDARY
+                else -> stringResource(R.string.ai_pill_off) to Tone.NEUTRAL
+            }
+            ProviderCard(width, "📦", stringResource(R.string.ai_local), localPill) {
             Text(stringResource(R.string.ai_local_hint, size(s.ram)), width.padding(horizontal = 16.dp), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
             val download = s.download
             LocalModel.entries.forEach { m ->
                 val installed = m.id in s.installed
                 val problem = s.problems[m]
                 ListItem(
+                    colors = rowColors(),
                     modifier = width.testTag("ai_model_${m.id}"),
                     leadingContent = { RadioButton(selected = s.ai.localModel == m.id && installed, onClick = { vm.useModel(m.id) }, enabled = installed) },
                     headlineContent = { Text(m.displayName) },
@@ -297,6 +323,7 @@ fun AiSettingsScreen(onBack: () -> Unit, vm: AiSettingsViewModel = hiltViewModel
                 null -> {}
             }
             ListItem(
+                colors = rowColors(),
                 modifier = width,
                 leadingContent = {
                     val installed = LocalModel.FILE_ID in s.installed
@@ -311,6 +338,7 @@ fun AiSettingsScreen(onBack: () -> Unit, vm: AiSettingsViewModel = hiltViewModel
             )
             val localInstalled = s.ai.localModel in s.installed
             ListItem(
+                colors = rowColors(),
                 modifier = width.toggleable(s.ai.localEnabled && localInstalled, enabled = localInstalled, role = Role.Switch, onValueChange = vm::setLocal).testTag("ai_local"),
                 headlineContent = { Text(stringResource(R.string.ai_local_use)) },
                 trailingContent = { Switch(s.ai.localEnabled && localInstalled, null, enabled = localInstalled) },
@@ -319,29 +347,52 @@ fun AiSettingsScreen(onBack: () -> Unit, vm: AiSettingsViewModel = hiltViewModel
                 Text(stringResource(R.string.ai_licence, it.licence), width.padding(horizontal = 16.dp), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
             if (s.ai.localEnabled && localInstalled) TestRow(s, AiProviderId.LOCAL, width, vm)
+            }
 
             // 3. The user's own API key.
-            Section(width, stringResource(R.string.ai_cloud))
-            CloudSection(s, width, vm)
+            val cloudPill = when {
+                s.ai.cloudEnabled -> stringResource(R.string.ai_pill_on) to Tone.PRIMARY
+                s.keySaved -> stringResource(R.string.ai_pill_key) to Tone.SECONDARY
+                else -> stringResource(R.string.ai_pill_off) to Tone.NEUTRAL
+            }
+            ProviderCard(width, "🔑", stringResource(R.string.ai_cloud), cloudPill) {
+                CloudSection(s, width, vm)
+            }
 
             // Bank messages: on-device providers only.
-            Section(width, stringResource(R.string.ai_section_messages))
-            val onDeviceReady = (s.ai.nanoEnabled && s.nano == NanoState.AVAILABLE) || (s.ai.localEnabled && localInstalled)
+            ProviderCard(width, "📨", stringResource(R.string.ai_section_messages), null) {
+            val onDeviceReady = (s.ai.nanoEnabled && s.nano == NanoState.AVAILABLE) || (s.ai.localEnabled && localReady)
             ListItem(
                 modifier = width.toggleable(s.ai.messagesFallback, enabled = onDeviceReady, role = Role.Switch, onValueChange = vm::setMessages).testTag("ai_messages"),
                 headlineContent = { Text(stringResource(R.string.ai_messages)) },
                 supportingContent = { Text(stringResource(R.string.ai_messages_hint)) },
                 trailingContent = { Switch(s.ai.messagesFallback && onDeviceReady, null, enabled = onDeviceReady) },
+                colors = rowColors(),
             )
+            }
             Text(stringResource(R.string.ai_footer), width.padding(16.dp), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
     }
 }
 
+/** One provider in a rounded card: icon, title and a status pill, then its controls. */
 @Composable
-private fun Section(width: Modifier, title: String) {
-    HorizontalDivider(width.padding(top = 8.dp))
-    Text(title, width.padding(16.dp, 12.dp, 16.dp, 4.dp), style = MaterialTheme.typography.titleSmall, color = MaterialTheme.colorScheme.primary)
+private fun ProviderCard(width: Modifier, icon: String, title: String, status: Pair<String, Tone>?, content: @Composable ColumnScope.() -> Unit) {
+    Surface(
+        shape = RoundedCornerShape(28.dp),
+        color = MaterialTheme.colorScheme.surfaceContainerLow,
+        modifier = width.padding(horizontal = 16.dp, vertical = 6.dp).animateContentSize(),
+    ) {
+        Column(Modifier.padding(vertical = 12.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+            Row(Modifier.padding(horizontal = 16.dp), verticalAlignment = Alignment.CenterVertically) {
+                RowIcon(icon, status?.second?.takeIf { it != Tone.NEUTRAL } ?: Tone.SECONDARY)
+                Text(title, Modifier.weight(1f).padding(horizontal = 12.dp), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
+                if (status != null) StatusPill(status.first, status.second)
+            }
+            GroupDivider(inset = false)
+            content()
+        }
+    }
 }
 
 @Composable
@@ -391,6 +442,7 @@ private fun CloudSection(s: AiSettingsUi, width: Modifier, vm: AiSettingsViewMod
     }
     if (s.keySaved) {
         ListItem(
+            colors = rowColors(),
             modifier = width.toggleable(s.ai.cloudEnabled, role = Role.Switch, onValueChange = { on -> if (on) confirm = true else vm.setCloudEnabled(false) }).testTag("ai_cloud"),
             headlineContent = { Text(stringResource(R.string.ai_cloud_use, stringResource(vendorLabel(CloudVendor.of(s.ai.cloudVendor))))) },
             trailingContent = { Switch(s.ai.cloudEnabled, null) },

@@ -14,7 +14,7 @@ import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Button
-import androidx.compose.material3.Card
+import com.androidwalesir.accuratemoneytracker.ui.components.AppCard
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
@@ -132,7 +132,7 @@ private fun Title(text: String, body: String) {
 private fun LanguageRegionStep(s: OnboardingUiState, onLanguage: () -> Unit, onRegion: () -> Unit) {
     val ui = uiLocale()
     Title(stringResource(R.string.onboarding_welcome_title), stringResource(R.string.onboarding_welcome_body))
-    Card(Modifier.fillMaxWidth()) {
+    AppCard(Modifier.fillMaxWidth()) {
         ValueRow(stringResource(R.string.settings_language), languageLabel(AppLanguage.current()), onLanguage)
         ValueRow(stringResource(R.string.settings_region), RegionDefaults.regionName(s.region, ui), onRegion)
     }
@@ -148,7 +148,7 @@ private fun LanguageRegionStep(s: OnboardingUiState, onLanguage: () -> Unit, onR
 private fun CurrencyStep(s: OnboardingUiState, onChange: () -> Unit) {
     val ui = uiLocale()
     Title(stringResource(R.string.onboarding_currency_title), stringResource(R.string.onboarding_currency_body))
-    Card(Modifier.fillMaxWidth()) {
+    AppCard(Modifier.fillMaxWidth()) {
         Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
             Text(s.currency.code, style = MaterialTheme.typography.displaySmall)
             Text("${s.currency.displayName(ui)} · ${s.currency.symbol(ui)}", style = MaterialTheme.typography.titleMedium)
@@ -175,7 +175,7 @@ private fun AccountStep(
         }
     }
     if (!s.editingAccount) {
-        Card(Modifier.fillMaxWidth()) {
+        AppCard(Modifier.fillMaxWidth()) {
             Row(Modifier.padding(16.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(16.dp)) {
                 IconBadge(s.draft.icon, s.draft.color)
                 Column(Modifier.weight(1f)) {

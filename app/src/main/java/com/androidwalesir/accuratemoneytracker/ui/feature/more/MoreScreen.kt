@@ -1,23 +1,38 @@
 package com.androidwalesir.accuratemoneytracker.ui.feature.more
 
-import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Settings
-import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.Icon
-import androidx.compose.material3.ListItem
-import androidx.compose.material3.Scaffold
-import androidx.compose.material3.Text
-import androidx.compose.material3.TopAppBar
-import androidx.compose.runtime.Composable
-import androidx.compose.ui.Modifier
-import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.platform.testTag
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.LargeTopAppBar
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Scaffold
+import androidx.compose.material3.Text
+import androidx.compose.material3.TopAppBarDefaults
+import androidx.compose.runtime.Composable
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.input.nestedscroll.nestedScroll
+import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.res.pluralStringResource
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.dp
 import com.androidwalesir.accuratemoneytracker.R
+import com.androidwalesir.accuratemoneytracker.ui.components.FeatureTile
+import com.androidwalesir.accuratemoneytracker.ui.components.GroupCard
+import com.androidwalesir.accuratemoneytracker.ui.components.GroupDivider
+import com.androidwalesir.accuratemoneytracker.ui.components.HeroCard
+import com.androidwalesir.accuratemoneytracker.ui.components.NavRow
+import com.androidwalesir.accuratemoneytracker.ui.components.Tone
+
+private data class Tile(val icon: String, val title: Int, val subtitle: Int, val tone: Tone, val tag: String, val badge: Int, val onClick: () -> Unit)
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -32,59 +47,60 @@ fun MoreScreen(
     onImport: () -> Unit,
     reviewCount: Int,
 ) {
-    Scaffold(topBar = { TopAppBar(title = { Text(stringResource(R.string.nav_more)) }) }) { padding ->
+    val scroll = TopAppBarDefaults.exitUntilCollapsedScrollBehavior()
+    Scaffold(
+        topBar = { LargeTopAppBar(title = { Text(stringResource(R.string.nav_more)) }, scrollBehavior = scroll) },
+        modifier = Modifier.nestedScroll(scroll.nestedScrollConnection),
+    ) { padding ->
         Column(Modifier.padding(padding).verticalScroll(rememberScrollState())) {
-            ListItem(
-                leadingContent = { Text("📥") },
-                headlineContent = { Text(stringResource(R.string.review_title)) },
-                supportingContent = {
+            if (reviewCount > 0) {
+                HeroCard(Modifier.padding(horizontal = 16.dp, vertical = 8.dp).fillMaxWidth(), Tone.PRIMARY, onClick = onReview) {
+                    Text("📥", style = MaterialTheme.typography.headlineMedium)
                     Text(
-                        if (reviewCount > 0) androidx.compose.ui.res.pluralStringResource(R.plurals.review_banner, reviewCount, reviewCount)
-                        else stringResource(R.string.review_more_hint)
+                        pluralStringResource(R.plurals.review_banner, reviewCount, reviewCount),
+                        style = MaterialTheme.typography.titleLarge,
+                        fontWeight = FontWeight.SemiBold,
                     )
-                },
-                modifier = Modifier.clickable(onClick = onReview).testTag("more_review"),
+                    Text(stringResource(R.string.review_more_hint), style = MaterialTheme.typography.bodyMedium)
+                }
+            }
+
+            val tiles = listOf(
+                Tile("📥", R.string.review_title, R.string.review_more_hint, Tone.PRIMARY, "more_review", reviewCount, onReview),
+                Tile("📄", R.string.import_title, R.string.import_more_hint, Tone.SECONDARY, "more_import", 0, onImport),
+                Tile("🧳", R.string.projects_title, R.string.projects_more_hint, Tone.TERTIARY, "more_projects", 0, onProjects),
+                Tile("🤝", R.string.lending_title, R.string.lending_more_hint, Tone.SECONDARY, "more_lending", 0, onLending),
+                Tile("🎯", R.string.habits_title, R.string.habits_more_hint, Tone.TERTIARY, "more_habits", 0, onHabits),
+                Tile("🔁", R.string.recurring_title, R.string.recurring_more_hint, Tone.PRIMARY, "more_recurring", 0, onRecurring),
             )
-            ListItem(
-                leadingContent = { Text("📄") },
-                headlineContent = { Text(stringResource(R.string.import_title)) },
-                supportingContent = { Text(stringResource(R.string.import_more_hint)) },
-                modifier = Modifier.clickable(onClick = onImport).testTag("more_import"),
-            )
-            ListItem(
-                leadingContent = { Text("🧳") },
-                headlineContent = { Text(stringResource(R.string.projects_title)) },
-                supportingContent = { Text(stringResource(R.string.projects_more_hint)) },
-                modifier = Modifier.clickable(onClick = onProjects).testTag("more_projects"),
-            )
-            ListItem(
-                leadingContent = { Text("🤝") },
-                headlineContent = { Text(stringResource(R.string.lending_title)) },
-                supportingContent = { Text(stringResource(R.string.lending_more_hint)) },
-                modifier = Modifier.clickable(onClick = onLending).testTag("more_lending"),
-            )
-            ListItem(
-                leadingContent = { Text("🎯") },
-                headlineContent = { Text(stringResource(R.string.habits_title)) },
-                supportingContent = { Text(stringResource(R.string.habits_more_hint)) },
-                modifier = Modifier.clickable(onClick = onHabits).testTag("more_habits"),
-            )
-            ListItem(
-                leadingContent = { Text("🏷️") },
-                headlineContent = { Text(stringResource(R.string.categories_title)) },
-                modifier = Modifier.clickable(onClick = onCategories),
-            )
-            ListItem(
-                leadingContent = { Text("🔁") },
-                headlineContent = { Text(stringResource(R.string.recurring_title)) },
-                supportingContent = { Text(stringResource(R.string.recurring_more_hint)) },
-                modifier = Modifier.clickable(onClick = onRecurring),
-            )
-            ListItem(
-                leadingContent = { Icon(Icons.Filled.Settings, null) },
-                headlineContent = { Text(stringResource(R.string.settings_title)) },
-                modifier = Modifier.clickable(onClick = onSettings),
-            )
+            BoxWithConstraints(Modifier.padding(horizontal = 16.dp, vertical = 8.dp)) {
+                val columns = when {
+                    maxWidth >= 840.dp -> 4
+                    maxWidth >= 560.dp -> 3
+                    else -> 2
+                }
+                Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                    tiles.chunked(columns).forEach { row ->
+                        Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                            row.forEach { t ->
+                                FeatureTile(
+                                    t.icon, stringResource(t.title), t.onClick,
+                                    Modifier.weight(1f).testTag(t.tag),
+                                    subtitle = stringResource(t.subtitle), tone = t.tone, badge = t.badge,
+                                )
+                            }
+                            repeat(columns - row.size) { Spacer(Modifier.weight(1f)) }
+                        }
+                    }
+                }
+            }
+
+            GroupCard {
+                NavRow("🏷️", stringResource(R.string.categories_title), onCategories, subtitle = stringResource(R.string.settings_categories_hint))
+                GroupDivider()
+                NavRow("⚙️", stringResource(R.string.settings_title), onSettings, Modifier.testTag("more_settings"), tone = Tone.NEUTRAL)
+            }
+            Spacer(Modifier.height(24.dp))
         }
     }
 }

@@ -23,7 +23,10 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material3.Button
-import androidx.compose.material3.Card
+import com.androidwalesir.accuratemoneytracker.ui.components.AppCard
+import com.androidwalesir.accuratemoneytracker.ui.components.LabeledDivider
+import com.androidwalesir.accuratemoneytracker.ui.components.RowIcon
+import com.androidwalesir.accuratemoneytracker.ui.components.Tone
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -155,7 +158,8 @@ fun ReviewScreen(onBack: () -> Unit, onEdit: (Long) -> Unit, onSettings: () -> U
         LazyColumn(Modifier.padding(padding).fillMaxSize(), horizontalAlignment = Alignment.CenterHorizontally) {
             val width = Modifier.widthIn(max = 720.dp).fillMaxWidth()
             if (!s.loading && s.open.isEmpty()) item {
-                Column(width.padding(32.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
+                Column(width.padding(32.dp), verticalArrangement = Arrangement.spacedBy(16.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+                    Text(if (s.detectionOn) "📭" else "📨", style = MaterialTheme.typography.displayMedium)
                     Text(
                         stringResource(if (s.detectionOn) R.string.review_empty else R.string.review_empty_off),
                         style = MaterialTheme.typography.bodyLarge, color = MaterialTheme.colorScheme.onSurfaceVariant,
@@ -166,7 +170,7 @@ fun ReviewScreen(onBack: () -> Unit, onEdit: (Long) -> Unit, onSettings: () -> U
             items(s.open, key = { it.id }) { d ->
                 ReviewCard(d, s, width, canAdd = vm.canQuickAdd(d), onAdd = { vm.add(d.id) }, onEdit = { onEdit(d.id) }, onIgnore = { vm.ignore(d.id) })
             }
-            if (s.handled.isNotEmpty()) item { SectionHeader(stringResource(R.string.review_handled), width) }
+            if (s.handled.isNotEmpty()) item { LabeledDivider(stringResource(R.string.review_handled), width) }
             items(s.handled, key = { "h${it.id}" }) { d ->
                 ListItem(
                     modifier = width,
@@ -193,10 +197,14 @@ private fun ReviewCard(
     val locale = LocalFormatting.current.locale
     val time = Instant.ofEpochMilli(d.receivedAt).atZone(ZoneId.systemDefault())
     val whenText = DateTimeFormatter.ofLocalizedDateTime(FormatStyle.MEDIUM, FormatStyle.SHORT).withLocale(locale).format(time)
-    Card(modifier.padding(horizontal = 16.dp, vertical = 6.dp).testTag("review_item")) {
+    AppCard(modifier.padding(horizontal = 16.dp, vertical = 6.dp).testTag("review_item")) {
         Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
-                Text(titleOf(d), Modifier.weight(1f), style = MaterialTheme.typography.titleMedium, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                RowIcon(
+                    when (d.type) { TransactionType.INCOME -> "💰"; TransactionType.TRANSFER -> "🏧"; TransactionType.EXPENSE -> "💸" },
+                    when (d.type) { TransactionType.INCOME -> Tone.PRIMARY; TransactionType.TRANSFER -> Tone.SECONDARY; TransactionType.EXPENSE -> Tone.ERROR },
+                )
+                Text(titleOf(d), Modifier.weight(1f).padding(horizontal = 12.dp), style = MaterialTheme.typography.titleMedium, maxLines = 1, overflow = TextOverflow.Ellipsis)
                 Text(amountOf(d), style = MaterialTheme.typography.titleMedium, color = colorOf(d))
             }
             val account = d.accountId?.let(s.accounts::get)
@@ -311,7 +319,7 @@ fun DetectionSettingsScreen(onBack: () -> Unit, onReview: () -> Unit, vm: Detect
             horizontalAlignment = Alignment.CenterHorizontally,
         ) {
             val width = Modifier.widthIn(max = 720.dp).fillMaxWidth()
-            Card(width.padding(16.dp)) {
+            AppCard(width.padding(16.dp)) {
                 Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     Text(stringResource(R.string.detect_explain_title), style = MaterialTheme.typography.titleMedium)
                     Text(stringResource(R.string.detect_explain_1))

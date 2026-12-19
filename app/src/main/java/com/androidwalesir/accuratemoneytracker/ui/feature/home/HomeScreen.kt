@@ -1,5 +1,17 @@
 package com.androidwalesir.accuratemoneytracker.ui.feature.home
 
+import com.androidwalesir.accuratemoneytracker.ui.components.GroupDivider
+import com.androidwalesir.accuratemoneytracker.ui.components.HeroCard
+import com.androidwalesir.accuratemoneytracker.ui.components.MoneyStatTile
+import com.androidwalesir.accuratemoneytracker.ui.components.RowIcon
+import com.androidwalesir.accuratemoneytracker.ui.components.Tone
+import androidx.compose.animation.animateContentSize
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
+import androidx.compose.material3.LinearProgressIndicator
+import androidx.compose.material3.Surface
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.foundation.layout.size
 import androidx.compose.ui.semantics.contentDescription
@@ -27,7 +39,7 @@ import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.material.icons.filled.Settings
-import androidx.compose.material3.Card
+import com.androidwalesir.accuratemoneytracker.ui.components.AppCard
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.ExtendedFloatingActionButton
@@ -189,17 +201,17 @@ fun HomeScreen(
                     )
                 }
                 if (reviewCount > 0) {
-                    androidx.compose.material3.Card(
-                        onClick = onOpenReview,
-                        modifier = Modifier.fillMaxWidth().testTag("review_banner"),
-                        colors = androidx.compose.material3.CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.tertiaryContainer),
-                    ) {
-                        Text(
-                            androidx.compose.ui.res.pluralStringResource(R.plurals.review_banner, reviewCount, reviewCount),
-                            Modifier.padding(16.dp),
-                            color = MaterialTheme.colorScheme.onTertiaryContainer,
-                            style = MaterialTheme.typography.titleSmall,
-                        )
+                    HeroCard(Modifier.fillMaxWidth().testTag("review_banner"), Tone.TERTIARY, onClick = onOpenReview) {
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            Text("📥", style = MaterialTheme.typography.titleLarge)
+                            Text(
+                                androidx.compose.ui.res.pluralStringResource(R.plurals.review_banner, reviewCount, reviewCount),
+                                Modifier.weight(1f).padding(start = 12.dp),
+                                style = MaterialTheme.typography.titleSmall,
+                                fontWeight = FontWeight.SemiBold,
+                            )
+                            Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, null)
+                        }
                     }
                 }
                 val budget by vm.budget.collectAsStateWithLifecycle()
@@ -259,32 +271,27 @@ fun HomeScreen(
 
 @Composable
 private fun SummaryHeader(t: RangeTotals, base: CurrencyCode, budget: BudgetStatus?) {
-    Card(Modifier.fillMaxWidth()) {
-        if (budget != null) BudgetRing(budget, base)
-        Row(Modifier.fillMaxWidth().padding(16.dp), horizontalArrangement = Arrangement.SpaceBetween) {
-            Stat(stringResource(R.string.cal_spent), Money(t.expenseMinor, base), expenseColor())
-            Stat(stringResource(R.string.cal_income), Money(t.incomeMinor, base), incomeColor())
-            Stat(stringResource(R.string.cal_net), Money(t.incomeMinor - t.expenseMinor, base), Color.Unspecified)
-        }
-        if (t.unconverted > 0) {
-            Text(
-                pluralStringResource(R.plurals.cal_unconverted_note_plural, t.unconverted, t.unconverted),
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                modifier = Modifier.padding(start = 16.dp, end = 16.dp, bottom = 12.dp),
-            )
+    Surface(shape = RoundedCornerShape(28.dp), color = MaterialTheme.colorScheme.surfaceContainerLow, modifier = Modifier.fillMaxWidth()) {
+        Column(Modifier.padding(bottom = 12.dp)) {
+            if (budget != null) BudgetRing(budget, base)
+            Row(Modifier.fillMaxWidth().padding(start = 12.dp, end = 12.dp, top = 12.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                MoneyStatTile("💸", stringResource(R.string.cal_spent), Money(t.expenseMinor, base), expenseColor(), Modifier.weight(1f))
+                MoneyStatTile("💰", stringResource(R.string.cal_income), Money(t.incomeMinor, base), incomeColor(), Modifier.weight(1f))
+                MoneyStatTile("⚖️", stringResource(R.string.cal_net), Money(t.incomeMinor - t.expenseMinor, base), Color.Unspecified, Modifier.weight(1f))
+            }
+            if (t.unconverted > 0) {
+                Text(
+                    pluralStringResource(R.plurals.cal_unconverted_note_plural, t.unconverted, t.unconverted),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.padding(start = 16.dp, end = 16.dp, top = 8.dp),
+                )
+            }
         }
     }
 }
 
-@Composable
-private fun Stat(label: String, value: Money, color: Color) {
-    Column {
-        Text(label, style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
-        MoneyText(value, style = MaterialTheme.typography.titleMedium, color = color)
-    }
-}
-
+/** "Finish setting up": progress, the next two steps, and the rest behind "Show more". */
 @Composable
 private fun SetupChecklistCard(
     pending: List<SetupItem>,
@@ -292,24 +299,55 @@ private fun SetupChecklistCard(
     onSkip: (SetupItem) -> Unit,
     onDismiss: () -> Unit,
 ) {
-    Card(Modifier.fillMaxWidth(), colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.secondaryContainer)) {
-        Row(Modifier.fillMaxWidth().padding(start = 16.dp, top = 8.dp), verticalAlignment = Alignment.CenterVertically) {
-            Column(Modifier.weight(1f)) {
-                Text(stringResource(R.string.checklist_title), style = MaterialTheme.typography.titleMedium)
-                Text(stringResource(R.string.checklist_subtitle), style = MaterialTheme.typography.bodySmall)
+    var expanded by rememberSaveable { mutableStateOf(false) }
+    val total = SetupItem.entries.size
+    val done = total - pending.size
+    Surface(
+        shape = RoundedCornerShape(28.dp),
+        color = MaterialTheme.colorScheme.secondaryContainer,
+        modifier = Modifier.fillMaxWidth().animateContentSize(),
+    ) {
+        Column(Modifier.padding(vertical = 8.dp)) {
+            Row(Modifier.fillMaxWidth().padding(start = 20.dp, top = 6.dp), verticalAlignment = Alignment.CenterVertically) {
+                Column(Modifier.weight(1f)) {
+                    Text(stringResource(R.string.checklist_title), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
+                    Text(stringResource(R.string.checklist_progress, done, total), style = MaterialTheme.typography.bodySmall)
+                }
+                IconButton(onClick = onDismiss) { Icon(Icons.Filled.Close, stringResource(R.string.checklist_dismiss)) }
             }
-            IconButton(onClick = onDismiss) { Icon(Icons.Filled.Close, stringResource(R.string.checklist_dismiss)) }
-        }
-        pending.forEach { item ->
-            ListItem(
-                headlineContent = { Text(stringResource(item.titleRes())) },
-                trailingContent = { TextButton(onClick = { onSkip(item) }) { Text(stringResource(R.string.action_skip)) } },
-                colors = ListItemDefaults.colors(containerColor = Color.Transparent),
-                modifier = Modifier.clickable { onOpen(item) },
+            LinearProgressIndicator(
+                progress = { done.toFloat() / total },
+                modifier = Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 8.dp),
             )
+            val shown = if (expanded) pending else pending.take(2)
+            shown.forEachIndexed { i, item ->
+                if (i > 0) GroupDivider()
+                ListItem(
+                    leadingContent = { RowIcon(item.icon(), Tone.PRIMARY) },
+                    headlineContent = { Text(stringResource(item.titleRes()), fontWeight = FontWeight.Medium) },
+                    trailingContent = { TextButton(onClick = { onSkip(item) }) { Text(stringResource(R.string.action_skip)) } },
+                    colors = ListItemDefaults.colors(containerColor = Color.Transparent),
+                    modifier = Modifier.clickable { onOpen(item) },
+                )
+            }
+            if (pending.size > 2) {
+                TextButton(onClick = { expanded = !expanded }, modifier = Modifier.padding(horizontal = 8.dp)) {
+                    Text(if (expanded) stringResource(R.string.checklist_less) else stringResource(R.string.checklist_more, pending.size - 2))
+                }
+            }
         }
-        Box(Modifier.height(4.dp))
     }
+}
+
+private fun SetupItem.icon() = when (this) {
+    SetupItem.ACCOUNTS -> "💳"
+    SetupItem.PERIODS -> "📅"
+    SetupItem.CATEGORIES -> "🏷️"
+    SetupItem.BUDGET -> "🎯"
+    SetupItem.APP_LOCK -> "🔒"
+    SetupItem.BACKUP -> "💾"
+    SetupItem.DETECTION -> "📨"
+    SetupItem.AI_ASSISTANT -> "✨"
 }
 
 private fun SetupItem.titleRes() = when (this) {

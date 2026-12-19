@@ -31,6 +31,7 @@ class OnboardingFlowTest {
     @get:Rule val compose = createEmptyComposeRule()
     private val ctx: Context = InstrumentationRegistry.getInstrumentation().targetContext
     private fun s(id: Int) = ctx.getString(id)
+    private fun s(id: Int, vararg args: Any) = ctx.getString(id, *args)
 
     @Before fun wipe() {
         ctx.deleteDatabase(AppDatabase.NAME)
@@ -48,14 +49,15 @@ class OnboardingFlowTest {
 
             compose.waitUntilAtLeastOneExists(hasText(s(R.string.checklist_title)), 10_000)
             // Skip every optional item; the card disappears.
-            // Each skip is an async DataStore write: wait for the list to shrink before the next click.
+            // Each skip is an async DataStore write: wait for the progress line ("n of 8 done") before the next click.
+            // The card shows only the next two items, so the number of Skip buttons can't be used.
             val skip = hasText(s(R.string.action_skip))
-            repeat(SetupItem.entries.size) {
-                val before = compose.onAllNodes(skip).fetchSemanticsNodes().size
-                if (before == 0) return@repeat
+            val total = SetupItem.entries.size
+            for (done in 1 until total) {
                 compose.onAllNodes(skip)[0].performClick()
-                compose.waitUntil(5_000) { compose.onAllNodes(skip).fetchSemanticsNodes().size < before }
+                compose.waitUntilAtLeastOneExists(hasText(s(R.string.checklist_progress, done, total)), 5_000)
             }
+            compose.onAllNodes(skip)[0].performClick()
             compose.waitUntilDoesNotExist(hasText(s(R.string.checklist_title)), 5_000)
 
             // The Cash account exists.

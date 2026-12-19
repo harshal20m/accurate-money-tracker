@@ -54,18 +54,37 @@ class AiEngine(private val providers: List<AiProvider>) {
         const val CALL_TIMEOUT_MS = 90_000L
     }
 
-    suspend fun <T> runWith(provider: AiProvider, task: AiTask<T>): T? {
+    suspend fun <T> runWith(provider: AiProvider, task: AiTask<T>): T? = trace(provider, task).value
+
+    /** One call with every step kept, for the playground: raw reply, extracted JSON, validated value, time. */
+    suspend fun <T> trace(provider: AiProvider, task: AiTask<T>): AiTrace<T> {
+        val start = System.currentTimeMillis()
+        fun took() = System.currentTimeMillis() - start
         val raw = try {
             // A small model can loop past its token limit: never let one call hang a job.
-            withTimeoutOrNull(CALL_TIMEOUT_MS) { withContext(Dispatchers.Default) { provider.complete(task.request) } } ?: return null
+            withTimeoutOrNull(CALL_TIMEOUT_MS) { withContext(Dispatchers.Default) { provider.complete(task.request) } }
+                ?: return AiTrace(null, null, null, AiTrace.Stage.TIMEOUT, null, took())
         } catch (e: CancellationException) {
             throw e
         } catch (e: Exception) {
-            return null
+            return AiTrace(null, null, null, AiTrace.Stage.ERROR, e.message, took())
         }
-        val obj = AiJson.extract(raw) ?: return null
-        return runCatching { task.parse(obj) }.getOrNull()
+        val obj = AiJson.extract(raw) ?: return AiTrace(raw, null, null, AiTrace.Stage.NO_JSON, null, took())
+        val value = runCatching { task.parse(obj) }.getOrNull()
+        return AiTrace(raw, obj, value, if (value == null) AiTrace.Stage.REJECTED else AiTrace.Stage.OK, null, took())
     }
+}
+
+data class AiTrace<T>(
+    val raw: String?,
+    val json: kotlinx.serialization.json.JsonObject?,
+    val value: T?,
+    val stage: Stage,
+    val error: String?,
+    val millis: Long,
+) {
+    /** OK = valid answer; REJECTED = JSON the validators refused (invented values, wrong shape). */
+    enum class Stage { OK, REJECTED, NO_JSON, TIMEOUT, ERROR }
 }
 
 /** The rules engine's text jobs (the rest live next to their features). */
@@ -100,8 +119,8 @@ object AiEval {
     data class Case(val name: String, val run: suspend (AiEngine, AiProvider) -> Boolean)
     data class Score(val passed: Int, val total: Int, val millis: Long)
 
-    private val categories = listOf("Food & dining", "Groceries", "Transport", "Shopping", "Bills & utilities", "Salary", "Entertainment")
-    private val accounts = listOf("Cash", "HDFC Savings", "Credit card")
+    val categories = listOf("Food & dining", "Groceries", "Transport", "Shopping", "Bills & utilities", "Salary", "Entertainment")
+    val accounts = listOf("Cash", "HDFC Savings", "Credit card")
 
     val cases: List<Case> = listOf(
         Case("message_debit") { e, p ->

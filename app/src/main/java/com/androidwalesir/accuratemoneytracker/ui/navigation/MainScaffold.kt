@@ -1,6 +1,7 @@
 package com.androidwalesir.accuratemoneytracker.ui.navigation
 
 import com.androidwalesir.accuratemoneytracker.ui.feature.ai.AiSettingsScreen
+import com.androidwalesir.accuratemoneytracker.ui.feature.ai.AiPlaygroundScreen
 import com.androidwalesir.accuratemoneytracker.ui.feature.importer.ImportScreen
 import androidx.annotation.StringRes
 import androidx.compose.foundation.layout.Box
@@ -104,7 +105,7 @@ private val projectRoutes = listOf(ProjectsRoute::class, ProjectDetailRoute::cla
 private val moreRoutes = listOf(
     CategoriesRoute::class, CategoryEditRoute::class, SettingsRoute::class, RecurringRoute::class, RecurringEditRoute::class,
     LendingRoute::class, LoanEditRoute::class, LoanDetailRoute::class, HabitsRoute::class, HabitEditRoute::class,
-    ReviewRoute::class, DetectionSettingsRoute::class, ImportRoute::class, AiSettingsRoute::class,
+    ReviewRoute::class, DetectionSettingsRoute::class, ImportRoute::class, AiSettingsRoute::class, AiPlaygroundRoute::class,
 )
 
 /** Projects gets its own tab only once the user has created a project; until then it lives under More. */
@@ -296,7 +297,8 @@ fun MainScaffold(prefs: UserPrefs, launch: LaunchEvent? = null) {
                         )
                     }
                     composable<ImportRoute> { ImportScreen(onBack = { nav.popBackStack() }) }
-                    composable<AiSettingsRoute> { AiSettingsScreen(onBack = { nav.popBackStack() }) }
+                    composable<AiSettingsRoute> { AiSettingsScreen(onBack = { nav.popBackStack() }, onPlayground = { nav.navigate(AiPlaygroundRoute) }) }
+                    composable<AiPlaygroundRoute> { AiPlaygroundScreen(onBack = { nav.popBackStack() }, onSettings = { nav.popBackStack() }) }
                     composable<DetectionSettingsRoute> {
                         DetectionSettingsScreen(
                             onBack = { nav.popBackStack() },
