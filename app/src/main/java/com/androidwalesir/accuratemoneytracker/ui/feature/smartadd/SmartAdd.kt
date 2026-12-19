@@ -1,5 +1,8 @@
 package com.androidwalesir.accuratemoneytracker.ui.feature.smartadd
 
+import com.androidwalesir.accuratemoneytracker.core.time.Periods
+import com.androidwalesir.accuratemoneytracker.core.locale.RegionDefaults
+import com.androidwalesir.accuratemoneytracker.domain.SmallTalk
 import androidx.compose.runtime.LaunchedEffect
 import kotlinx.coroutines.CompletableDeferred
 import com.androidwalesir.accuratemoneytracker.detection.ParseResult
@@ -154,6 +157,28 @@ data class SmartRefs(
     val lastAccountId: Long? = null,
 )
 
+/** What the app says back when the text wasn't an entry. Numbers always come from the user's own data. */
+sealed interface Reply {
+    data class Said(val kind: SmallTalk.Kind, val variant: Int) : Reply
+    data class FromAi(val text: String) : Reply
+    /** "had lunch with friends": all that's missing is the amount. */
+    data object AskAmount : Reply
+    data class Total(
+        val period: SmallTalk.Period, val income: Boolean, val money: Money, val count: Int, val unconverted: Int,
+        val category: CategoryEntity?, val top: CategoryEntity?, val topMoney: Money?,
+    ) : Reply
+    data class Balances(val totals: List<Money>, val accounts: Int) : Reply
+}
+
+/** A little push towards today's entries, after most replies. */
+sealed interface Nudge {
+    data class Streak(val days: Int) : Nudge
+    data class KeepStreak(val days: Int) : Nudge
+    data object StartToday : Nudge
+}
+
+data class ChatTurn(val id: Long, val said: String, val reply: Reply, val nudge: Nudge?)
+
 data class SmartUi(
     val text: String = "",
     val working: Boolean = false,
@@ -171,6 +196,10 @@ data class SmartUi(
     val readingMessage: Boolean = false,
     /** Who filled the gaps in the message reading: null = the rules alone. */
     val messageReadBy: AiProviderId? = null,
+    /** Small talk and answers, newest last; only on this screen, never stored. */
+    val chat: List<ChatTurn> = emptyList(),
+    /** Days in a row with entries, counted after saving. */
+    val streak: Int = 0,
 )
 
 /**
@@ -183,7 +212,7 @@ data class SmartUi(
 class SmartAddViewModel @Inject constructor(
     savedState: SavedStateHandle,
     private val txRepo: TransactionRepository,
-    accountRepo: AccountRepository,
+    private val accountRepo: AccountRepository,
     categoryRepo: CategoryRepository,
     private val prefs: UserPrefsRepository,
     private val detections: DetectionRepository,
@@ -292,7 +321,94 @@ class SmartAddViewModel @Inject constructor(
         job?.cancel()
         job = viewModelScope.launch {
             _ui.update { it.copy(working = true, savedIds = emptyList()) }
-            if (_ui.value.detection != null) correct(text, names, decimalSeparator) else readEntries(text, names, decimalSeparator)
+            if (_ui.value.detection != null) correct(text, names, decimalSeparator)
+            else SmallTalk.read(text)?.let { answer(it, text, names) } ?: readEntries(text, names, decimalSeparator)
+        }
+    }
+
+    /** Sends a suggestion chip as if it had been typed. */
+    fun ask(text: String, names: Map<Long, String>, decimalSeparator: Char) {
+        setText(text)
+        understand(names, decimalSeparator)
+    }
+
+    // ---- chat ----
+
+    private suspend fun answer(talk: SmallTalk.Talk, text: String, names: Map<Long, String>) {
+        var keepText = false
+        val reply = when (talk) {
+            is SmallTalk.Talk.HowMuch -> total(talk, names)
+            SmallTalk.Talk.Balance -> {
+                val accounts = accountRepo.observeWithBalances().first()
+                val base = refs.value.base?.code
+                val totals = accounts.groupBy { it.account.currency }.toList().sortedBy { (c, _) -> if (c == base) "" else c }
+                    .map { (c, list) -> Money(list.sumOf { it.balanceMinor }, CurrencyCode(c)) }
+                Reply.Balances(totals, accounts.size)
+            }
+            is SmallTalk.Talk.Say -> when {
+                talk.kind != SmallTalk.Kind.OTHER -> Reply.Said(talk.kind, nextKey.toInt())
+                // A thing one spends on, without an amount: keep the words so only the number has to be added.
+                '?' !in text && topicOf(text.lowercase().split(Regex("\\W+")), names) != null -> Reply.AskAmount.also { keepText = true }
+                else -> (if (ai.isAvailable()) ai.run(AiTasks.chat(text))?.value?.let { Reply.FromAi(it) } else null)
+                    ?: Reply.Said(talk.kind, nextKey.toInt())
+            }
+        }
+        val quiet = reply is Reply.AskAmount || reply is Reply.FromAi || reply is Reply.Said && reply.kind in NO_NUDGE
+        val turn = ChatTurn(nextKey++, text, reply, if (quiet) null else nudge())
+        _ui.update { it.copy(working = false, text = if (keepText) "$text " else "", chat = (it.chat + turn).takeLast(MAX_TURNS)) }
+    }
+
+    /** The category a word names exactly ("food", "uber"), or null. */
+    private fun topicOf(words: List<String>, names: Map<Long, String>): CategoryEntity? {
+        val items = catItems(names)
+        val id = words.filter { it.length >= 3 }.firstNotNullOfOrNull { w ->
+            items.firstOrNull { item -> item.names.any { n -> n.lowercase().split(' ', '&', '-').any { it == w } } }?.id
+        }
+        return refs.value.categories.firstOrNull { it.id == id }
+    }
+
+    private suspend fun total(q: SmallTalk.Talk.HowMuch, names: Map<Long, String>): Reply {
+        val p = prefs.prefs.first()
+        val base = p.baseCurrency ?: return Reply.Said(SmallTalk.Kind.OTHER, 0)
+        val today = LocalDate.now(clock)
+        val week = today.with(java.time.temporal.TemporalAdjusters.previousOrSame(p.firstDayOfWeek ?: RegionDefaults.firstDayOfWeekFor(p.region.ifEmpty { "US" })))
+        val month = Periods.monthContaining(today, p.monthStartDay)
+        val (from, to) = when (val period = q.period) {
+            SmallTalk.Period.Today -> today to today
+            SmallTalk.Period.Yesterday -> today.minusDays(1) to today.minusDays(1)
+            SmallTalk.Period.ThisWeek -> week to today
+            SmallTalk.Period.LastWeek -> week.minusDays(7) to week.minusDays(1)
+            SmallTalk.Period.ThisMonth -> month.start to today
+            SmallTalk.Period.LastMonth -> Periods.monthContaining(month.start.minusDays(1), p.monthStartDay).let { it.start to it.endInclusive }
+            is SmallTalk.Period.LastDays -> today.minusDays(period.days - 1L) to today
+        }
+        val type = if (q.income) TransactionType.INCOME else TransactionType.EXPENSE
+        val category = q.topic?.let { topicOf(listOf(it), names) }
+        val cats = refs.value.categories.associateBy { it.id }
+        // Like the calendar totals: loan payments don't count, entries without a rate are only mentioned.
+        val rows = txRepo.rowsBetween(from, to).map { it.tx }.filter { it.type == type && it.lendBorrowId == null }
+            .filter { category == null || it.categoryId == category.id || cats[it.categoryId]?.parentId == category.id }
+        val known = rows.filter { it.baseAmountMinor != null }
+        val top = known.groupBy { it.categoryId }.mapValues { (_, l) -> l.sumOf { it.baseAmountMinor ?: 0 } }.maxByOrNull { it.value }
+            ?.takeIf { category == null && known.map { it.categoryId }.distinct().size > 1 }
+        return Reply.Total(
+            q.period, q.income, Money(known.sumOf { it.baseAmountMinor ?: 0 }, base), rows.size, rows.size - known.size,
+            category, top?.key?.let(cats::get), top?.let { Money(it.value, base) },
+        )
+    }
+
+    private suspend fun streakDays(): Pair<Boolean, Int> {
+        val today = LocalDate.now(clock)
+        val days = txRepo.loggedDays(today.minusDays(400), today)
+        return (today in days) to SmallTalk.streak(days, today)
+    }
+
+    private suspend fun nudge(): Nudge? {
+        val (loggedToday, streak) = streakDays()
+        return when {
+            loggedToday -> if (streak >= 2) Nudge.Streak(streak) else null
+            streak >= 2 -> Nudge.KeepStreak(streak)
+            else -> Nudge.StartToday
         }
     }
 
@@ -353,7 +469,13 @@ class SmartAddViewModel @Inject constructor(
                 note = d.note, source = d.source,
             )
         }
+        if (drafts.isEmpty()) return answer(SmallTalk.Talk.Say(SmallTalk.Kind.OTHER), text, names)
         _ui.update { it.copy(working = false, understood = true, readBy = readBy, drafts = drafts) }
+    }
+
+    private companion object {
+        const val MAX_TURNS = 6
+        val NO_NUDGE = setOf(SmallTalk.Kind.DISTRESS, SmallTalk.Kind.MONEY_WORRY, SmallTalk.Kind.BYE, SmallTalk.Kind.HELP, SmallTalk.Kind.NUMBER_IN_WORDS)
     }
 
     private val incomeWords = setOf("income", "refund", "refunded", "credit", "credited", "received", "cashback", "salary")
@@ -474,7 +596,8 @@ class SmartAddViewModel @Inject constructor(
             if (det != null) ids.firstOrNull()?.let { detections.markAccepted(det.id, it) }
             s.drafts.lastOrNull()?.accountId?.let { prefs.setLastUsedAccount(it) }
             scheduler.checkBudgetsSoon()
-            _ui.update { it.copy(savedIds = ids) }
+            val streak = if (det == null) streakDays().second else 0
+            _ui.update { it.copy(savedIds = ids, streak = streak) }
             saving = false
         }
     }
@@ -531,14 +654,24 @@ fun SmartAddScreen(onBack: () -> Unit, onAiSettings: () -> Unit, vm: SmartAddVie
             }
         },
     ) { padding ->
+        val list = androidx.compose.foundation.lazy.rememberLazyListState()
+        // Keep the newest answer in view, right above the text field.
+        LaunchedEffect(s.chat.lastOrNull()?.id) { if (s.chat.isNotEmpty()) list.animateScrollToItem(s.chat.lastIndex) }
+        // New entries were read: bring them up (they come after the chat and the text field).
+        LaunchedEffect(s.drafts.firstOrNull()?.key) { if (!fixing && s.understood && s.drafts.isNotEmpty()) list.animateScrollToItem(s.chat.size + 1) }
         LazyColumn(
-            Modifier.padding(padding).fillMaxSize().semantics { testTagsAsResourceId = true },
+            state = list,
+            modifier = Modifier.padding(padding).fillMaxSize().semantics { testTagsAsResourceId = true },
             horizontalAlignment = Alignment.CenterHorizontally,
         ) {
             val width = Modifier.widthIn(max = 720.dp).fillMaxWidth()
             if (s.savedIds.isNotEmpty()) item {
                 HeroCard(width.padding(16.dp).testTag("smart_saved"), Tone.PRIMARY) {
                     Text("✅  " + pluralStringResource(R.plurals.smart_saved, s.savedIds.size, s.savedIds.size), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
+                    if (!fixing) Text(
+                        if (s.streak >= 2) pluralStringResource(R.plurals.chat_saved_streak, s.streak, s.streak) else stringResource(R.string.chat_saved_first),
+                        Modifier.padding(top = 4.dp).testTag("smart_streak"), style = MaterialTheme.typography.bodyMedium,
+                    )
                     Row(Modifier.padding(top = 12.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         Button(onClick = onBack) { Text(stringResource(R.string.action_done)) }
                         TextButton(onClick = vm::undo, modifier = Modifier.testTag("smart_undo")) { Text(stringResource(R.string.action_undo)) }
@@ -588,7 +721,12 @@ fun SmartAddScreen(onBack: () -> Unit, onAiSettings: () -> Unit, vm: SmartAddVie
                     }
                 }
             }
-            if (s.savedIds.isEmpty() && !fixing) item { askInWords() }
+            if (s.savedIds.isEmpty() && !fixing) {
+                items(s.chat, key = { "chat${it.id}" }) { turn ->
+                    ChatBubbles(turn, names, last = turn == s.chat.last() && !s.working, onFill = vm::setText, onAsk = { vm.ask(it, names, sep) }, width.animateItem())
+                }
+                item(key = "input") { askInWords() }
+            }
             if (s.savedIds.isEmpty() && s.drafts.isNotEmpty()) item {
                 LabeledDivider(
                     if (fixing) stringResource(R.string.smart_fix_entry) else pluralStringResource(R.plurals.smart_entries, s.drafts.size, s.drafts.size),

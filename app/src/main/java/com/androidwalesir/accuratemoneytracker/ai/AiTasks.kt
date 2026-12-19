@@ -399,6 +399,32 @@ Give only what the user wants changed, null for everything else: amount (number 
         }
     }
 
+    /**
+     * A short, friendly answer to text that is no entry and no question the app can answer itself. It gets
+     * only the user's words. Rejected when it is long, has a number or link, gives money advice, or says
+     * it did something: only the app's own rules may state facts.
+     */
+    fun chat(text: String): AiTask<String> {
+        val prompt = """You are the cheerful helper inside an expense tracker. The user wrote something that is not an expense:
+"${text.take(300)}"
+
+Answer in one or two short sentences (at most 25 words): kind, light, at most one emoji. Then invite them to tell you what they spent today.
+No numbers, no links, no financial, medical or legal advice. You cannot do anything yourself, so never say you saved, added or changed something."""
+        val schema = AiJson.obj(listOf("reply"), mapOf("reply" to AiJson.type("string")))
+        return AiTask("chat", AiRequest(SYSTEM, prompt, schema, 90, """{"reply": "<one or two short sentences>"}""")) { o ->
+            with(AiJson) {
+                o.str("reply")?.replace(Regex("\\s+"), " ")?.trim()?.takeIf {
+                    it.length in 4..220 && it.none(Char::isDigit) && !NOT_IN_CHAT.containsMatchIn(it)
+                }
+            }
+        }
+    }
+
+    private val NOT_IN_CHAT = Regex(
+        "(?i)https?:|www\\.|<|\\b(i|i've|i have|it's|has been) (just |now |already )?(saved|added|recorded|logged|deleted|changed|updated)\\b|" +
+            "\\b(invest|stocks?|crypto|bitcoin|mutual funds?|loan|diagnos\\w*|prescri\\w*)\\b"
+    )
+
     /** At most this many entries from one description. */
     const val MAX_ENTRIES = 30
 

@@ -25,6 +25,7 @@ object DayEntryParser {
     )
 
     private val separators = Regex("""\s*(?:\n|;|,\s+|(?<![Rr][Ss])\.\s+|\s+and\s+|\s+then\s+|\s+also\s+|\s+&\s+|\s+plus\s+)\s*""", RegexOption.IGNORE_CASE)
+    private val glued = Regex("""(\p{L}{3,})(\d)""")
     private val hasNumber = Regex("""\d""")
     private val incomeWords = setOf(
         "salary", "received", "receive", "got", "earned", "income", "refund", "refunded", "cashback",
@@ -33,7 +34,7 @@ object DayEntryParser {
     // Filler words that would otherwise end up in the note.
     private val filler = setOf(
         "spent", "spend", "paid", "pay", "for", "on", "at", "to", "the", "a", "an", "rs", "rs.", "inr", "rupees",
-        "bucks", "dollars", "i", "my", "me", "by", "via", "using", "with", "from", "of", "in", "bought", "buy",
+        "bucks", "dollars", "i", "my", "me", "by", "via", "using", "with", "from", "of", "in", "bought", "buy", "had", "have", "went", "was", "did",
     )
 
     fun parse(
@@ -43,7 +44,8 @@ object DayEntryParser {
         accounts: List<QuickEntryParser.AccountItem>,
         incomeCategoryIds: Set<Long>,
     ): List<Draft> {
-        val pieces = text.replace(':', ' ').split(separators).map { it.trim() }.filter { it.isNotEmpty() }
+        // "coffee120" is coffee 120.
+        val pieces = text.replace(glued, "$1 $2").replace(':', ' ').split(separators).map { it.trim() }.filter { it.isNotEmpty() }
         // Join number-less pieces onto the previous entry ("lunch 350, paid by card"); leading ones
         // ("Yesterday: coffee 120") go onto the next entry instead.
         val segments = mutableListOf<String>()

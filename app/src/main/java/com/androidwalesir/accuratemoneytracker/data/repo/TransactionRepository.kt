@@ -1,5 +1,6 @@
 package com.androidwalesir.accuratemoneytracker.data.repo
 
+import kotlinx.coroutines.flow.first
 import java.time.LocalDate
 import com.androidwalesir.accuratemoneytracker.core.money.Money
 import androidx.room.withTransaction
@@ -82,6 +83,12 @@ class TransactionRepository @Inject constructor(
 
     suspend fun get(id: Long) = dao.get(id)
     suspend fun tagsFor(id: Long) = tags.namesFor(id)
+
+    suspend fun rowsBetween(from: LocalDate, to: LocalDate): List<TransactionRow> = dao.rowsBetween(DayKey.of(from), DayKey.of(to))
+
+    /** Days with at least one entry. */
+    suspend fun loggedDays(from: LocalDate, to: LocalDate): Set<LocalDate> =
+        dao.observeLoggedDays(DayKey.of(from), DayKey.of(to)).first().map(DayKey::toDate).toSet()
 
     /** Rows plus a txId → "tag1 tag2" map, for export. */
     suspend fun exportRows(fromDay: Int, toDay: Int): Pair<List<TransactionRow>, Map<Long, String>> =

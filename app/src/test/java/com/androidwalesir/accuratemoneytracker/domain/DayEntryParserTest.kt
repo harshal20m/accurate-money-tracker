@@ -45,6 +45,12 @@ class DayEntryParserTest {
         assertEquals(3L, d[1].categoryId)
     }
 
+    @Test fun numberGluedToTheWord() {
+        val d = parse("had lunch with friends250, coffee120")
+        assertEquals(listOf("250", "120"), d.map { it.amount!!.toPlainString() })
+        assertEquals(listOf(1L, 2L), d.map { it.categoryId })
+    }
+
     @Test fun incomeCategoryNotUsedForExpense() {
         val d = parse("refund 499")
         assertEquals(TransactionType.INCOME, d.single().type)

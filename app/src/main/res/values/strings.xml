@@ -662,7 +662,7 @@
     <string name="play_hint_day">Describe several payments and income in your own words. Each amount becomes one entry. Tell AI on the calendar saves them after you check each one.</string>
     <string name="smart_title">Tell AI</string>
     <string name="smart_fix_title">Fix with AI</string>
-    <string name="smart_intro">Write what you spent or received, as many entries as you like. Nothing is saved until you check every entry and confirm.</string>
+    <string name="smart_intro">Write what you spent or received, as many entries as you like, or ask how much you spent. Nothing is saved until you check and confirm.</string>
     <string name="smart_fix_intro">Say it in your own words and the entry above is corrected. Nothing is saved until you confirm.</string>
     <string name="smart_hint">e.g. coffee 120, lunch 350 with Raj on card, uber 240 yesterday, got salary 50000</string>
     <string name="smart_fix_hint">e.g. it was a refund, category is travel, 450 not 540</string>
@@ -760,6 +760,91 @@
     <string name="review_remove_handled">Remove from this list</string>
     <string name="toast_handled_removed">Removed from the list</string>
     <string name="toast_handled_cleared">List cleared</string>
+    <string-array name="chat_hello">
+        <item>Hey! 👋 What did you spend on today?</item>
+        <item>Hello! Tell me about your day, coffee and all ☕</item>
+    </string-array>
+    <string-array name="chat_how_are_you">
+        <item>All good, and ready to count coins 🪙 How was your day?</item>
+        <item>Doing great! How about you? Any spending today?</item>
+    </string-array>
+    <string-array name="chat_thanks">
+        <item>Anytime! 😊</item>
+        <item>Happy to help! You do the hard part by keeping track.</item>
+    </string-array>
+    <string-array name="chat_bye">
+        <item>Bye! See you tomorrow with the day\'s expenses 👋</item>
+        <item>Good night! A minute here each day goes a long way 🌙</item>
+    </string-array>
+    <string-array name="chat_who">
+        <item>I\'m the helper inside this app. I turn your words into entries and answer questions about your spending.</item>
+        <item>Just a small helper, not a person 🤖 Tell me what you spent and I\'ll write it up for you to check.</item>
+    </string-array>
+    <string-array name="chat_help">
+        <item>Write it like you\'d say it: \"coffee 120, uber 240 yesterday\". Or ask \"how much did I spend this week?\"</item>
+    </string-array>
+    <string-array name="chat_joke">
+        <item>Why did the wallet go to the gym? It wanted to stop being so flat 😄</item>
+        <item>My favourite exercise is running… out of money before payday 😅</item>
+        <item>I told my piggy bank a secret. It broke under pressure 🐷</item>
+    </string-array>
+    <string-array name="chat_bored">
+        <item>Quick game: guess what you spent this month, then ask me 😉</item>
+        <item>Try this: find one small thing from yesterday you forgot to add 🔍</item>
+    </string-array>
+    <string-array name="chat_praise">
+        <item>Aw, thank you! 🥰</item>
+        <item>You\'re the star here, I just keep the list ⭐</item>
+    </string-array>
+    <string-array name="chat_nothing_spent">
+        <item>A no-spend day! Well done 🎉</item>
+        <item>Zero spent? Your wallet says thanks 🙌</item>
+    </string-array>
+    <string-array name="chat_money_worry">
+        <item>That\'s a hard feeling, and you\'re not alone in it. Writing things down is already a good step 💙</item>
+        <item>Tough days happen. One entry at a time is enough 💙</item>
+    </string-array>
+    <string-array name="chat_distress">
+        <item>I\'m really sorry you\'re feeling this way. I\'m only a small app helper, but you deserve real support. Please talk to someone you trust now, or call your local emergency number or a crisis helpline.</item>
+    </string-array>
+    <string-array name="chat_number_in_words">
+        <item>Almost! Write the amount in digits and I\'ll get it, like \"lunch 200\".</item>
+    </string-array>
+    <string-array name="chat_other">
+        <item>I\'m better with money than small talk 😄 What did you spend on today?</item>
+        <item>Ha, that one\'s beyond me! Try \"lunch 250\" or ask how your week went.</item>
+        <item>Interesting! Now, any coffee, cab or snacks to add today?</item>
+    </string-array>
+    <string name="chat_ask_amount">Sounds good! How much was it? Just add the number at the end 👇</string>
+    <string name="chat_no_accounts">You don\'t have an account yet. Add one under Accounts.</string>
+    <plurals name="chat_balance"><item quantity="one">You have %1$s in %2$d account.</item><item quantity="other">You have %1$s in %2$d accounts.</item></plurals>
+    <plurals name="chat_total_spent"><item quantity="one">You spent %1$s %2$s (%3$d entry).</item><item quantity="other">You spent %1$s %2$s (%3$d entries).</item></plurals>
+    <plurals name="chat_total_income"><item quantity="one">You received %1$s %2$s (%3$d entry).</item><item quantity="other">You received %1$s %2$s (%3$d entries).</item></plurals>
+    <plurals name="chat_total_category"><item quantity="one">%1$s on %2$s %3$s (%4$d entry).</item><item quantity="other">%1$s on %2$s %3$s (%4$d entries).</item></plurals>
+    <string name="chat_none_spent">No spending recorded %1$s.</string>
+    <string name="chat_none_income">No income recorded %1$s.</string>
+    <string name="chat_none_category">Nothing on %1$s %2$s.</string>
+    <string name="chat_top">Most went to %1$s: %2$s.</string>
+    <plurals name="chat_unconverted"><item quantity="one">%d entry in another currency isn\'t counted.</item><item quantity="other">%d entries in other currencies aren\'t counted.</item></plurals>
+    <string name="chat_period_today">today</string>
+    <string name="chat_period_yesterday">yesterday</string>
+    <string name="chat_period_week">this week</string>
+    <string name="chat_period_last_week">last week</string>
+    <string name="chat_period_month">this month</string>
+    <string name="chat_period_last_month">last month</string>
+    <plurals name="chat_period_days"><item quantity="one">in the last %d day</item><item quantity="other">in the last %d days</item></plurals>
+    <plurals name="chat_streak"><item quantity="one">🔥 %d day in a row. Keep it going!</item><item quantity="other">🔥 %d days in a row. Keep it going!</item></plurals>
+    <plurals name="chat_keep_streak"><item quantity="one">🔥 Add one entry today to keep your %d-day streak.</item><item quantity="other">🔥 Add one entry today to keep your %d-day streak.</item></plurals>
+    <string name="chat_start_today">Nothing logged today yet. One small entry is a great start 🌱</string>
+    <plurals name="chat_saved_streak"><item quantity="one">🔥 %d day in a row. Nice work!</item><item quantity="other">🔥 %d days in a row. Nice work!</item></plurals>
+    <string name="chat_saved_first">Nice one! Come back tomorrow to start a streak 🌱</string>
+    <string name="chat_chip_example">coffee 120</string>
+    <string name="chat_chip_today">📅 Spent today?</string>
+    <string name="chat_chip_week">📊 This week?</string>
+    <string name="chat_chip_month">🗓️ This month?</string>
+    <string name="chat_ask_today">How much did I spend today?</string>
+    <string name="chat_ask_week">How much did I spend this week?</string>
+    <string name="chat_ask_month">How much did I spend this month?</string>
     <plurals name="backup_transactions"><item quantity="one">%d entry</item><item quantity="other">%d entries</item></plurals>
     <plurals name="backup_accounts"><item quantity="one">%d account</item><item quantity="other">%d accounts</item></plurals>
 
