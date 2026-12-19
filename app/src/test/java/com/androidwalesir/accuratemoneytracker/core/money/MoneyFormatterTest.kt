@@ -69,4 +69,23 @@ class MoneyFormatterTest {
         val lakh = fmt("en-IN").formatCompact(Money(25_000_000, CurrencyCode("INR")))
         assertTrue(lakh, lakh.startsWith("2.5"))
     }
+
+    @Test fun compactCurrencyUsesRegionUnits() {
+        fun c(tag: String, minor: Long, cur: String) = clean(fmt(tag).formatCompactCurrency(Money(minor, CurrencyCode(cur))))
+        assertEquals("₹12.34K", c("en-IN", 12_345_00, "INR"))
+        assertEquals("₹1.5L", c("en-IN", 1_50_000_00, "INR"))
+        assertEquals("₹2.35Cr", c("en-IN", 2_35_00_000_00, "INR"))
+        assertEquals("-₹1.5L", c("en-IN", -1_50_000_00, "INR"))
+        assertEquals("$1.5M", c("en-US", 1_500_000_00, "USD"))
+        assertEquals("$2.34B", c("en-US", 2_340_000_000_00, "USD"))
+        assertEquals("-$1.5M", c("en-US", -1_500_000_00, "USD"))
+        assertEquals("1,5 Mio. €", c("de-DE", 1_500_000_00, "EUR"))
+        assertEquals("$999.99", c("en-US", 999_99, "USD"))
+        // Fewer decimals for tight spaces; English in Pakistan also uses lakh/crore.
+        assertEquals("$55.6M", clean(fmt("en-US").formatCompactCurrency(Money(55_565_905_05, CurrencyCode("USD")), 1)))
+        assertEquals("$56M", clean(fmt("en-US").formatCompactCurrency(Money(55_565_905_05, CurrencyCode("USD")), 0)))
+        assertEquals("Rs 1.5L", c("en-PK", 1_50_000_00, "PKR"))
+        assertEquals("5.6Cr", clean(fmt("en-IN").formatCompact(Money(5_55_65_905_05, CurrencyCode("INR")))))
+        assertEquals(MoneyFormatter.MASK, MoneyFormatter(Locale.US, hidden = true).formatCompactCurrency(Money(1_500_000_00, CurrencyCode("USD"))))
+    }
 }

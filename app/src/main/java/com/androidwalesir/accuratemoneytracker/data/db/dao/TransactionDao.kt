@@ -71,6 +71,13 @@ interface TransactionDao {
     @Query("$ROW_SELECT WHERE t.isDeleted = 0 AND t.localDate BETWEEN :fromDay AND :toDay ORDER BY t.localDate, t.dateTime, t.id")
     suspend fun rowsBetween(fromDay: Int, toDay: Int): List<TransactionRow>
 
+    /** Income or expense entries in a period, newest first, for the totals sheet (loan payments excluded, as in the calendar totals). */
+    @Query("$ROW_SELECT WHERE t.isDeleted = 0 AND t.lendBorrowId IS NULL AND t.type = :type AND t.localDate BETWEEN :fromDay AND :toDay ORDER BY t.localDate DESC, t.dateTime DESC, t.id DESC LIMIT :limit")
+    fun observeTypeBetween(type: TransactionType, fromDay: Int, toDay: Int, limit: Int): Flow<List<TransactionRow>>
+
+    @Query("SELECT COUNT(*) FROM transactions WHERE isDeleted = 0 AND lendBorrowId IS NULL AND type = :type AND localDate BETWEEN :fromDay AND :toDay")
+    fun countTypeBetween(type: TransactionType, fromDay: Int, toDay: Int): Flow<Int>
+
     @Query("$ROW_SELECT WHERE t.isDeleted = 0 AND t.projectId = :projectId ORDER BY t.localDate DESC, t.dateTime DESC, t.id DESC")
     fun observeByProject(projectId: Long): Flow<List<TransactionRow>>
 

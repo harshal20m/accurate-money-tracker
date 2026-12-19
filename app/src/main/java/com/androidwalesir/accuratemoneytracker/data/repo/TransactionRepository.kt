@@ -44,6 +44,9 @@ class TransactionRepository @Inject constructor(
     fun observeDayTotals(fromDay: Int, toDay: Int): Flow<List<DayTotal>> = dao.observeDayTotals(fromDay, toDay)
     fun observeDay(day: Int): Flow<List<TransactionRow>> = dao.observeDay(day)
     fun observeByAccount(accountId: Long): Flow<List<TransactionRow>> = dao.observeByAccount(accountId)
+    fun observeTypeBetween(type: TransactionType, fromDay: Int, toDay: Int, limit: Int): Flow<List<TransactionRow>> =
+        dao.observeTypeBetween(type, fromDay, toDay, limit)
+    fun countTypeBetween(type: TransactionType, fromDay: Int, toDay: Int): Flow<Int> = dao.countTypeBetween(type, fromDay, toDay)
     fun observeRecentCategoryIds(type: TransactionType): Flow<List<Long>> = dao.observeRecentCategoryIds(type)
 
     fun search(f: TransactionFilter, limit: Int = 500): Flow<List<TransactionRow>> {

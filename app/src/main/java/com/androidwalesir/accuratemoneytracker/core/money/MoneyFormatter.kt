@@ -39,9 +39,52 @@ class MoneyFormatter(private val locale: Locale, private val hidden: Boolean = f
             nf.maximumFractionDigits = 0
             return nf.format(major)
         }
+        return compactNumber(major, 1)
+    }
+
+    /**
+     * Short form with the currency symbol, using the region's own units: "$1.5M", "$2.3B" (en-US),
+     * "₹1.5L", "₹2.3Cr" (en-IN), "1,5 Mio. €" (de-DE). Under 1,000 the full amount is shown.
+     * [maxFractionDigits] lets tight spaces drop decimals ("$55.57M" -> "$55.6M" -> "$56M").
+     * Built from the compact number plus the currency pattern, because ICU's compact currency
+     * formatter (android.icu.number) needs API 30 and minSdk is 29.
+     */
+    fun formatCompactCurrency(money: Money, maxFractionDigits: Int = 2): String {
+        if (hidden) return MASK
+        val major = money.toMajor()
+        if (major.abs() < java.math.BigDecimal(1000)) return format(money)
+        val number = compactNumber(major.abs(), maxFractionDigits)
+        // The currency pattern for 1 shows where the symbol and the minus sign go ("-₹1", "-1 €").
+        val nf = currencyFormat(money.currency).apply { minimumFractionDigits = 0; maximumFractionDigits = 0 }
+        val one = nf.format(if (money.isNegative) -1 else 1)
+        val digitOne = android.icu.text.DecimalFormatSymbols.getInstance(uLocale).digits[1]
+        val at = one.indexOf(digitOne)
+        return if (at < 0) compactNumber(major, maxFractionDigits) else one.substring(0, at) + number + one.substring(at + 1)
+    }
+
+    /**
+     * ICU's short compact number, except English in lakh/crore regions: Android before 12 ships CLDR
+     * data without them for en-IN (it says "5.6M"), so those use K / L / Cr here on every version.
+     */
+    private fun compactNumber(value: java.math.BigDecimal, maxFractionDigits: Int): String {
+        if (locale.language == "en" && locale.country in LAKH_CRORE_REGIONS) {
+            val abs = value.abs()
+            val (divisor, unit) = when {
+                abs >= CRORE -> CRORE to "Cr"
+                abs >= LAKH -> LAKH to "L"
+                else -> java.math.BigDecimal(1000) to "K"
+            }
+            val nf = NumberFormat.getNumberInstance(uLocale).apply {
+                minimumFractionDigits = 0
+                maximumFractionDigits = maxFractionDigits
+                roundingMode = java.math.RoundingMode.HALF_EVEN.ordinal
+            }
+            return nf.format(value.divide(divisor)) + unit
+        }
         val cf = android.icu.text.CompactDecimalFormat.getInstance(uLocale, android.icu.text.CompactDecimalFormat.CompactStyle.SHORT)
-        cf.maximumFractionDigits = 1
-        return cf.format(major)
+        cf.minimumFractionDigits = 0
+        cf.maximumFractionDigits = maxFractionDigits
+        return cf.format(value)
     }
 
     /** Words for screen readers, e.g. "250.00 Indian rupees". */
@@ -56,6 +99,10 @@ class MoneyFormatter(private val locale: Locale, private val hidden: Boolean = f
     companion object {
         /** Shown instead of amounts when "hide amounts" is on. */
         const val MASK = "•••"
+        private val LAKH = java.math.BigDecimal(100_000)
+        private val CRORE = java.math.BigDecimal(10_000_000)
+        /** Regions whose English uses lakh and crore. */
+        private val LAKH_CRORE_REGIONS = setOf("IN", "PK", "BD", "NP", "LK")
     }
 
     private fun currencyFormat(currency: CurrencyCode): NumberFormat =

@@ -650,6 +650,14 @@
     <string name="checklist_more">Show %1$d more</string>
     <string name="checklist_less">Show less</string>
     <plurals name="accounts_count"><item quantity="one">%d account</item><item quantity="other">%d accounts</item></plurals>
+    <plurals name="totals_count"><item quantity="one">%d transaction</item><item quantity="other">%d transactions</item></plurals>
+    <string name="totals_showing">Showing %1$d of %2$d</string>
+    <string name="totals_load_more">Load %1$d more</string>
+    <string name="totals_empty_spent">No spending in this period yet.</string>
+    <string name="totals_empty_income">No income in this period yet.</string>
+    <string name="totals_net_explained">Income minus spending in this period</string>
+    <string name="totals_accounts">Accounts and balances</string>
+    <string name="totals_open_accounts">Open accounts</string>
     <plurals name="backup_transactions"><item quantity="one">%d entry</item><item quantity="other">%d entries</item></plurals>
     <plurals name="backup_accounts"><item quantity="one">%d account</item><item quantity="other">%d accounts</item></plurals>
 

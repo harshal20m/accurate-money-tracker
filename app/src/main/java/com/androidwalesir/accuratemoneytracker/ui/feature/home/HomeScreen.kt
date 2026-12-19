@@ -126,6 +126,7 @@ fun HomeScreen(
     val headerFrom = if (settings.weekMode) shownWeek else shownMonth.atDay(1)
     val headerTo = if (settings.weekMode) shownWeek.plusDays(6) else shownMonth.atEndOfMonth()
     val header by remember(headerFrom, headerTo) { vm.totals(headerFrom, headerTo) }.collectAsState(RangeTotals())
+    var totalsSheet by rememberSaveable { mutableStateOf<TotalKind?>(null) }
     val onCurrent = if (settings.weekMode) shownWeek == thisWeek else shownMonth == thisMonth
 
     Scaffold(
@@ -217,7 +218,7 @@ fun HomeScreen(
                 val budget by vm.budget.collectAsStateWithLifecycle()
                 val today = LocalDate.now()
                 val showsToday = !today.isBefore(headerFrom) && !today.isAfter(headerTo)
-                settings.baseCurrency?.let { SummaryHeader(header, it, budget?.takeIf { showsToday }) }
+                settings.baseCurrency?.let { SummaryHeader(header, it, budget?.takeIf { showsToday }) { kind -> totalsSheet = kind } }
                 WeekdayHeader(settings.firstDayOfWeek)
 
                 if (!settings.weekMode) {
@@ -255,6 +256,20 @@ fun HomeScreen(
         }
     }
 
+    val sheetBase = settings.baseCurrency
+    if (totalsSheet != null && sheetBase != null) {
+        TotalsSheet(
+            kind = totalsSheet!!,
+            from = headerFrom,
+            to = headerTo,
+            totals = header,
+            base = sheetBase,
+            onDismiss = { totalsSheet = null },
+            onOpenTx = onOpenTx,
+            onOpenAccounts = onOpenAccounts,
+        )
+    }
+
     sheetDayEpoch?.let { epoch ->
         DaySheet(
             date = LocalDate.ofEpochDay(epoch),
@@ -270,14 +285,17 @@ fun HomeScreen(
 }
 
 @Composable
-private fun SummaryHeader(t: RangeTotals, base: CurrencyCode, budget: BudgetStatus?) {
+private fun SummaryHeader(t: RangeTotals, base: CurrencyCode, budget: BudgetStatus?, onOpen: (TotalKind) -> Unit) {
     Surface(shape = RoundedCornerShape(28.dp), color = MaterialTheme.colorScheme.surfaceContainerLow, modifier = Modifier.fillMaxWidth()) {
         Column(Modifier.padding(bottom = 12.dp)) {
             if (budget != null) BudgetRing(budget, base)
             Row(Modifier.fillMaxWidth().padding(start = 12.dp, end = 12.dp, top = 12.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                MoneyStatTile("💸", stringResource(R.string.cal_spent), Money(t.expenseMinor, base), expenseColor(), Modifier.weight(1f))
-                MoneyStatTile("💰", stringResource(R.string.cal_income), Money(t.incomeMinor, base), incomeColor(), Modifier.weight(1f))
-                MoneyStatTile("⚖️", stringResource(R.string.cal_net), Money(t.incomeMinor - t.expenseMinor, base), Color.Unspecified, Modifier.weight(1f))
+                MoneyStatTile("💸", stringResource(R.string.cal_spent), Money(t.expenseMinor, base), expenseColor(),
+                    Modifier.weight(1f).testTag("stat_spent")) { onOpen(TotalKind.SPENT) }
+                MoneyStatTile("💰", stringResource(R.string.cal_income), Money(t.incomeMinor, base), incomeColor(),
+                    Modifier.weight(1f).testTag("stat_income")) { onOpen(TotalKind.INCOME) }
+                MoneyStatTile("⚖️", stringResource(R.string.cal_net), Money(t.incomeMinor - t.expenseMinor, base), Color.Unspecified,
+                    Modifier.weight(1f).testTag("stat_net")) { onOpen(TotalKind.NET) }
             }
             if (t.unconverted > 0) {
                 Text(
