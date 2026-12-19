@@ -16,3 +16,6 @@ local.properties
 
 .claude/settings.local.json
 local.properties
+*.jks
+*.keystore
+signing.properties

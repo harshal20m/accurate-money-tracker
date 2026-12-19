@@ -1,3 +1,5 @@
+import java.util.Properties
+
 plugins {
     alias(libs.plugins.android.application)
     alias(libs.plugins.kotlin.compose)
@@ -6,6 +8,15 @@ plugins {
     alias(libs.plugins.hilt)
     alias(libs.plugins.room)
 }
+
+// Release signing: the upload key's properties file lives outside the repo (never commit it).
+// Default: ~/.keystores/accuratemoneytracker/signing.properties; CI can point AMT_SIGNING_PROPERTIES elsewhere.
+val signingFile = file(
+    System.getenv("AMT_SIGNING_PROPERTIES")
+        ?: "${System.getProperty("user.home")}/.keystores/accuratemoneytracker/signing.properties"
+)
+val signingProps = Properties().apply { if (signingFile.isFile) signingFile.inputStream().use { load(it) } }
+val hasUploadKey = listOf("storeFile", "storePassword", "keyAlias", "keyPassword").all { !signingProps.getProperty(it).isNullOrBlank() }
 
 android {
     // In-app language switching needs every language in the base APK, so no language splits.
@@ -39,10 +50,23 @@ android {
         }
     }
 
+    signingConfigs {
+        if (hasUploadKey) create("upload") {
+            storeFile = file(signingProps.getProperty("storeFile"))
+            storePassword = signingProps.getProperty("storePassword")
+            keyAlias = signingProps.getProperty("keyAlias")
+            keyPassword = signingProps.getProperty("keyPassword")
+        }
+    }
+
     buildTypes {
         release {
-            // Local testing only: replace with a real upload key before publishing.
-            signingConfig = signingConfigs.getByName("debug")
+            // The upload key when its properties file exists; otherwise the debug key, so the
+            // release build still runs on other machines (such builds must never be published).
+            signingConfig = if (hasUploadKey) signingConfigs.getByName("upload") else {
+                logger.warn("Release build signed with the DEBUG key: no upload key at $signingFile")
+                signingConfigs.getByName("debug")
+            }
             optimization {
                 enable = true
             }

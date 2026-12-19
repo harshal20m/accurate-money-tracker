@@ -20,7 +20,7 @@ The product spec is `theorder.md` and the approved Phase 0 plan is `PLAN.md`. Wo
 ./gradlew testPlayDebugUnitTest testFossDebugUnitTest  # JVM + Robolectric unit tests
 ./gradlew connectedPlayDebugAndroidTest                # instrumented (needs a running emulator)
 ./gradlew lintPlayDebug
-./gradlew installPlayRelease                           # R8 build, signed with the debug key for local testing
+./gradlew installPlayRelease                           # R8 build, signed with the upload key (see Release signing)
 ```
 - Emulators are the AVDs `api29` (Android 10) and `api37` (Android 17).
 - Start one with `$LOCALAPPDATA/Android/Sdk/emulator/emulator.exe -avd api29 -no-window -no-snapshot`.
@@ -64,7 +64,11 @@ The product spec is `theorder.md` and the approved Phase 0 plan is `PLAN.md`. Wo
 - **Flavors**: `play` and `foss`. `foss` adds the `.foss` applicationId suffix. Flavor-specific code goes in `src/play` / `src/foss`.
   - Keep the same class names in both source sets (e.g. `detection/SmsSupport`) so `main` compiles against either.
 - **Lint**: in composables, read locale and resources through `LocalConfiguration`/`LocalResources`, not `Locale.getDefault()` or `LocalContext.resources`.
-- **Release signing**: release builds are currently signed with the debug key. Replace this with a real upload key before any store release.
+- **Release signing**: release builds use the upload key from `~/.keystores/accuratemoneytracker/signing.properties` (`storeFile`, `storePassword`, `keyAlias`, `keyPassword`), or the file named by `AMT_SIGNING_PROPERTIES` (CI).
+  - The keystore and properties file stay outside the repo; `.gitignore` also blocks `*.jks`, `*.keystore` and `signing.properties`.
+  - Without that file, release builds fall back to the debug key with a Gradle warning. Never publish such a build.
+  - Upload key: RSA 4096 PKCS12, alias `upload`, CN "Accurate Money Tracker", valid until 2054. Enrol in Play App Signing so a lost upload key can be reset.
+  - A release build won't install over a debug install (different signature): uninstall first.
 
 ## Phase 2 structure
 - The add/edit sheet (`ui/feature/addtx`) is hosted once in `MainScaffold`, driven by `AddTxViewModel.open(AddRequest)`. Screens get `onOpenTx` / `onDuplicateTx` / `onDeleteTx` lambdas; they never host their own sheet.
