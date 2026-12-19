@@ -1,0 +1,5 @@
+{"id":"sbi","name":"State Bank of India account statement","bank":"SBI","country":"IN",
+ "headerKeywords":["txn date","ref no cheque no"],
+ "date":["txn date","value date"],"description":["description"],
+ "debit":["debit"],"credit":["credit"],"balance":["balance"],
+ "dateFormats":["d MMM yyyy","dd MMM yyyy","dd-MM-yyyy","dd/MM/yyyy"]}

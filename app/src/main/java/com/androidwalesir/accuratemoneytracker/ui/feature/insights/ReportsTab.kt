@@ -36,6 +36,7 @@ import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextAlign
@@ -108,8 +109,34 @@ class ReportsViewModel @Inject constructor(
     categories: CategoryRepository,
     private val prefs: UserPrefsRepository,
     private val clock: Clock,
+    private val ai: com.androidwalesir.accuratemoneytracker.ai.AiEngine,
 ) : ViewModel() {
     private val selection = MutableStateFlow(ReportKind.MONTH to 0)
+
+    /** The AI-written summary for one period ([AiSummary.key]); the rules summary shows otherwise. */
+    data class AiSummary(val available: Boolean = false, val working: Boolean = false, val key: String? = null, val text: String? = null, val failed: Boolean = false)
+    private val _aiSummary = MutableStateFlow(AiSummary())
+    val aiSummary: StateFlow<AiSummary> = _aiSummary
+    private var aiJob: kotlinx.coroutines.Job? = null
+
+    init {
+        viewModelScope.launch { _aiSummary.update { it.copy(available = ai.isAvailable()) } }
+    }
+
+    /** Only the period's aggregates are sent (totals, change, top categories); never transactions. */
+    fun writeSummary(key: String, facts: String) {
+        aiJob?.cancel()
+        aiJob = viewModelScope.launch {
+            _aiSummary.update { it.copy(working = true, key = key, text = null, failed = false) }
+            val r = ai.run(com.androidwalesir.accuratemoneytracker.ai.AiTasks.monthlySummary(facts))
+            _aiSummary.update { it.copy(working = false, text = r?.value, failed = r == null) }
+        }
+    }
+
+    fun cancelSummary() {
+        aiJob?.cancel()
+        _aiSummary.update { it.copy(working = false) }
+    }
 
     val state: StateFlow<ReportsUi> = combine(selection, prefs.prefs) { s, p -> s to p }.flatMapLatest { (sel, p) ->
         val (kind, offset) = sel
@@ -231,6 +258,7 @@ fun ReportsTab(onRequestNotifications: () -> Unit, vm: ReportsViewModel = hiltVi
                 }
             }
         }
+        SummaryCard(s, base, width, uncategorized, vm)
         val scheme = MaterialTheme.colorScheme
         val palette = chartPalette(scheme.primary, scheme.secondary, scheme.tertiary)
         if (s.current.byCategory.isNotEmpty()) {
@@ -273,5 +301,50 @@ private fun ReportStat(label: String, value: Money, color: androidx.compose.ui.g
     Column {
         Text(label, style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
         MoneyText(value, style = MaterialTheme.typography.titleMedium, color = color)
+    }
+}
+
+/**
+ * Plain-language summary of the period. The rules version is always there; "Write with AI" rewrites it
+ * from the same facts, and an answer with numbers that aren't in the facts is rejected.
+ */
+@Composable
+private fun SummaryCard(s: ReportsUi, base: CurrencyCode, width: Modifier, uncategorized: String, vm: ReportsViewModel) {
+    if (s.current.expenseMinor == 0L && s.current.incomeMinor == 0L) return
+    val f = LocalFormatting.current
+    val ai by vm.aiSummary.collectAsStateWithLifecycle()
+    val range = s.range ?: return
+    val key = "${s.kind}:${range.start}"
+    val top = s.current.byCategory.take(3).map { (id, v) ->
+        (id?.let { s.categories[it] }?.let { categoryName(it) } ?: uncategorized) to f.money.format(Money(v, base))
+    }
+    val spent = f.money.format(Money(s.current.expenseMinor, base))
+    val income = f.money.format(Money(s.current.incomeMinor, base))
+    val change = s.changePercent
+    val rules = buildString {
+        append(stringResource(R.string.ai_summary_rules, spent, income))
+        if (change != null) append(" ").append(stringResource(if (change >= 0) R.string.ai_summary_up else R.string.ai_summary_down, kotlin.math.abs(change)))
+        if (top.isNotEmpty()) append(" ").append(stringResource(R.string.ai_summary_top, top.joinToString(", ") { "${it.first} (${it.second})" }))
+    }
+    val facts = com.androidwalesir.accuratemoneytracker.ai.RulesProvider.MonthFacts(
+        month = "${range.start} to ${range.endInclusive}", spent = spent, income = income,
+        previousSpent = if (change != null) f.money.format(Money(s.previousExpense, base)) else null,
+        changePercent = change, topCategories = top,
+    ).asText()
+    Card(width.testTag("report_summary")) {
+        Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            Text(stringResource(R.string.ai_summary_title), style = MaterialTheme.typography.titleMedium, modifier = Modifier.semantics { heading() })
+            val aiText = ai.text?.takeIf { ai.key == key }
+            Text(if (aiText != null) "✨ $aiText" else rules)
+            if (ai.failed && ai.key == key) Text(stringResource(R.string.ai_summary_failed), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            if (ai.available) {
+                if (ai.working && ai.key == key) {
+                    androidx.compose.material3.LinearProgressIndicator(Modifier.fillMaxWidth())
+                    androidx.compose.material3.TextButton(onClick = vm::cancelSummary) { Text(stringResource(R.string.action_cancel)) }
+                } else if (aiText == null) {
+                    androidx.compose.material3.TextButton(onClick = { vm.writeSummary(key, facts) }, modifier = Modifier.testTag("report_ai_summary")) { Text("✨ " + stringResource(R.string.ai_summary_write)) }
+                }
+            }
+        }
     }
 }

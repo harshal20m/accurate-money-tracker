@@ -1,0 +1,4 @@
+{"id":"monzo","name":"Monzo","bank":"Monzo","country":"GB",
+ "headerKeywords":["transaction id","emoji","money out","money in"],
+ "date":["date"],"description":["name","description"],"debit":["money out"],"credit":["money in"],
+ "dateFormats":["dd/MM/yyyy"]}

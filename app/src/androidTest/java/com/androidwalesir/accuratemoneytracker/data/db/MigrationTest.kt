@@ -40,5 +40,22 @@ class MigrationTest {
         }
     }
 
+    @Test fun migrate1To3AddsImportTables() {
+        helper.createDatabase(NAME, 1).use { db ->
+            db.execSQL(
+                "INSERT INTO accounts (id, name, type, currency, openingBalanceMinor, color, icon, isArchived, sortOrder, createdAt, updatedAt) " +
+                    "VALUES (1, 'Bank', 'BANK', 'INR', 0, 0, '', 0, 0, 0, 0)"
+            )
+        }
+        helper.runMigrationsAndValidate(NAME, 3, true, *Migrations.ALL).use { db ->
+            db.execSQL(
+                "INSERT INTO import_batches (fileName, accountId, fromDate, toDate, rowsTotal, rowsImported, rowsSkipped, reconciliation, status, createdAt) " +
+                    "VALUES ('s.csv', 1, 20261201, 20261218, 3, 2, 1, 'OK', 'DONE', 0)"
+            )
+            db.execSQL("INSERT INTO import_templates (name, definition, createdAt, updatedAt) VALUES ('Mine', '{}', 0, 0)")
+            db.query("SELECT COUNT(*) FROM import_batches").use { c -> check(c.moveToFirst() && c.getInt(0) == 1) }
+        }
+    }
+
     private companion object { const val NAME = "migration-test" }
 }

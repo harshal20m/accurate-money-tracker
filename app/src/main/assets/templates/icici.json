@@ -1,0 +1,5 @@
+{"id":"icici","name":"ICICI Bank account statement","bank":"ICICI Bank","country":"IN",
+ "headerKeywords":["transaction remarks","withdrawal amount inr","deposit amount inr"],
+ "date":["transaction date","value date"],"description":["transaction remarks"],
+ "debit":["withdrawal amount inr"],"credit":["deposit amount inr"],"balance":["balance inr"],
+ "dateFormats":["dd/MM/yyyy","dd-MM-yyyy","dd-MMM-yyyy"]}

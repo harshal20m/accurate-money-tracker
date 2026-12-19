@@ -29,6 +29,7 @@ fun MoreScreen(
     onLending: () -> Unit,
     onHabits: () -> Unit,
     onReview: () -> Unit,
+    onImport: () -> Unit,
     reviewCount: Int,
 ) {
     Scaffold(topBar = { TopAppBar(title = { Text(stringResource(R.string.nav_more)) }) }) { padding ->
@@ -43,6 +44,12 @@ fun MoreScreen(
                     )
                 },
                 modifier = Modifier.clickable(onClick = onReview).testTag("more_review"),
+            )
+            ListItem(
+                leadingContent = { Text("📄") },
+                headlineContent = { Text(stringResource(R.string.import_title)) },
+                supportingContent = { Text(stringResource(R.string.import_more_hint)) },
+                modifier = Modifier.clickable(onClick = onImport).testTag("more_import"),
             )
             ListItem(
                 leadingContent = { Text("🧳") },

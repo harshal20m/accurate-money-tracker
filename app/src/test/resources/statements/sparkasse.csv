@@ -1,0 +1,4 @@
+"Auftragskonto";"Buchungstag";"Valutadatum";"Buchungstext";"Verwendungszweck";"Beguenstigter/Zahlungspflichtiger";"Kontonummer/IBAN";"BIC (SWIFT-Code)";"Betrag";"Waehrung";"Info"
+"DE00123";"01.12.26";"01.12.26";"KARTENZAHLUNG";"REWE SAGT DANKE";"REWE Markt GmbH";"DE00999";"ABCDEFGH";"-23,45";"EUR";"Umsatz gebucht"
+"DE00123";"02.12.26";"02.12.26";"GUTSCHRIFT";"Gehalt Dezember";"ACME GmbH";"DE00888";"ABCDEFGH";"2.150,00";"EUR";"Umsatz gebucht"
+"DE00123";"03.12.26";"03.12.26";"LASTSCHRIFT";"Miete Dezember";"Hausverwaltung Muster";"DE00777";"ABCDEFGH";"-1.200,00";"EUR";"Umsatz gebucht"

@@ -39,6 +39,7 @@ object  AppModule {
     @Provides fun lendDao(db: AppDatabase) = db.lendDao()
     @Provides fun habitDao(db: AppDatabase) = db.habitDao()
     @Provides fun detectionDao(db: AppDatabase) = db.detectionDao()
+    @Provides fun importDao(db: AppDatabase) = db.importDao()
 
     @Provides @Singleton
     fun dataStore(@ApplicationContext context: Context): DataStore<Preferences> =

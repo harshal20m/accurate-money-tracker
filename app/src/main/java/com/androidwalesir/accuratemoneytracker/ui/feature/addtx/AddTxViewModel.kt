@@ -100,6 +100,10 @@ data class AddTxForm(
     /** Set when reviewing a detection: saving marks it added and records where it came from. */
     val detectionId: Long? = null,
     val detectionSource: TransactionSource? = null,
+    /** The AI engine is filling what the quick-entry rules missed. */
+    val aiWorking: Boolean = false,
+    /** Some fields came from the AI engine: the sheet says so until the user saves. */
+    val aiFilled: Boolean = false,
 )
 
 /** Data the sheet needs besides the form. */
@@ -131,10 +135,12 @@ class AddTxViewModel @Inject constructor(
     private val projects: ProjectRepository,
     private val lending: LendRepository,
     private val detections: DetectionRepository,
+    private val ai: com.androidwalesir.accuratemoneytracker.ai.AiEngine,
     fx: FxRepository,
     private val clock: Clock,
 ) : ViewModel() {
     private var suggestJob: Job? = null
+    private var quickJob: Job? = null
 
     private val _form = MutableStateFlow(AddTxForm())
     val form = _form.asStateFlow()
@@ -319,7 +325,37 @@ class AddTxViewModel @Inject constructor(
                 accountId = acc,
                 date = r.date ?: f.date,
                 note = r.note ?: f.note,
+                aiFilled = false,
             )
+        }
+        // Rules first; the AI engine only fills what they missed (amount or category), and only if it's set up.
+        if (r.amount != null && r.categoryId != null) return
+        quickJob?.cancel()
+        quickJob = viewModelScope.launch {
+            if (!ai.isAvailable()) return@launch
+            val catName = { c: CategoryEntity -> names[c.id] ?: c.name }
+            val cats = refs.value.categories
+            val accounts = refs.value.accounts
+            update { it.copy(aiWorking = true) }
+            val g = ai.run(
+                com.androidwalesir.accuratemoneytracker.ai.AiTasks.quickEntry(
+                    text, LocalDate.now(clock), cats.map(catName).distinct(), accounts.map { it.name }.distinct(),
+                ),
+            )?.value
+            update { f ->
+                if (g == null) return@update f.copy(aiWorking = false)
+                val acc = if (r.accountId == null) g.account?.let { n -> accounts.firstOrNull { it.name == n }?.id } else null
+                val accountId = acc ?: f.accountId
+                val minor = currencyOf(accountId)?.minorUnits ?: 2
+                f.copy(
+                    aiWorking = false,
+                    aiFilled = true,
+                    expr = if (r.amount == null && g.amount != null) g.amount.setScale(minor, RoundingMode.HALF_EVEN).stripTrailingZeros().toPlainString() else f.expr,
+                    categoryId = if (r.categoryId == null) g.category?.let { n -> cats.firstOrNull { catName(it) == n }?.id } ?: f.categoryId else f.categoryId,
+                    accountId = accountId,
+                    date = if (r.date == null) g.date ?: f.date else f.date,
+                )
+            }
         }
     }
 

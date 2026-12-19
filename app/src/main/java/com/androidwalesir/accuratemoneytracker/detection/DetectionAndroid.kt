@@ -217,4 +217,21 @@ class AndroidDetectionNotifier @Inject constructor(
 @InstallIn(SingletonComponent::class)
 abstract class DetectionModule {
     @Binds abstract fun notifier(impl: AndroidDetectionNotifier): DetectionNotifier
+    @Binds abstract fun messageAi(impl: OnDeviceMessageAi): MessageAi
+}
+
+/**
+ * Bank messages go only to on-device providers (Gemini Nano or the downloaded model), only when the user
+ * turned this on, and with a time limit: an SMS broadcast has about ten seconds.
+ */
+class OnDeviceMessageAi @javax.inject.Inject constructor(
+    private val engine: com.androidwalesir.accuratemoneytracker.ai.AiEngine,
+    private val prefs: com.androidwalesir.accuratemoneytracker.data.prefs.UserPrefsRepository,
+) : MessageAi {
+    override suspend fun read(text: String): com.androidwalesir.accuratemoneytracker.ai.AiTasks.MessageGuess? {
+        if (!prefs.prefs.first().ai.messagesFallback) return null
+        return kotlinx.coroutines.withTimeoutOrNull(8_000) {
+            engine.run(com.androidwalesir.accuratemoneytracker.ai.AiTasks.message(text), onDeviceOnly = true)?.value?.value
+        }
+    }
 }

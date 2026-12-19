@@ -10,7 +10,8 @@ The product spec is `theorder.md` and the approved Phase 0 plan is `PLAN.md`. Wo
 - Phase 3 (insights): done. Covers charts (Insights → Charts), budgets with alerts and rollover, recurring rules (auto-create or remind), weekly/monthly reports with CSV/PDF export, learned merchant→category, optional ECB reference rates, the calendar budget ring and converted net worth.
 - Phase 4 (life features): done. Covers projects, lending/borrowing, habits, three Glance widgets, Reminders/Lending notification channels, app lock, hide amounts, block screenshots, and encrypted local backup/restore.
 - Phase 5 (auto-detection): done. Covers the message parser (per-bank rules + generic fallback), notification listener (both flavors), SMS receiver (`foss` only), the Review inbox, notification Add/Edit/Ignore, dedupe, and Detection settings. DB is now version 2.
-- Next is Phase 6.
+- Phase 6 (statement import + AI engine): done. Covers CSV/XLSX/PDF import (password PDFs) with bank templates, column mapping saved as templates, reconciliation, dedupe, preview and undoable batches; the AI engine (rules first, then Gemini Nano, a downloadable LiteRT-LM model, BYO key) behind the AI assistant screen. DB is now version 3.
+- Next is Phase 7.
 
 ## Commands (Windows; use Git Bash or PowerShell)
 ```
@@ -105,6 +106,16 @@ The product spec is `theorder.md` and the approved Phase 0 plan is `PLAN.md`. Wo
 - Test tags: `detect_toggle`, `detect_access`, `detect_sms`, `review_item`, `review_add`, `review_edit`, `review_ignore`, `review_banner`, `more_review`, `setting_detection`.
 - Emulator testing: `adb emu sms send <sender> "<text>"`; grant the listener with `adb shell cmd notification allow_listener <pkg>/<pkg-base>.detection.DetectionListenerService`.
 
+## Phase 6 structure
+- Importer (pure Kotlin, unit-tested with `src/test/resources/statements/`): `importer/Statement.kt` (`RawTable`, `ColumnMapping`, `StatementTemplate`, `Headers.guess`, `Amounts`, `DateParsing`, `StatementParser`, `PdfLineParser`, `Reconciler`, `MerchantCleaner`, `ImportDedupe`), `importer/Readers.kt` (`CsvReader`, `XlsxReader` via ZipInputStream + XmlPullParser).
+- Built-in templates are `assets/templates/*.json` (a data change; add a fixture + a case in `StatementImportTest`). A template names columns by header text; its `dateFormats` decide day/month order over the region. User templates live in `import_templates` as the same JSON.
+- `importer/ImportRepository.kt`: load (sniffs %PDF / PK / old XLS; PdfBox text with sortByPosition; password used once, never stored), match templates (user first), prepare rows (dedupe ±1 day against the account incl. transfers, learned merchant category, else "Other"), commit as one `import_batches` row + `STATEMENT_IMPORT` transactions with `importBatchId`; undo = soft delete the batch.
+- AI: `ai/AiTasks.kt` (prompts with a fixed JSON schema + an example shape; validators reject invented amounts/names/currencies/out-of-range indices), `ai/AiEngine.kt` (providers in order NANO → LOCAL → CLOUD, 90 s per call, `AiEval` sample set for the settings Test button, `RulesProvider.MonthFacts`), `ai/LocalModel.kt` (catalog, `ModelDownloadWorker` unmetered + Range resume + SHA-256, `LiteRtProvider` CPU backend, released after 60 s idle), `ai/ByoKey.kt` (`AiKeyStore` Keystore AES-GCM in its own prefs file, `ByoKeyProvider` raw HTTPS for Gemini/OpenAI/Anthropic/OpenAI-compatible), `NanoProvider` in `src/play` (ML Kit Prompt API) and `src/foss` (stub).
+- Integrations: import mapping + merchant/category suggestions (chunks of 8, progress, cancel), detection fallback only for `NO_AMOUNT`/`NO_DIRECTION` and on-device only (`OnDeviceMessageAi`, 8 s), quick-entry fallback fills only what the rules missed, Reports summary card (rules text, "Write with AI" from aggregates only).
+- UI: `ui/feature/importer/Import.kt` (More → Import statement), `ui/feature/ai/AiSettings.kt` (Settings → AI assistant; checklist `AI_ASSISTANT`). AI prefs are device-only (`NOT_BACKED_UP`).
+- R8: `app/proguard-rules.pro` has `-dontwarn com.gemalto.jp2.JP2Decoder` for PdfBox.
+- Test tags: `more_import`, `import_pick`, `import_password`, `import_column`, `import_mapping_next`, `import_row`, `import_confirm`, `import_undo`, `import_undo_now`, `import_ai`, `import_batch`, `import_done`, `import_reconciliation`, `setting_ai`, `ai_nano`, `ai_local`, `ai_model_<id>`, `ai_download_<id>`, `ai_test_<provider>`, `ai_key`, `ai_cloud_save`, `ai_cloud_accept`, `ai_cloud`, `ai_messages`, `report_summary`, `report_ai_summary`.
+
 ## Decisions log
 - Phase 1: all Phase 1–4 tables are created in Room v1. Phase 5 and 6 tables will arrive through migrations.
 - Phase 1: the account list-detail pane is deferred to Phase 2, when account detail has content (transactions).
@@ -143,3 +154,10 @@ The product spec is `theorder.md` and the approved Phase 0 plan is `PLAN.md`. Wo
 - Phase 5: detection prefs are device-only (not in backups).
 - Phase 5: Android 15+ hides OTP-bearing notifications from third-party listeners. A messaging-app notification bundles the whole thread, so a bank thread that recently had an OTP arrives as "Sensitive notification content hidden" and can't be read. The `foss` SMS receiver isn't affected; on `play` this lasts until the SMS declaration is approved.
 - Phase 5: `play` ships without SMS permission until Play's "SMS-based money management" declaration is filed and approved.
+- Phase 6: DB v3 adds `import_batches` and `import_templates` (`MIGRATION_2_3`); backups need no step (the table list is dynamic).
+- Phase 6: imported rows are always income/expense; no transfer detection.
+- Phase 6: old binary Excel (.xls) isn't supported (no POI); the user is asked to save as XLSX/CSV. PDF parsing is line-based and heuristic; JPEG 2000 images in PDFs are ignored.
+- Phase 6: downloadable models are ungated Apache-2.0 litert-community files (Qwen3 0.6B light, Qwen3.5 0.8B better) because Gemma files need a Hugging Face login. Both load and run in LiteRT-LM 0.21 on the x86_64 emulator, but scored only 1/7 on the eval set there (~20–35 s per call on emulated CPU); the rules stay primary.
+- Phase 6: LiteRT-LM adds ~10 MB native code per ABI (arm64-v8a, x86_64 only); ML Kit GenAI (play only) brings Google transport/telemetry libraries.
+- Phase 6: the Anthropic provider uses `claude-opus-5-5` by default with structured output and server-side fallback (`fallbacks: "default"`); Gemini defaults to `gemini-flash-latest`, OpenAI to `gpt-5-mini`. Untested against live APIs (no keys).
+- Phase 6: bank messages never go to a cloud provider; the message fallback runs only on-device and only when the rules saw something financial.

@@ -1,0 +1,4 @@
+Transaction ID,Date,Time,Type,Name,Emoji,Category,Amount,Currency,Local amount,Local currency,Notes and #tags,Address,Receipt,Description,Category split,Money Out,Money In
+tx_0001,01/12/2026,08:15:00,Card payment,Pret A Manger,🥪,Eating out,-4.50,GBP,-4.50,GBP,,,,PRET A MANGER LONDON,,-4.50,
+tx_0002,02/12/2026,09:00:00,Faster payment,Acme Ltd,,Income,2500.00,GBP,2500.00,GBP,,,,ACME LTD SALARY,,,2500.00
+tx_0003,03/12/2026,18:20:00,Card payment,Tesco,🛒,Groceries,-32.10,GBP,-32.10,GBP,,,,TESCO STORES 1234,,-32.10,

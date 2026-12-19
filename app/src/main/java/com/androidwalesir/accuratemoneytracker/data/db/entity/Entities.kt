@@ -309,3 +309,39 @@ data class DetectedTransactionEntity(
     val localDate: Int,
     val handledAt: Long? = null,
 )
+
+/**
+ * One statement import (DB v3). Its transactions carry [TransactionEntity.importBatchId], so the whole
+ * import can be undone at once.
+ */
+@Entity(
+    tableName = "import_batches",
+    foreignKeys = [ForeignKey(entity = AccountEntity::class, parentColumns = ["id"], childColumns = ["accountId"], onDelete = ForeignKey.SET_NULL)],
+    indices = [Index("accountId")],
+)
+data class ImportBatchEntity(
+    @PrimaryKey(autoGenerate = true) val id: Long = 0,
+    val fileName: String,
+    /** Built-in template id, "user:<id>" for a saved mapping, or null for a one-off mapping. */
+    val templateId: String?,
+    val accountId: Long?,
+    val fromDate: Int,
+    val toDate: Int,
+    val rowsTotal: Int,
+    val rowsImported: Int,
+    val rowsSkipped: Int,
+    val reconciliation: ReconciliationResult,
+    val status: ImportStatus = ImportStatus.DONE,
+    val createdAt: Long,
+)
+
+/** A column mapping the user saved for a statement layout (DB v3). Built-in templates are asset JSON. */
+@Entity(tableName = "import_templates")
+data class ImportTemplateEntity(
+    @PrimaryKey(autoGenerate = true) val id: Long = 0,
+    val name: String,
+    /** The template as JSON (importer.StatementTemplate). */
+    val definition: String,
+    val createdAt: Long,
+    val updatedAt: Long,
+)

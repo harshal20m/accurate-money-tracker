@@ -91,6 +91,7 @@ fun HomeScreen(
     onOpenSearch: () -> Unit,
     onOpenBudget: () -> Unit,
     onOpenDetection: () -> Unit = {},
+    onOpenAi: () -> Unit = {},
     /** Detected transactions waiting in the review inbox. */
     reviewCount: Int = 0,
     onOpenReview: () -> Unit = {},
@@ -180,6 +181,7 @@ fun HomeScreen(
                                 SetupItem.BUDGET -> onOpenBudget()
                                 SetupItem.APP_LOCK, SetupItem.BACKUP -> onOpenSettings()
                                 SetupItem.DETECTION -> onOpenDetection()
+                                SetupItem.AI_ASSISTANT -> onOpenAi()
                             }
                         },
                         onSkip = { vm.markSetupDone(it) },
@@ -318,6 +320,7 @@ private fun SetupItem.titleRes() = when (this) {
     SetupItem.APP_LOCK -> R.string.checklist_app_lock
     SetupItem.BACKUP -> R.string.checklist_backup
     SetupItem.DETECTION -> R.string.checklist_detection
+    SetupItem.AI_ASSISTANT -> R.string.checklist_ai
 }
 
 /** Remaining overall monthly budget: a ring with the percentage spent and the amount left. */

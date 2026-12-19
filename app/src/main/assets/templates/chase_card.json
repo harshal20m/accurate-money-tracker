@@ -1,0 +1,4 @@
+{"id":"chase_card","name":"Chase credit card","bank":"Chase","country":"US",
+ "headerKeywords":["transaction date","post date","memo"],
+ "date":["transaction date"],"description":["description"],"amount":["amount"],
+ "sign":"NEGATIVE_IS_DEBIT","dateFormats":["MM/dd/yyyy"]}

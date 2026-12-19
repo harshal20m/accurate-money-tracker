@@ -1,0 +1,4 @@
+{"id":"sparkasse","name":"Sparkasse (CSV-CAMT)","bank":"Sparkasse","country":"DE",
+ "headerKeywords":["auftragskonto","buchungstag","betrag"],
+ "date":["buchungstag"],"description":["beguenstigter zahlungspflichtiger","verwendungszweck"],"amount":["betrag"],
+ "sign":"NEGATIVE_IS_DEBIT","dateFormats":["dd.MM.yy","dd.MM.yyyy"],"decimalComma":true}

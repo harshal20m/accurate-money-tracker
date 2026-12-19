@@ -84,11 +84,18 @@ class DetectionRepositoryTest {
         txRepo = TransactionRepository(db, db.transactionDao(), db.tagDao(), db.merchantRuleDao(), clock)
         projects = ProjectRepository(db.projectDao(), db.transactionDao(), clock)
         repo = DetectionRepository(
-            db.detectionDao(), db.accountDao(), db.categoryDao(), db.transactionDao(), txRepo, projects, prefs, notifier, clock,
+            db.detectionDao(), db.accountDao(), db.categoryDao(), db.transactionDao(), txRepo, projects, prefs, notifier, ai, clock,
         )
         bank = db.accountDao().insert(AccountEntity(name = "HDFC", type = AccountType.BANK, currency = "INR", last4 = "1234", color = 0, icon = "", createdAt = 0, updatedAt = 0))
         cash = db.accountDao().insert(AccountEntity(name = "Cash", type = AccountType.CASH, currency = "INR", color = 0, icon = "", createdAt = 0, updatedAt = 0))
         food = db.categoryDao().insert(CategoryEntity(name = "Food", icon = "", color = 0, type = CategoryType.EXPENSE))
+    }
+
+    /** Stands in for the on-device model; null = it couldn't read the message. */
+    private val ai = object : MessageAi {
+        var answer: com.androidwalesir.accuratemoneytracker.ai.AiTasks.MessageGuess? = null
+        var calls = 0
+        override suspend fun read(text: String) = answer.also { calls++ }
     }
 
     @After fun tearDown() {
@@ -218,7 +225,7 @@ class DetectionRepositoryTest {
 
     @Test fun cleanUpDropsOldHandledItems() = runBlocking {
         val old = DetectionRepository(
-            db.detectionDao(), db.accountDao(), db.categoryDao(), db.transactionDao(), txRepo, projects, prefs, notifier,
+            db.detectionDao(), db.accountDao(), db.categoryDao(), db.transactionDao(), txRepo, projects, prefs, notifier, ai,
             Clock.fixed(now.minusSeconds(40L * 24 * 3600), ZoneOffset.UTC),
         )
         val id = old.ingest(swiggy, "VM-HDFCBK", TransactionSource.NOTIFICATION, t)!!
@@ -227,5 +234,22 @@ class DetectionRepositoryTest {
         repo.cleanUp()
         assertNull(repo.get(id))
         assertNotNull(repo.get(keep))
+    }
+
+    @Test fun aiReadsWhatTheRulesCouldNotFinish() = runBlocking {
+        val text = "INR 640.00 Blue Tokai Coffee card XX1234 ref 99812"
+        val rules = MessageParser.parse(text, "HDFCBK", CurrencyCode("INR"))
+        assertTrue("rules miss the direction: $rules", rules is ParseResult.Skipped && rules.reason in setOf(SkipReason.NO_DIRECTION, SkipReason.NO_AMOUNT))
+        assertNull("no AI answer: nothing stored", repo.ingest(text, "HDFCBK", TransactionSource.NOTIFICATION, t))
+        ai.answer = com.androidwalesir.accuratemoneytracker.ai.AiTasks.MessageGuess(java.math.BigDecimal("640.00"), "INR", true, "Blue Tokai Coffee", "1234")
+        val id = repo.ingest(text, "HDFCBK", TransactionSource.NOTIFICATION, t)!!
+        val d = repo.get(id)!!
+        assertEquals(64000L, d.amountMinor)
+        assertEquals(bank, d.accountId)
+        assertEquals(DetectionRepository.AI_CONFIDENCE, d.confidence)
+        // OTPs never reach the AI.
+        val before = ai.calls
+        assertNull(repo.ingest("123456 is your OTP for Rs 640 at Blue Tokai. Do not share.", "HDFCBK", TransactionSource.NOTIFICATION, t))
+        assertEquals(before, ai.calls)
     }
 }

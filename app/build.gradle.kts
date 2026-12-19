@@ -46,6 +46,7 @@ android {
             optimization {
                 enable = true
             }
+            proguardFile("proguard-rules.pro")
         }
     }
     compileOptions {
@@ -100,6 +101,10 @@ dependencies {
     implementation(libs.androidx.datastore.preferences)
     implementation(libs.kotlinx.serialization.json)
     implementation(libs.kotlinx.coroutines.android)
+    // Phase 6: statement import (PDF) and the optional on-device AI engine.
+    implementation(libs.pdfbox.android)
+    implementation(libs.litertlm.android)
+    "playImplementation"(libs.mlkit.genai.prompt)
 
     testImplementation(libs.junit)
     testImplementation(libs.androidx.work.testing)

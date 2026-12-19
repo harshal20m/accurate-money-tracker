@@ -1,0 +1,4 @@
+{"id":"chase_checking","name":"Chase checking / savings","bank":"Chase","country":"US",
+ "headerKeywords":["details","posting date","check or slip"],
+ "date":["posting date"],"description":["description"],"amount":["amount"],"balance":["balance"],
+ "sign":"NEGATIVE_IS_DEBIT","dateFormats":["MM/dd/yyyy"]}

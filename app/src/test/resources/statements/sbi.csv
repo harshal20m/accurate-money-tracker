@@ -1,0 +1,7 @@
+Account Name :,Mr. A B,,,,,
+Balance as on 1 Dec 2026 :,"20,000.00",,,,,
+
+Txn Date,Value Date,Description,Ref No./Cheque No.,Debit,Credit,Balance
+1 Dec 2026,1 Dec 2026,BY TRANSFER-UPI/CR/634511112222/RAVI KUMAR/SBIN/ravi@sbi,TRANSFER FROM 1234,,"1,500.00","21,500.00"
+2 Dec 2026,2 Dec 2026,TO TRANSFER-UPI/DR/634511113333/AMAZON PAY/YESB/amazon@apl,TRANSFER TO 5678,"2,499.00",,"19,001.00"
+4 Dec 2026,4 Dec 2026,ATM WDL ATM CASH 2222,,"3,000.00",,"16,001.00"

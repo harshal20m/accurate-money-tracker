@@ -29,5 +29,23 @@ object Migrations {
         }
     }
 
-    val ALL: Array<Migration> = arrayOf(MIGRATION_1_2)
+    /** v3 (Phase 6): statement imports (one batch per import, undoable) and saved column mappings. */
+    val MIGRATION_2_3 = object : Migration(2, 3) {
+        override fun migrate(db: SupportSQLiteDatabase) {
+            db.execSQL(
+                "CREATE TABLE IF NOT EXISTS `import_batches` (`id` INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL, `fileName` TEXT NOT NULL, " +
+                    "`templateId` TEXT, `accountId` INTEGER, `fromDate` INTEGER NOT NULL, `toDate` INTEGER NOT NULL, " +
+                    "`rowsTotal` INTEGER NOT NULL, `rowsImported` INTEGER NOT NULL, `rowsSkipped` INTEGER NOT NULL, " +
+                    "`reconciliation` TEXT NOT NULL, `status` TEXT NOT NULL, `createdAt` INTEGER NOT NULL, " +
+                    "FOREIGN KEY(`accountId`) REFERENCES `accounts`(`id`) ON UPDATE NO ACTION ON DELETE SET NULL )"
+            )
+            db.execSQL("CREATE INDEX IF NOT EXISTS `index_import_batches_accountId` ON `import_batches` (`accountId`)")
+            db.execSQL(
+                "CREATE TABLE IF NOT EXISTS `import_templates` (`id` INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL, `name` TEXT NOT NULL, " +
+                    "`definition` TEXT NOT NULL, `createdAt` INTEGER NOT NULL, `updatedAt` INTEGER NOT NULL)"
+            )
+        }
+    }
+
+    val ALL: Array<Migration> = arrayOf(MIGRATION_1_2, MIGRATION_2_3)
 }

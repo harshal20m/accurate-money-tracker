@@ -324,6 +324,11 @@ private fun MoreFields(vm: AddTxViewModel, form: AddTxForm, refs: AddTxRefs, cur
                 trailingIcon = { TextButton(onClick = ::applyQuick, enabled = quick.isNotBlank()) { Text(stringResource(R.string.action_apply)) } },
                 modifier = Modifier.fillMaxWidth(),
             )
+            if (form.aiWorking) androidx.compose.material3.LinearProgressIndicator(Modifier.fillMaxWidth())
+            if (form.aiFilled) Text(
+                "✨ " + stringResource(R.string.ai_filled),
+                style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
             OutlinedTextField(
                 value = form.merchant,
                 onValueChange = vm::setMerchant,

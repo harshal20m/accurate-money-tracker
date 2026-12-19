@@ -1,0 +1,5 @@
+{"id":"hdfc","name":"HDFC Bank account statement","bank":"HDFC Bank","country":"IN",
+ "headerKeywords":["narration","closing balance"],
+ "date":["date"],"description":["narration"],
+ "debit":["debit amount","withdrawal amt"],"credit":["credit amount","deposit amt"],"balance":["closing balance"],
+ "dateFormats":["dd/MM/yy","dd/MM/yyyy"]}

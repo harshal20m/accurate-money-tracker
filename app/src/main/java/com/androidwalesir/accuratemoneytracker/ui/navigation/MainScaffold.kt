@@ -1,5 +1,7 @@
 package com.androidwalesir.accuratemoneytracker.ui.navigation
 
+import com.androidwalesir.accuratemoneytracker.ui.feature.ai.AiSettingsScreen
+import com.androidwalesir.accuratemoneytracker.ui.feature.importer.ImportScreen
 import androidx.annotation.StringRes
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Row
@@ -102,7 +104,7 @@ private val projectRoutes = listOf(ProjectsRoute::class, ProjectDetailRoute::cla
 private val moreRoutes = listOf(
     CategoriesRoute::class, CategoryEditRoute::class, SettingsRoute::class, RecurringRoute::class, RecurringEditRoute::class,
     LendingRoute::class, LoanEditRoute::class, LoanDetailRoute::class, HabitsRoute::class, HabitEditRoute::class,
-    ReviewRoute::class, DetectionSettingsRoute::class,
+    ReviewRoute::class, DetectionSettingsRoute::class, ImportRoute::class, AiSettingsRoute::class,
 )
 
 /** Projects gets its own tab only once the user has created a project; until then it lives under More. */
@@ -206,6 +208,7 @@ fun MainScaffold(prefs: UserPrefs, launch: LaunchEvent? = null) {
                             onOpenSearch = { nav.navigate(SearchRoute) },
                             onOpenBudget = { nav.navigate(BudgetEditRoute()) },
                             onOpenDetection = { goTop(MoreRoute); nav.navigate(DetectionSettingsRoute) },
+                            onOpenAi = { goTop(MoreRoute); nav.navigate(AiSettingsRoute) },
                             reviewCount = reviewCount,
                             onOpenReview = { goTop(MoreRoute); nav.navigate(ReviewRoute) },
                         )
@@ -281,6 +284,7 @@ fun MainScaffold(prefs: UserPrefs, launch: LaunchEvent? = null) {
                             onLending = { nav.navigate(LendingRoute) },
                             onHabits = { nav.navigate(HabitsRoute) },
                             onReview = { nav.navigate(ReviewRoute) },
+                            onImport = { nav.navigate(ImportRoute) },
                             reviewCount = reviewCount,
                         )
                     }
@@ -291,6 +295,8 @@ fun MainScaffold(prefs: UserPrefs, launch: LaunchEvent? = null) {
                             onSettings = { nav.navigate(DetectionSettingsRoute) },
                         )
                     }
+                    composable<ImportRoute> { ImportScreen(onBack = { nav.popBackStack() }) }
+                    composable<AiSettingsRoute> { AiSettingsScreen(onBack = { nav.popBackStack() }) }
                     composable<DetectionSettingsRoute> {
                         DetectionSettingsScreen(
                             onBack = { nav.popBackStack() },
@@ -357,6 +363,7 @@ fun MainScaffold(prefs: UserPrefs, launch: LaunchEvent? = null) {
                             onCategories = { nav.navigate(CategoriesRoute) },
                             onProjects = { if (projectsTab) goTop(ProjectsRoute) else nav.navigate(ProjectsRoute) },
                             onDetection = { nav.navigate(DetectionSettingsRoute) },
+                            onAi = { nav.navigate(AiSettingsRoute) },
                         )
                     }
                     composable<SearchRoute> { SearchScreen(onBack = { nav.popBackStack() }, onOpenTx = openTx) }

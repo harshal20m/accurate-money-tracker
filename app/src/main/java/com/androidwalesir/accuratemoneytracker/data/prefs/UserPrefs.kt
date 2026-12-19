@@ -19,7 +19,7 @@ import javax.inject.Singleton
 enum class ThemeMode { SYSTEM, LIGHT, DARK, AMOLED }
 
 /** Optional setup steps shown on the home "Finish setting up" card. */
-enum class SetupItem { ACCOUNTS, PERIODS, CATEGORIES, BUDGET, APP_LOCK, BACKUP, DETECTION }
+enum class SetupItem { ACCOUNTS, PERIODS, CATEGORIES, BUDGET, APP_LOCK, BACKUP, DETECTION, AI_ASSISTANT }
 
 data class UserPrefs(
     val onboardingDone: Boolean = false,
@@ -50,6 +50,23 @@ data class UserPrefs(
     val detectionEnabled: Boolean = false,
     /** foss only: also read incoming bank SMS (needs RECEIVE_SMS). */
     val smsEnabled: Boolean = false,
+    /** Phase 6 AI engine: each provider is off until the user turns it on. */
+    val ai: AiPrefs = AiPrefs(),
+)
+
+/** Optional AI providers. The rules engine is always on and needs no setting. */
+data class AiPrefs(
+    val nanoEnabled: Boolean = false,
+    val localEnabled: Boolean = false,
+    /** Id of the downloaded model (see ai.LocalModels) or "file" for one the user picked. */
+    val localModel: String? = null,
+    val cloudEnabled: Boolean = false,
+    /** GEMINI, OPENAI, ANTHROPIC or OPENAI_COMPATIBLE (OpenRouter and the like). */
+    val cloudVendor: String = "GEMINI",
+    val cloudModel: String = "",
+    val cloudBaseUrl: String = "",
+    /** Let an on-device model read bank messages the rules couldn't (never a cloud provider). */
+    val messagesFallback: Boolean = false,
 )
 
 @Singleton
@@ -76,6 +93,16 @@ class UserPrefsRepository @Inject constructor(private val store: DataStore<Prefe
             lastBackupAt = p[LAST_BACKUP] ?: 0,
             detectionEnabled = p[DETECTION] ?: false,
             smsEnabled = p[SMS] ?: false,
+            ai = AiPrefs(
+                nanoEnabled = p[AI_NANO] ?: false,
+                localEnabled = p[AI_LOCAL] ?: false,
+                localModel = p[AI_LOCAL_MODEL],
+                cloudEnabled = p[AI_CLOUD] ?: false,
+                cloudVendor = p[AI_CLOUD_VENDOR] ?: "GEMINI",
+                cloudModel = p[AI_CLOUD_MODEL] ?: "",
+                cloudBaseUrl = p[AI_CLOUD_URL] ?: "",
+                messagesFallback = p[AI_MESSAGES] ?: false,
+            ),
         )
     }
 
@@ -109,6 +136,20 @@ class UserPrefsRepository @Inject constructor(private val store: DataStore<Prefe
     suspend fun setLastBackup(at: Long) = store.edit { it[LAST_BACKUP] = at }
     suspend fun setDetectionEnabled(on: Boolean) = store.edit { it[DETECTION] = on }
     suspend fun setSmsEnabled(on: Boolean) = store.edit { it[SMS] = on }
+    suspend fun setAiNano(on: Boolean) = store.edit { it[AI_NANO] = on }
+    suspend fun setAiLocal(on: Boolean, model: String? = null) = store.edit {
+        it[AI_LOCAL] = on
+        if (model != null) it[AI_LOCAL_MODEL] = model
+    }
+    suspend fun clearAiLocalModel() = store.edit { it.remove(AI_LOCAL_MODEL); it[AI_LOCAL] = false }
+    suspend fun setAiCloud(on: Boolean, vendor: String, model: String, baseUrl: String) = store.edit {
+        it[AI_CLOUD] = on
+        it[AI_CLOUD_VENDOR] = vendor
+        it[AI_CLOUD_MODEL] = model
+        it[AI_CLOUD_URL] = baseUrl
+    }
+    suspend fun setAiCloudEnabled(on: Boolean) = store.edit { it[AI_CLOUD] = on }
+    suspend fun setAiMessagesFallback(on: Boolean) = store.edit { it[AI_MESSAGES] = on }
 
     /** Loan reminder keys ("loanId:dueDate") already notified. */
     suspend fun sentLoanReminders(): Set<String> = store.data.first()[LOAN_REMINDERS_SENT].orEmpty()
@@ -132,7 +173,17 @@ class UserPrefsRepository @Inject constructor(private val store: DataStore<Prefe
             "budget_alerts_sent", "summaries_sent", "loan_reminders_sent",
             // Detection depends on permissions granted on this device.
             "detection_enabled", "sms_enabled",
+            // AI providers depend on this device (model files, hardware) and the key never leaves it.
+            "ai_nano", "ai_local", "ai_local_model", "ai_cloud", "ai_cloud_vendor", "ai_cloud_model", "ai_cloud_url", "ai_messages",
         )
+        private val AI_NANO = booleanPreferencesKey("ai_nano")
+        private val AI_LOCAL = booleanPreferencesKey("ai_local")
+        private val AI_LOCAL_MODEL = stringPreferencesKey("ai_local_model")
+        private val AI_CLOUD = booleanPreferencesKey("ai_cloud")
+        private val AI_CLOUD_VENDOR = stringPreferencesKey("ai_cloud_vendor")
+        private val AI_CLOUD_MODEL = stringPreferencesKey("ai_cloud_model")
+        private val AI_CLOUD_URL = stringPreferencesKey("ai_cloud_url")
+        private val AI_MESSAGES = booleanPreferencesKey("ai_messages")
         private val DETECTION = booleanPreferencesKey("detection_enabled")
         private val SMS = booleanPreferencesKey("sms_enabled")
         private val ONBOARDING_DONE = booleanPreferencesKey("onboarding_done")

@@ -1,0 +1,4 @@
+{"id":"revolut","name":"Revolut","bank":"Revolut",
+ "headerKeywords":["started date","completed date","description","amount","state"],
+ "date":["completed date","started date"],"description":["description"],"amount":["amount"],"balance":["balance"],
+ "sign":"NEGATIVE_IS_DEBIT","dateFormats":["yyyy-MM-dd"]}

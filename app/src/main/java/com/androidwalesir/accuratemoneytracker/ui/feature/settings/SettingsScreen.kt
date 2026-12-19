@@ -50,7 +50,7 @@ import java.time.format.TextStyle
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun SettingsScreen(onBack: () -> Unit, onCategories: () -> Unit, onProjects: () -> Unit, onDetection: () -> Unit, vm: SettingsViewModel = hiltViewModel()) {
+fun SettingsScreen(onBack: () -> Unit, onCategories: () -> Unit, onProjects: () -> Unit, onDetection: () -> Unit, onAi: () -> Unit, vm: SettingsViewModel = hiltViewModel()) {
     val p by vm.state.collectAsStateWithLifecycle()
     val locale = uiLocale()
     var dialog by rememberSaveable { mutableStateOf<String?>(null) }
@@ -150,6 +150,12 @@ fun SettingsScreen(onBack: () -> Unit, onCategories: () -> Unit, onProjects: () 
                 stringResource(if (p.detectionEnabled) R.string.detect_state_on else R.string.detect_state_off),
                 onDetection,
                 Modifier.testTag("setting_detection"),
+            )
+            ValueRow(
+                stringResource(R.string.ai_title),
+                stringResource(if (p.ai.nanoEnabled || p.ai.localEnabled || p.ai.cloudEnabled) R.string.ai_state_on else R.string.ai_state_off),
+                onAi,
+                Modifier.testTag("setting_ai"),
             )
 
             SectionHeader(stringResource(R.string.settings_section_backup))

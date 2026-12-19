@@ -1,5 +1,6 @@
 package com.androidwalesir.accuratemoneytracker.detection
 
+import com.androidwalesir.accuratemoneytracker.importer.Amounts
 import com.androidwalesir.accuratemoneytracker.core.money.CurrencyCode
 import com.androidwalesir.accuratemoneytracker.core.money.Money
 import com.androidwalesir.accuratemoneytracker.core.time.DayKey
@@ -50,6 +51,7 @@ class DetectionRepository @Inject constructor(
     private val projects: ProjectRepository,
     private val prefs: UserPrefsRepository,
     private val notifier: DetectionNotifier,
+    private val messageAi: MessageAi,
     private val clock: Clock,
 ) {
     fun observeOpen(): Flow<List<DetectedTransactionEntity>> = dao.observeOpen()
@@ -70,9 +72,12 @@ class DetectionRepository @Inject constructor(
         val active = accounts.observeActive().first()
 
         // Parse once to learn the account, then again with its currency for messages without one.
-        var parsed = (MessageParser.parse(text, sender, p.baseCurrency) as? ParseResult.Transaction)?.parsed ?: return null
+        val result = MessageParser.parse(text, sender, p.baseCurrency)
+        var parsed = (result as? ParseResult.Transaction)?.parsed
+            ?: aiFallback(text, result, p.baseCurrency)
+            ?: return null
         val account = matchAccount(active, parsed.last4, parsed.amount.currency.code)
-        if (account != null && account.currency != parsed.amount.currency.code) {
+        if (result is ParseResult.Transaction && account != null && account.currency != parsed.amount.currency.code) {
             (MessageParser.parse(text, sender, CurrencyCode(account.currency)) as? ParseResult.Transaction)?.parsed
                 ?.takeIf { it.amount.currency.code == account.currency }?.let { parsed = it }
         }
@@ -108,6 +113,24 @@ class DetectionRepository @Inject constructor(
         // Possible duplicates wait quietly in the inbox instead of pinging the user.
         if (item.status == DetectionStatus.PENDING) notifier.detected(item.copy(id = id), canQuickAdd(item))
         return id
+    }
+
+    /**
+     * The on-device AI's reading of a message that looked financial but that the rules couldn't finish
+     * (no amount or no direction). OTPs, promotions, failed and non-financial texts never get here.
+     * Low confidence, so it always waits in the inbox for the user.
+     */
+    private suspend fun aiFallback(text: String, result: ParseResult, base: CurrencyCode?): ParsedMessage? {
+        val reason = (result as? ParseResult.Skipped)?.reason ?: return null
+        if (reason != SkipReason.NO_AMOUNT && reason != SkipReason.NO_DIRECTION) return null
+        val guess = messageAi.read(text) ?: return null
+        val currency = guess.currency?.let { runCatching { CurrencyCode(it) }.getOrNull() } ?: base ?: return null
+        val minor = runCatching { Amounts.toMinor(guess.amount, currency.minorUnits) }.getOrNull()?.takeIf { it > 0 } ?: return null
+        return ParsedMessage(
+            type = if (guess.debit) TransactionType.EXPENSE else TransactionType.INCOME,
+            amount = Money(minor, currency), last4 = guess.last4, merchant = guess.merchant,
+            paymentMode = null, atmWithdrawal = false, bankId = null, confidence = AI_CONFIDENCE,
+        )
     }
 
     /** Add without opening the app: needs a recognised account and, for income/expense, a category. */
@@ -178,8 +201,15 @@ class DetectionRepository @Inject constructor(
     }
 
     companion object {
+        /** Confidence of an on-device AI reading (rules score 50–90). */
+        const val AI_CONFIDENCE = 40
         /** An SMS and an app alert for one payment, or an entry typed in right after paying. */
         const val DUPLICATE_WINDOW_MS = 2 * 60 * 60 * 1000L
         const val KEEP_HANDLED_MS = 30L * 24 * 60 * 60 * 1000
     }
+}
+
+/** Reads a bank message with an on-device model when the user allowed it (AI settings). */
+interface MessageAi {
+    suspend fun read(text: String): com.androidwalesir.accuratemoneytracker.ai.AiTasks.MessageGuess?
 }

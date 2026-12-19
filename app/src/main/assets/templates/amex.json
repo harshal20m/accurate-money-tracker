@@ -1,0 +1,4 @@
+{"id":"amex","name":"American Express card","bank":"American Express","country":"US",
+ "headerKeywords":["date","description","card member","amount"],
+ "date":["date"],"description":["description"],"amount":["amount"],
+ "sign":"POSITIVE_IS_DEBIT","dateFormats":["MM/dd/yyyy","MM/dd/yy"]}
