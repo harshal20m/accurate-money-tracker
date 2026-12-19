@@ -146,7 +146,7 @@ The product spec is `theorder.md` and the approved Phase 0 plan is `PLAN.md`. Wo
 - Phase 3: recurring rules require a category, because `TransactionBuilder` rejects uncategorized income/expense.
 - Phase 3: ranges over 62 days are charted by month; the 6-month trend uses budget months (`monthStartDay`).
 - Phase 3: ECB's CDN (myracloud) answered the emulators with a 503 "Security Check" page, while desktop clients got 200. Rates fail soft (retry with backoff, "Not downloaded yet"). Verify on a real device before relying on it.
-- Phase 3: on API 29 the ECB download fails TLS ("Trust anchor not found"): ecb.europa.eu chains to Sectigo Root E46, which is missing from Android 10's trust store. The fix (a network security config bundling that root for ecb.europa.eu only) is not committed, because the managed secret scanner blocks .pem files. Pending the user's decision.
+- Phase 3: on API 29 the ECB download fails TLS ("Trust anchor not found"): ecb.europa.eu chains to Sectigo Root E46, which is missing from Android 10's trust store. Fix dropped (user's decision): bundling that public root would need a secret-scanner exception for the certificate file. On older devices whose trust store lacks that root (seen on API 29), rates stay "Not downloaded yet"; the app works without them.
 - Phase 4: no DB migration needed; all Phase 4 tables were in v1.
 - Phase 4: project totals are in the base currency (unconverted entries are counted, not summed); there is no separate project currency.
 - Phase 4: a loan's account must be in the loan's currency. Loan payments need no category.
