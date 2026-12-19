@@ -283,7 +283,8 @@ class LiteRtProvider @Inject constructor(
         val conversation = e.createConversation(
             ConversationConfig(
                 systemInstruction = Contents.of(request.system),
-                samplerConfig = SamplerConfig(1, 1.0, 0.1, 0),
+                // Extraction always takes the likeliest word; conversation needs variety or it repeats itself.
+                samplerConfig = if (request.creative) SamplerConfig(40, 0.95, 0.7, kotlin.random.Random.nextInt()) else SamplerConfig(1, 1.0, 0.1, 0),
                 maxOutputToken = request.maxTokens + 64,
                 thinkingConfig = ThinkingConfig(false),
             ),

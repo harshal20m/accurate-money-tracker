@@ -1,5 +1,7 @@
 package com.androidwalesir.accuratemoneytracker.ai
 
+import com.androidwalesir.accuratemoneytracker.domain.SmallTalk
+import com.androidwalesir.accuratemoneytracker.domain.ChatCommands
 import com.androidwalesir.accuratemoneytracker.importer.AmountSign
 import com.androidwalesir.accuratemoneytracker.importer.Amounts
 import com.androidwalesir.accuratemoneytracker.importer.ColumnMapping
@@ -33,10 +35,19 @@ import java.util.Locale
  * One request to a model. [schema] is a JSON Schema for the answer (for APIs with structured output);
  * [example] shows the same shape with placeholders, which small models follow far better than a schema.
  */
-data class AiRequest(val system: String, val prompt: String, val schema: JsonObject, val maxTokens: Int = 400, val example: String = "")
+data class AiRequest(
+    val system: String, val prompt: String, val schema: JsonObject, val maxTokens: Int = 400, val example: String = "",
+    /** Conversation rather than extraction: let the model vary its wording. */
+    val creative: Boolean = false,
+)
 
 /** A job: the request, and a validator that turns the model's JSON into a value (null = rejected). */
-class AiTask<T>(val name: String, val request: AiRequest, val parse: (JsonObject) -> T?)
+class AiTask<T>(
+    val name: String, val request: AiRequest,
+    /** For conversation: small models sometimes just answer instead of writing JSON. */
+    val parseText: ((String) -> T?)? = null,
+    val parse: (JsonObject) -> T?,
+)
 
 object AiJson {
     private val json = Json { isLenient = true; ignoreUnknownKeys = true }
@@ -399,30 +410,114 @@ Give only what the user wants changed, null for everything else: amount (number 
         }
     }
 
-    /**
-     * A short, friendly answer to text that is no entry and no question the app can answer itself. It gets
-     * only the user's words. Rejected when it is long, has a number or link, gives money advice, or says
-     * it did something: only the app's own rules may state facts.
-     */
-    fun chat(text: String): AiTask<String> {
-        val prompt = """You are the cheerful helper inside an expense tracker. The user wrote something that is not an expense:
-"${text.take(300)}"
+    /** What the assistant wants to happen. Only [Say] shows the model's own words; the app does the rest. */
+    sealed interface Answer {
+        data class Say(val text: String) : Answer
+        data class Do(val command: ChatCommands.Command) : Answer
+        data class Total(val question: SmallTalk.Talk.HowMuch) : Answer
+        data object Balance : Answer
+        /** The message describes spending or income: read it as entries. */
+        data object Add : Answer
+    }
 
-Answer in one or two short sentences (at most 25 words): kind, light, at most one emoji. Then invite them to tell you what they spent today.
-No numbers, no links, no financial, medical or legal advice. You cannot do anything yourself, so never say you saved, added or changed something."""
-        val schema = AiJson.obj(listOf("reply"), mapOf("reply" to AiJson.type("string")))
-        return AiTask("chat", AiRequest(SYSTEM, prompt, schema, 90, """{"reply": "<one or two short sentences>"}""")) { o ->
+    /** One earlier exchange. [reply] is the assistant's own words, or a note without figures when the app answered. */
+    data class Exchange(val said: String, val reply: String)
+
+    private val ACTIONS = listOf("chat", "add", "total", "show", "balance", "delete", "change", "budget", "remind_on", "remind_off", "undo")
+    private val PERIODS = mapOf(
+        "today" to SmallTalk.Period.Today, "yesterday" to SmallTalk.Period.Yesterday, "this_week" to SmallTalk.Period.ThisWeek,
+        "last_week" to SmallTalk.Period.LastWeek, "this_month" to SmallTalk.Period.ThisMonth, "last_month" to SmallTalk.Period.LastMonth,
+    )
+
+    /**
+     * One turn of the conversation in "Tell AI". The model gets the user's words, the last few exchanges and the
+     * category names, never balances, totals or entries. It either answers or names something for the app to do;
+     * amounts must be in the user's text, and everything that changes data is confirmed by the user.
+     */
+    fun assistant(text: String, history: List<Exchange>, today: LocalDate, categories: List<String>): AiTask<Answer> {
+        val system = "You are the friendly assistant inside a personal expense tracker app. Talk like a real person: answer what the user actually said, " +
+            "in the user's language. Reply with one JSON object only."
+        val before = if (history.isEmpty()) "" else "Conversation so far:\n" + history.joinToString("\n") { "User: ${it.said.take(200)}\nYou: ${it.reply.take(200)}" } + "\n\n"
+        val prompt = """${before}New message from the user: "${text.take(600)}"
+
+Today is $today. Categories: ${categories.joinToString(", ")}
+
+Choose one action:
+- chat: talk, questions, jokes, ideas, general tips. Write the answer in "reply": one to three short sentences. Do what was asked, build on the conversation, and never repeat an earlier reply. Don't turn every answer back to expenses.
+- add: the user says they spent or received an amount.
+- total: how much they spent or earned. Set period, and category if one is named.
+- show: list their entries. Set period, and category if one is named.
+- balance: how much money they have.
+- delete: remove one entry. Set which: "last", or the words that describe it.
+- change: correct one entry. Set which, and the new amount, category or date.
+- budget: set a monthly budget. Set amount, and category if one is named.
+- remind_on (set time as HH:mm if given), remind_off: the daily reminder.
+- undo: take back the last thing the app did.
+You can't see their figures: never state any, and never say you saved, deleted or changed something. The app does that after asking.
+Leave every other field null."""
+        val nullable = AiJson.type("string", "null")
+        val schema = AiJson.obj(
+            listOf("action", "reply", "which", "amount", "category", "period", "date", "time", "income"),
+            mapOf(
+                "action" to AiJson.enumOf(ACTIONS), "reply" to nullable, "which" to nullable, "amount" to nullable,
+                "category" to AiJson.enumOf(categories, nullable = true), "period" to AiJson.enumOf(PERIODS.keys.toList(), nullable = true),
+                "date" to nullable, "time" to nullable, "income" to AiJson.type("boolean", "null"),
+            ),
+        )
+        val example = """{"action": "chat", "reply": "<your answer>"}
+For other actions, for example: {"action": "delete", "which": "last"} or {"action": "total", "period": "this_week", "category": null}"""
+        return AiTask(
+            "assistant", AiRequest(system, prompt, schema, 300, example, creative = true),
+            parseText = { raw -> chatText(raw.replace(Regex("(?s)<think>.*?</think>"), ""), text)?.let(Answer::Say) },
+        ) { o ->
             with(AiJson) {
-                o.str("reply")?.replace(Regex("\\s+"), " ")?.trim()?.takeIf {
-                    it.length in 4..220 && it.none(Char::isDigit) && !NOT_IN_CHAT.containsMatchIn(it)
+                val amount = o.str("amount")?.let { Amounts.parse(it) }?.abs()?.takeIf { it.signum() > 0 && AiChecks.amountInText(it, text) }
+                val category = AiChecks.pick(o.str("category"), categories)
+                val period = PERIODS[o.str("period")?.lowercase()]
+                val income = o.bool("income")
+                val words = o.str("which")?.lowercase()?.split(Regex("[^\\p{L}]+"))?.filter { it.length >= 3 && it != "last" && it != "entry" && it != "expense" }.orEmpty()
+                val which = ChatCommands.Which(words, income = income)
+                when (o.str("action")?.lowercase()) {
+                    "chat" -> o.str("reply")?.let { chatText(it, text) }?.let(Answer::Say)
+                    "add" -> Answer.Add.takeIf { text.any(Char::isDigit) }
+                    "total" -> Answer.Total(SmallTalk.Talk.HowMuch(period ?: SmallTalk.Period.ThisMonth, income == true, category))
+                    "show" -> Answer.Do(ChatCommands.Command.Show(period, category, income, ChatCommands.MAX_SHOWN))
+                    "balance" -> Answer.Balance
+                    "delete" -> Answer.Do(ChatCommands.Command.Delete(which))
+                    "change" -> {
+                        val date = o.str("date")?.let { runCatching { LocalDate.parse(it) }.getOrNull() }?.takeIf { !it.isBefore(today.minusDays(400)) && !it.isAfter(today) }
+                        when {
+                            amount != null -> Answer.Do(ChatCommands.Command.Change(which, amount = amount))
+                            category != null -> Answer.Do(ChatCommands.Command.Change(which, category = category))
+                            date != null -> Answer.Do(ChatCommands.Command.Change(which, date = date))
+                            else -> null
+                        }
+                    }
+                    "budget" -> amount?.let { Answer.Do(ChatCommands.Command.SetBudget(it, category)) }
+                    "remind_on" -> Answer.Do(ChatCommands.Command.Reminder(true, o.str("time")?.let { runCatching { java.time.LocalTime.parse(it) }.getOrNull() }?.let { it.hour * 60 + it.minute }))
+                    "remind_off" -> Answer.Do(ChatCommands.Command.Reminder(false, null))
+                    "undo" -> Answer.Do(ChatCommands.Command.Undo)
+                    // Small models sometimes leave the action out and only answer.
+                    null -> o.str("reply")?.let { chatText(it, text) }?.let(Answer::Say)
+                    else -> null
                 }
             }
         }
     }
 
+    /** The model's words, or null when they can't be shown: links, invented figures, or claims of having done something. */
+    private fun chatText(raw: String, said: String): String? {
+        val t = raw.replace(Regex("[*_`#]+"), "").replace(Regex("[ \\t]+"), " ").replace(Regex("\\n{2,}"), "\n").trim().trim('"')
+        if (t.length !in 2..700 || '{' in t || NOT_IN_CHAT.containsMatchIn(t)) return null
+        // An amount of money must be one the user mentioned.
+        val figures = MONEY_FIGURE.findAll(t).mapNotNull { m -> m.groupValues.drop(1).firstOrNull { it.isNotEmpty() }?.replace(",", "")?.toBigDecimalOrNull() }
+        return t.takeIf { figures.all { AiChecks.amountInText(it, said) } }
+    }
+
+    private val MONEY_FIGURE = Regex("(?i)(?:rs\\.?|inr|₹|\\$|€|£)\\s?(\\d[\\d,]*(?:\\.\\d+)?)|\\byou(?:'ve| have)? (?:spent|earned|saved|received|have)\\D{0,20}?(\\d[\\d,]*(?:\\.\\d+)?)")
     private val NOT_IN_CHAT = Regex(
-        "(?i)https?:|www\\.|<|\\b(i|i've|i have|it's|has been) (just |now |already )?(saved|added|recorded|logged|deleted|changed|updated)\\b|" +
-            "\\b(invest|stocks?|crypto|bitcoin|mutual funds?|loan|diagnos\\w*|prescri\\w*)\\b"
+        "(?i)https?:|www\\.|<[a-z/]|\\bi(?:'ve| have| just|'ll)?(?: just| now| already)? (?:saved|added|recorded|logged|deleted|removed|updated|set)\\b|" +
+            "\\b(?:has|have) been (?:saved|added|recorded|logged|deleted|removed|updated|set)\\b|\\byou should (?:buy|sell|invest)\\b"
     )
 
     /** At most this many entries from one description. */

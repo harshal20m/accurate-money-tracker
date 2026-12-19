@@ -32,22 +32,38 @@ object SmallTalk {
         // Before everything else, and never answered with cheerfulness.
         if (DISTRESS.containsMatchIn(t)) return Talk.Say(Kind.DISTRESS)
         if (BALANCE.containsMatchIn(t)) return Talk.Balance
-        if (ASKS.containsMatchIn(t) && ABOUT_MONEY.containsMatchIn(t) || HOW_MUCH_ON.containsMatchIn(t)) {
+        // "How can I spend less?" asks for ideas, not for a total.
+        if (!WANTS_IDEAS.containsMatchIn(t) && (ASKS.containsMatchIn(t) && ABOUT_MONEY.containsMatchIn(t) || HOW_MUCH_ON.containsMatchIn(t))) {
             val topic = TOPIC.findAll(t).map { it.groupValues[1] }.lastOrNull { it !in NOT_TOPICS }
             return Talk.HowMuch(period(t), INCOME.containsMatchIn(t) && !SPENDING.containsMatchIn(t), topic)
         }
         if (t.replace(NOT_MONEY, " ").any(Char::isDigit)) return null
-        return Talk.Say(RULES.firstOrNull { (_, r) -> r.containsMatchIn(t) }?.first ?: Kind.OTHER)
+        // A stray "nice" or "thanks" in a longer message doesn't say what the message is about.
+        val short = t.split(Regex("\\s+")).size <= SHORT_WORDS
+        return Talk.Say(RULES.firstOrNull { (k, r) -> (short || k in ANY_LENGTH) && r.containsMatchIn(t) }?.first ?: Kind.OTHER)
     }
 
-    private fun period(t: String): Period = when {
+    /** "And last week?", "what about food?" after an answered question. Null when it isn't one. */
+    fun followUp(text: String, before: Talk.HowMuch): Talk.HowMuch? {
+        val t = text.lowercase().trim().trimEnd('?', '!', '.')
+        val rest = FOLLOW_UP.matchEntire(t)?.groupValues?.get(1) ?: return null
+        val period = periodOrNull(rest)
+        val topic = rest.split(Regex("[^a-z]+")).firstOrNull { it.length >= 3 && it !in NOT_TOPICS && it !in PERIOD_PARTS }
+        if (period == null && topic == null) return null
+        return before.copy(period = period ?: before.period, topic = topic ?: before.topic)
+    }
+
+    private fun period(t: String): Period = periodOrNull(t) ?: Period.ThisMonth
+
+    internal fun periodOrNull(t: String): Period? = when {
         "yesterday" in t -> Period.Yesterday
         LAST_DAYS.containsMatchIn(t) -> Period.LastDays(LAST_DAYS.find(t)!!.groupValues[1].toInt().coerceIn(1, 365))
         Regex("\\b(last|previous) week\\b").containsMatchIn(t) -> Period.LastWeek
         Regex("\\b(last|previous) month\\b").containsMatchIn(t) -> Period.LastMonth
         "week" in t -> Period.ThisWeek
         "today" in t || "so far" in t && "month" !in t -> Period.Today
-        else -> Period.ThisMonth
+        "month" in t -> Period.ThisMonth
+        else -> null
     }
 
     /** Days in a row with an entry, ending today, or yesterday while today is still open. */
@@ -58,6 +74,11 @@ object SmallTalk {
         return n
     }
 
+    private const val SHORT_WORDS = 6
+    private val ANY_LENGTH = setOf(Kind.NOTHING_SPENT, Kind.MONEY_WORRY, Kind.NUMBER_IN_WORDS)
+    private val WANTS_IDEAS = Regex("\\b(how (to|can|could|should|do i|do we)|should i|can i afford|why|tips?|advice|suggest\\w*|ideas?|ways? to|spend(ing)? less|save (more|money)|reduce|cut down)\\b")
+    private val FOLLOW_UP = Regex("(?:and |ok |okay )?(?:what about|how about|and|then)\\s+(.+)")
+    private val PERIOD_PARTS = setOf("day", "days", "past", "previous", "for", "and", "about", "what")
     private val DISTRESS = Regex("\\b(kill (myself|me)|suicid\\w*|end my life|want to die|wanna die|self[- ]?harm|hurt myself|no reason to live)\\b")
     private val BALANCE = Regex("\\b((my|total|account|current|what'?s? (is )?(the|my)) balance|net worth|how much (money )?(do i have|have i got|is left))\\b")
     private val ASKS = Regex("\\b(how much|what did i|what have i|what'?s my|what is my|what was my|show( me)?|tell me|total|where did my)\\b|\\?")
@@ -84,7 +105,7 @@ object SmallTalk {
         Kind.HELP to Regex("\\b(help|what can (you|u) do|how (does|do) (this|you|i)( work| use| add)?|what (do|should) i (do|write|type|say))\\b"),
         Kind.WHO to Regex("\\b(who are (you|u)|what are (you|u)|your name|are (you|u) (a )?(real|human|bot|robot|ai|chatgpt))\\b"),
         Kind.THANKS to Regex("\\b(thanks?|thank (you|u)|thx|ty|dhanyavaad|shukriya)\\b"),
-        Kind.BYE to Regex("\\b(bye|goodbye|good ?night|gn|see (you|ya)|later)\\b"),
+        Kind.BYE to Regex("\\b(bye|goodbye|good ?night|gn|see (you|ya))\\b"),
         Kind.PRAISE to Regex("\\b(good (job|bot|app)|nice|great|awesome|amazing|love (you|this|it)|cool|well done|wow)\\b"),
         Kind.BORED to Regex("\\b(bored|boring|nothing to do)\\b"),
         Kind.HELLO to Regex("^\\W*(hi+|hey+|hello+|hlo+|yo|namaste|namaskar|hola|good (morning|afternoon|evening))\\b"),

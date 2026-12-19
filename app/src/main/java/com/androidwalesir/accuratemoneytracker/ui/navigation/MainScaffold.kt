@@ -330,7 +330,7 @@ fun MainScaffold(prefs: UserPrefs, launch: LaunchEvent? = null) {
                         )
                     }
                     composable<SmartAddRoute> {
-                        SmartAddScreen(onBack = { nav.popBackStack() }, onAiSettings = { goTop(MoreRoute); nav.navigate(AiSettingsRoute) }, onReminder = { goTop(MoreRoute); nav.navigate(ReminderSettingsRoute) })
+                        SmartAddScreen(onBack = { nav.popBackStack() }, onAiSettings = { goTop(MoreRoute); nav.navigate(AiSettingsRoute) }, onReminder = { goTop(MoreRoute); nav.navigate(ReminderSettingsRoute) }, onOpenTx = openTx)
                     }
                     composable<ImportRoute> { ImportScreen(onBack = { nav.popBackStack() }) }
                     composable<AiSettingsRoute> { AiSettingsScreen(onBack = { nav.popBackStack() }, onPlayground = { nav.navigate(AiPlaygroundRoute) }) }

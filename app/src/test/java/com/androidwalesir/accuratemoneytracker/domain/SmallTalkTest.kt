@@ -1,12 +1,9 @@
 package com.androidwalesir.accuratemoneytracker.domain
 
-import com.androidwalesir.accuratemoneytracker.ai.AiJson
-import com.androidwalesir.accuratemoneytracker.ai.AiTasks
 import com.androidwalesir.accuratemoneytracker.domain.SmallTalk.Kind
 import com.androidwalesir.accuratemoneytracker.domain.SmallTalk.Period
 import com.androidwalesir.accuratemoneytracker.domain.SmallTalk.Talk
 import org.junit.Assert.assertEquals
-import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
 import org.junit.Test
 import java.time.LocalDate
@@ -47,14 +44,19 @@ class SmallTalkTest {
         assertEquals(0, SmallTalk.streak(setOf(d.minusDays(2)), d))
     }
 
-    @Test fun aiRepliesStayShortAndHonest() {
-        val task = AiTasks.chat("tell me about space")
-        fun reply(s: String) = task.parse(AiJson.extract("""{"reply": "$s"}""")!!)
-        assertNotNull(reply("Space is huge! 🚀 Closer to home, what did you spend today?"))
-        assertNull(reply("You spent 450 today."))
-        assertNull(reply("Done, I've added your coffee!"))
-        assertNull(reply("You should invest in stocks."))
-        assertNull(reply("See https://example.com"))
-        assertNull(reply("word ".repeat(80)))
+    @Test fun aPassingWordDoesNotDecideALongMessage() {
+        listOf("I will add the rest later when I get home from work", "it would be nice to know which phone I should pick next year").forEach {
+            assertEquals(it, Talk.Say(Kind.OTHER), SmallTalk.read(it))
+        }
+        // Asking for ideas is not asking for a total.
+        assertEquals(Talk.Say(Kind.OTHER), SmallTalk.read("can you tell me how to spend less on food every month?"))
+    }
+
+    @Test fun followUps() {
+        val food = Talk.HowMuch(Period.ThisWeek, false, "food")
+        assertEquals(food.copy(period = Period.LastWeek), SmallTalk.followUp("and last week?", food))
+        assertEquals(food.copy(topic = "fuel"), SmallTalk.followUp("what about fuel?", food))
+        assertEquals(Talk.HowMuch(Period.LastMonth, false, "fuel"), SmallTalk.followUp("how about fuel last month", food))
+        assertNull(SmallTalk.followUp("tell me a joke", food))
     }
 }

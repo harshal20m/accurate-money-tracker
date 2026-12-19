@@ -69,7 +69,10 @@ class AiEngine(private val providers: List<AiProvider>) {
         } catch (e: Exception) {
             return AiTrace(null, null, null, AiTrace.Stage.ERROR, e.message, took())
         }
-        val obj = AiJson.extract(raw) ?: return AiTrace(raw, null, null, AiTrace.Stage.NO_JSON, null, took())
+        val obj = AiJson.extract(raw) ?: run {
+            val plain = task.parseText?.let { f -> runCatching { f(raw) }.getOrNull() }
+            return AiTrace(raw, null, plain, if (plain == null) AiTrace.Stage.NO_JSON else AiTrace.Stage.OK, null, took())
+        }
         val value = runCatching { task.parse(obj) }.getOrNull()
         return AiTrace(raw, obj, value, if (value == null) AiTrace.Stage.REJECTED else AiTrace.Stage.OK, null, took())
     }

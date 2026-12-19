@@ -662,14 +662,14 @@
     <string name="play_hint_day">Describe several payments and income in your own words. Each amount becomes one entry. Tell AI on the calendar saves them after you check each one.</string>
     <string name="smart_title">Tell AI</string>
     <string name="smart_fix_title">Fix with AI</string>
-    <string name="smart_intro">Write what you spent or received, as many entries as you like, or ask how much you spent. Nothing is saved until you check and confirm.</string>
+    <string name="smart_intro">Write what you spent, ask about your spending, or tell me what to do, like \"delete the last expense\". Nothing is saved or changed until you say yes.</string>
     <string name="smart_fix_intro">Say it in your own words and the entry above is corrected. Nothing is saved until you confirm.</string>
     <string name="smart_hint">e.g. coffee 120, lunch 350 with Raj on card, uber 240 yesterday, got salary 50000</string>
     <string name="smart_fix_hint">e.g. it was a refund, category is travel, 450 not 540</string>
-    <string name="smart_understand">Understand</string>
+    <string name="smart_understand">Send</string>
     <string name="smart_fix_apply">Apply</string>
     <string name="smart_reading">Reading…</string>
-    <string name="smart_ai_ready">The built-in rules read it first, then your AI assistant.</string>
+    <string name="smart_ai_ready">Your AI assistant is on.</string>
     <string name="smart_rules_only">No AI assistant is set up, so the built-in rules read it.</string>
     <string name="smart_setup_ai">Set up an AI assistant</string>
     <string name="smart_read_by">Read by %1$s. Please check each entry.</string>
@@ -781,7 +781,14 @@
         <item>Just a small helper, not a person 🤖 Tell me what you spent and I\'ll write it up for you to check.</item>
     </string-array>
     <string-array name="chat_help">
-        <item>Write it like you\'d say it: \"coffee 120, uber 240 yesterday\". Or ask \"how much did I spend this week?\"</item>
+        <item>You can write:
+• coffee 120, uber 240 yesterday
+• how much on food this week?
+• show last 5 expenses
+• change coffee to 150
+• delete the last expense
+• set my budget to 20000
+• remind me daily at 9 pm</item>
     </string-array>
     <string-array name="chat_joke">
         <item>Why did the wallet go to the gym? It wanted to stop being so flat 😄</item>
@@ -811,9 +818,7 @@
         <item>Almost! Write the amount in digits and I\'ll get it, like \"lunch 200\".</item>
     </string-array>
     <string-array name="chat_other">
-        <item>I\'m better with money than small talk 😄 What did you spend on today?</item>
-        <item>Ha, that one\'s beyond me! Try \"lunch 250\" or ask how your week went.</item>
-        <item>Interesting! Now, any coffee, cab or snacks to add today?</item>
+        <item>Tell me what you spent, or ask about your spending.</item>
     </string-array>
     <string name="chat_ask_amount">Sounds good! How much was it? Just add the number at the end 👇</string>
     <string name="chat_no_accounts">You don\'t have an account yet. Add one under Accounts.</string>
@@ -875,6 +880,32 @@
         <item>Quick check-in: add today\'s spending before you forget 🌙</item>
         <item>No spending today? That counts as a win too 🎉</item>
     </string-array>
+    <string name="chat_needs_ai">I need an AI assistant to chat about that. Without one I can add, change, delete and show entries, and answer questions about your spending.</string>
+    <string name="chat_no_answer">Sorry, I couldn\'t come up with a good answer to that. Try saying it another way.</string>
+    <string name="chat_not_found">I couldn\'t find an entry like that in the last few months.</string>
+    <string name="chat_kept">Okay, nothing changed.</string>
+    <string name="chat_nothing_to_undo">There\'s nothing here to undo.</string>
+    <string name="chat_not_here">I can\'t do that from here. I change or delete one entry at a time, and set monthly budgets and the daily reminder.</string>
+    <string name="chat_no_category">I don\'t know that category. Use one from your list.</string>
+    <string name="chat_transfer">That one is a transfer. Open it from the calendar to change it.</string>
+    <string name="chat_failed">That didn\'t work, so nothing changed.</string>
+    <string name="chat_yes">Yes, do it</string>
+    <string name="chat_no">No</string>
+    <string name="chat_delete_ask">Delete this entry? %1$s</string>
+    <string name="chat_deleted">Deleted: %1$s</string>
+    <string name="chat_change_ask">Change this entry? %1$s → %2$s</string>
+    <string name="chat_changed">Changed: %1$s → %2$s</string>
+    <string name="chat_budget_overall">overall</string>
+    <string name="chat_budget_ask">Set the monthly budget (%1$s) to %2$s?</string>
+    <string name="chat_budget_change">Change the monthly budget (%1$s) from %2$s to %3$s?</string>
+    <string name="chat_budget_done">Monthly budget (%1$s) is now %2$s.</string>
+    <string name="chat_remind_on_ask">Remind you to add your spending at %1$s?</string>
+    <string name="chat_remind_on_done">Reminder is on, at %1$s.</string>
+    <string name="chat_remind_off_ask">Turn the daily reminder off?</string>
+    <string name="chat_remind_off_done">The daily reminder is off.</string>
+    <string name="chat_entries_none">No entries found %1$s.</string>
+    <plurals name="chat_entries"><item quantity="one">%1$d entry %2$s</item><item quantity="other">%1$d entries %2$s</item></plurals>
+    <string name="chat_entries_latest">(latest %1$d shown)</string>
     <plurals name="backup_transactions"><item quantity="one">%d entry</item><item quantity="other">%d entries</item></plurals>
     <plurals name="backup_accounts"><item quantity="one">%d account</item><item quantity="other">%d accounts</item></plurals>
 
@@ -1053,7 +1084,7 @@
     <string name="ai_cloud_remove">Remove key</string>
     <string name="ai_cloud_use">Use %1$s</string>
     <string name="ai_cloud_warning_title">Send data to %1$s?</string>
-    <string name="ai_cloud_warning">When you use an AI feature, the app sends %1$s only what that job needs: statement column headers and a few sample rows, transaction descriptions (with long numbers removed), category names, the text you type in quick entry, or your monthly totals. %1$s handles it under its own terms, and usage may be billed to your key. Bank messages are never sent online.</string>
+    <string name="ai_cloud_warning">When you use an AI feature, the app sends %1$s only what that job needs: statement column headers and a few sample rows, transaction descriptions (with long numbers removed), category names, the text you type in quick entry and in Tell AI (with your last few messages there), or your monthly totals. %1$s handles it under its own terms, and usage may be billed to your key. Bank messages are never sent online.</string>
     <string name="ai_cloud_accept">I understand, use it</string>
     <string name="ai_section_messages">Bank messages</string>
     <string name="ai_messages">Read unrecognised bank messages with on-device AI</string>

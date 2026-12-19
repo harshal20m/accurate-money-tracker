@@ -1,5 +1,19 @@
 package com.androidwalesir.accuratemoneytracker.ui.feature.smartadd
 
+import com.androidwalesir.accuratemoneytracker.ui.theme.incomeColor
+import com.androidwalesir.accuratemoneytracker.ui.navigation.rememberNotificationPermission
+import com.androidwalesir.accuratemoneytracker.ui.feature.settings.reminderTime
+import com.androidwalesir.accuratemoneytracker.ui.feature.addtx.dateLabel
+import com.androidwalesir.accuratemoneytracker.ui.components.TransactionTitle
+import com.androidwalesir.accuratemoneytracker.data.db.entity.TransactionType
+import com.androidwalesir.accuratemoneytracker.data.db.dao.TransactionRow
+import com.androidwalesir.accuratemoneytracker.core.time.DayKey
+import com.androidwalesir.accuratemoneytracker.core.money.Money
+import com.androidwalesir.accuratemoneytracker.core.money.CurrencyCode
+import androidx.compose.material3.TextButton
+import androidx.compose.material3.FilledTonalButton
+import androidx.compose.material3.Button
+import androidx.compose.foundation.clickable
 import androidx.annotation.ArrayRes
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -35,7 +49,8 @@ import com.androidwalesir.accuratemoneytracker.ui.LocalFormatting
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
 internal fun ChatBubbles(
-    turn: ChatTurn, names: Map<Long, String>, last: Boolean, onFill: (String) -> Unit, onAsk: (String) -> Unit, modifier: Modifier = Modifier,
+    turn: ChatTurn, names: Map<Long, String>, last: Boolean, onFill: (String) -> Unit, onAsk: (String) -> Unit,
+    onDecide: (Boolean) -> Unit, onOpenTx: (Long) -> Unit, onAiSettings: () -> Unit, modifier: Modifier = Modifier,
 ) {
     Column(modifier.padding(horizontal = 16.dp, vertical = 6.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
         Surface(
@@ -52,12 +67,30 @@ internal fun ChatBubbles(
             ) {
                 Column(Modifier.padding(horizontal = 14.dp, vertical = 10.dp).semantics { liveRegion = LiveRegionMode.Polite }, verticalArrangement = Arrangement.spacedBy(4.dp)) {
                     Text(replyText(turn.reply, names), style = MaterialTheme.typography.bodyMedium)
+                    (turn.reply as? Reply.Entries)?.rows?.forEach { row -> EntryLine(row) { onOpenTx(row.tx.id) } }
+                    if (last && turn.reply is Reply.Confirm) {
+                        val askPermission = rememberNotificationPermission()
+                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            Button(
+                                onClick = {
+                                    if ((turn.reply.change as? PendingChange.SetReminder)?.on == true) askPermission()
+                                    onDecide(true)
+                                },
+                                modifier = Modifier.testTag("chat_yes"),
+                            ) { Text(stringResource(if (turn.reply.change is PendingChange.DeleteEntry) R.string.action_delete else R.string.chat_yes)) }
+                            TextButton(onClick = { onDecide(false) }, modifier = Modifier.testTag("chat_no")) { Text(stringResource(R.string.chat_no)) }
+                        }
+                    }
+                    if ((turn.reply as? Reply.Note)?.kind == NoteKind.NEEDS_AI) FilledTonalButton(onClick = onAiSettings, modifier = Modifier.testTag("chat_setup_ai")) {
+                        Text("✨ " + stringResource(R.string.smart_setup_ai))
+                    }
                     nudgeText(turn.nudge)?.let { Text(it, style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.Medium, color = MaterialTheme.colorScheme.primary) }
                 }
             }
         }
-        val distress = (turn.reply as? Reply.Said)?.kind == SmallTalk.Kind.DISTRESS
-        if (last && !distress && turn.reply !is Reply.AskAmount) FlowRow(Modifier.fillMaxWidth().padding(start = 28.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        // Suggestions only where the user may not know what to write; in a conversation they get in the way.
+        val unsure = turn.reply is Reply.Said && turn.reply.kind != SmallTalk.Kind.DISTRESS || (turn.reply as? Reply.Note)?.kind == NoteKind.NOT_HERE
+        if (last && unsure) FlowRow(Modifier.fillMaxWidth().padding(start = 28.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             val example = stringResource(R.string.chat_chip_example)
             SuggestionChip(onClick = { onFill(example) }, label = { Text("✏️ $example") }, modifier = Modifier.testTag("chat_chip_example"))
             listOf(
@@ -76,13 +109,38 @@ private fun replyText(r: Reply, names: Map<Long, String>): String {
     return when (r) {
         is Reply.FromAi -> r.text
         Reply.AskAmount -> stringResource(R.string.chat_ask_amount)
+        is Reply.Note -> stringResource(
+            when (r.kind) {
+                NoteKind.NOT_FOUND -> R.string.chat_not_found
+                NoteKind.KEPT -> R.string.chat_kept
+                NoteKind.UNDONE -> R.string.toast_undone
+                NoteKind.NOTHING_TO_UNDO -> R.string.chat_nothing_to_undo
+                NoteKind.NOT_HERE -> R.string.chat_not_here
+                NoteKind.NO_CATEGORY -> R.string.chat_no_category
+                NoteKind.TRANSFER -> R.string.chat_transfer
+                NoteKind.FAILED -> R.string.chat_failed
+                NoteKind.NO_ANSWER -> R.string.chat_no_answer
+                NoteKind.NEEDS_AI -> R.string.chat_needs_ai
+            },
+        )
+        is Reply.Confirm -> changeText(r.change, names, done = false)
+        is Reply.Done -> changeText(r.change, names, done = true)
+        is Reply.Entries -> {
+            val about = listOfNotNull(r.word?.let { "“$it”" }, r.period?.let { periodText(it) }).joinToString(" ")
+            if (r.count == 0) stringResource(R.string.chat_entries_none, about).replace("  ", " ").replace(" .", ".")
+            else {
+                val shown = pluralStringResource(R.plurals.chat_entries, r.count, r.count, about).trim()
+                val sum = r.money?.let { " · " + f.format(it) }.orEmpty()
+                shown + sum + if (r.count > r.rows.size) " " + stringResource(R.string.chat_entries_latest, r.rows.size) else ""
+            }
+        }
         is Reply.Said -> stringArrayResource(r.kind.lines()).let { it[r.variant.mod(it.size)] }
         is Reply.Balances ->
             if (r.accounts == 0) stringResource(R.string.chat_no_accounts)
             else pluralStringResource(R.plurals.chat_balance, r.accounts, r.totals.joinToString(" + ") { f.format(it) }, r.accounts)
         is Reply.Total -> {
             val period = periodText(r.period)
-            val category = r.category?.let { "${it.icon} ${names[it.id] ?: it.name}".trim() }
+            val category = r.category?.let { "${it.icon} ${names[it.id] ?: it.name}".trim() } ?: r.word?.let { "“$it”" }
             val main = when {
                 r.count == 0 && category != null -> stringResource(R.string.chat_none_category, category, period)
                 r.count == 0 -> stringResource(if (r.income) R.string.chat_none_income else R.string.chat_none_spent, period)
@@ -93,6 +151,54 @@ private fun replyText(r: Reply, names: Map<Long, String>): String {
             val left = if (r.unconverted > 0) pluralStringResource(R.plurals.chat_unconverted, r.unconverted, r.unconverted) else null
             listOfNotNull(main, top, left).joinToString(" ")
         }
+    }
+}
+
+@Composable
+private fun changeText(c: PendingChange, names: Map<Long, String>, done: Boolean): String {
+    val f = LocalFormatting.current.money
+    fun label(cat: com.androidwalesir.accuratemoneytracker.data.db.entity.CategoryEntity) = "${cat.icon} ${names[cat.id] ?: cat.name}".trim()
+    return when (c) {
+        is PendingChange.DeleteEntry -> stringResource(if (done) R.string.chat_deleted else R.string.chat_delete_ask, entryText(c.row))
+        is PendingChange.ChangeEntry -> {
+            val to = c.amount?.let { f.format(it) } ?: c.category?.let { label(it) } ?: c.date?.let { dateLabel(it) }.orEmpty()
+            stringResource(if (done) R.string.chat_changed else R.string.chat_change_ask, entryText(c.row), to)
+        }
+        is PendingChange.SetBudget -> {
+            val what = c.category?.let { label(it) } ?: stringResource(R.string.chat_budget_overall)
+            if (done) stringResource(R.string.chat_budget_done, what, f.format(c.money))
+            else if (c.before != null) stringResource(R.string.chat_budget_change, what, f.format(c.before), f.format(c.money))
+            else stringResource(R.string.chat_budget_ask, what, f.format(c.money))
+        }
+        is PendingChange.SetReminder -> when {
+            !c.on -> stringResource(if (done) R.string.chat_remind_off_done else R.string.chat_remind_off_ask)
+            else -> stringResource(if (done) R.string.chat_remind_on_done else R.string.chat_remind_on_ask, reminderTime(c.minuteOfDay))
+        }
+    }
+}
+
+/** "Coffee, $120.00, Today". */
+@Composable
+private fun entryText(row: TransactionRow): String =
+    listOf(TransactionTitle(row), LocalFormatting.current.money.format(Money(row.tx.amountMinor, CurrencyCode(row.tx.currency))), dateLabel(DayKey.toDate(row.tx.localDate))).joinToString(", ")
+
+@Composable
+private fun EntryLine(row: TransactionRow, onClick: () -> Unit) {
+    val income = row.tx.type == TransactionType.INCOME
+    Row(
+        Modifier.fillMaxWidth().clickable(onClick = onClick).padding(vertical = 8.dp).testTag("chat_entry"),
+        verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp),
+    ) {
+        Text(row.categoryIcon ?: "🔁")
+        Column(Modifier.weight(1f)) {
+            Text(TransactionTitle(row), style = MaterialTheme.typography.bodyMedium, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            Text(dateLabel(DayKey.toDate(row.tx.localDate)), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        }
+        val sign = when (row.tx.type) { TransactionType.INCOME -> "+"; TransactionType.EXPENSE -> "−"; TransactionType.TRANSFER -> "" }
+        Text(
+            sign + LocalFormatting.current.money.format(Money(row.tx.amountMinor, CurrencyCode(row.tx.currency))), style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.Medium,
+            color = if (income) incomeColor() else MaterialTheme.colorScheme.onSurface,
+        )
     }
 }
 

@@ -34,7 +34,7 @@ object DayEntryParser {
     // Filler words that would otherwise end up in the note.
     private val filler = setOf(
         "spent", "spend", "paid", "pay", "for", "on", "at", "to", "the", "a", "an", "rs", "rs.", "inr", "rupees",
-        "bucks", "dollars", "i", "my", "me", "by", "via", "using", "with", "from", "of", "in", "bought", "buy", "had", "have", "went", "was", "did",
+        "bucks", "dollars", "i", "my", "me", "by", "via", "using", "with", "from", "of", "in", "bought", "buy", "had", "have", "went", "was", "did", "add", "log", "record", "note", "please", "entry",
     )
 
     fun parse(
