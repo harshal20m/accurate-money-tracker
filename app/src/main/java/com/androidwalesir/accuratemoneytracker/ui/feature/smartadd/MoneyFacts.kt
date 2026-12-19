@@ -88,7 +88,7 @@ class MoneyFacts @Inject constructor(
         val facts: List<Fact> = when (q.kind) {
             Kind.COMPARE -> compare(q, rows, scope.about, cats, base)
             Kind.BIGGEST -> biggest(rows, scope.about, q.period ?: SmallTalk.Period.ThisMonth, BIGGEST)
-            Kind.MOST -> top(rows, q.period ?: SmallTalk.Period.ThisMonth, cats, base)
+            Kind.MOST -> (q.period ?: SmallTalk.Period.ThisMonth).let { if (q.shops) shops(rows, it, base) else top(rows, it, cats, base) }
             Kind.AVERAGE -> listOfNotNull(average(rows, history, scope.about, base))
             Kind.LAST_TIME -> listOfNotNull(rows.lastOrNull()?.let { Fact.LastTime(it, scope.about) })
             Kind.BUDGET -> budgetsLeft(today, cats, base, q.words.firstNotNullOfOrNull(cats.find)?.id)
@@ -147,6 +147,7 @@ class MoneyFacts @Inject constructor(
             SmallTalk.Period.ThisMonth -> month
             SmallTalk.Period.LastMonth -> Periods.monthContaining(month.start.minusDays(1), p.monthStartDay)
             is SmallTalk.Period.LastDays -> DateRange(today.minusDays(period.days - 1L), today)
+            is SmallTalk.Period.Month -> Periods.namedMonth(period.month, today, p.monthStartDay)
         }
     }
 
@@ -166,6 +167,12 @@ class MoneyFacts @Inject constructor(
     private suspend fun top(rows: List<TransactionRow>, period: SmallTalk.Period, cats: Categories, base: CurrencyCode): List<Fact> {
         val tx = rows.within(range(period)).map { it.tx }
         val items = MoneyMath.top(tx, cats::topOf).mapNotNull { (id, sum) -> cats.about(id)?.let { it to Money(sum, base) } }.take(TOP)
+        return if (items.isEmpty()) emptyList() else listOf(Fact.Top(items, Money(MoneyMath.sum(tx), base), period))
+    }
+
+    private suspend fun shops(rows: List<TransactionRow>, period: SmallTalk.Period, base: CurrencyCode): List<Fact> {
+        val tx = rows.within(range(period)).map { it.tx }
+        val items = MoneyMath.top(tx) { it.merchant?.ifBlank { null } }.take(TOP).map { (name, sum) -> About(name, "🏪") to Money(sum, base) }
         return if (items.isEmpty()) emptyList() else listOf(Fact.Top(items, Money(MoneyMath.sum(tx), base), period))
     }
 
@@ -215,23 +222,34 @@ internal fun Fact.forAi(): String {
     fun abs(x: Money) = Money(Math.abs(x.minor), x.currency)
     fun on(a: About?) = a?.let { " on ${it.name}" }.orEmpty()
     fun title(r: TransactionRow) = r.tx.merchant ?: r.tx.note ?: r.categoryName ?: "an entry"
+    fun day(d: LocalDate) = "${d.dayOfMonth} ${d.month.getDisplayName(java.time.format.TextStyle.FULL, java.util.Locale.ENGLISH)}"
+    // Said outright, because models judge it wrongly from the figures ("a comfortable cushion"). No amount per day:
+    // they took it for the amount that's left.
+    fun used(limit: Money, left: Money): String {
+        if (limit.minor <= 0 || left.minor <= 0) return ""
+        val nearly = if (left.minor * 5 < limit.minor) ", so it is nearly used up" else ""
+        return " ${(limit.minor - left.minor) * 100 / limit.minor}% is used$nearly."
+    }
     return when (this) {
         is Fact.Compare -> {
             val diff = Money(now.minor - before.minor, now.currency)
             val unit = if (week) "week" else "month"
-            "Spent${on(about)} this $unit so far: ${m(now)}. Same days last $unit: ${m(before)}. " + if (diff.minor == 0L) "That is the same." else "That is ${m(abs(diff))} ${if (diff.minor > 0) "more" else "less"}."
+            val verdict = if (diff.minor == 0L) "the same" else "${m(abs(diff))} ${if (diff.minor > 0) "more" else "less"}"
+            "You spent $verdict${on(about)} ${if (diff.minor == 0L) "as" else "than"} in the same days last $unit: ${m(now)} this $unit so far, ${m(before)} last $unit."
         }
-        is Fact.Grew -> "${about.name} grew most: ${m(by)} more than last time."
+        is Fact.Grew -> "${about.name} grew most: ${m(by)} more."
         is Fact.Top -> "Most money went to: " + items.joinToString(", ") { "${it.first.name} ${m(it.second)}" } + "."
-        is Fact.Biggest -> "Biggest expenses${on(about)}: " + rows.joinToString(", ") { "${title(it)} ${m(Money(it.tx.amountMinor, CurrencyCode(it.tx.currency)))} on ${DayKey.toDate(it.tx.localDate)}" } + "."
+        is Fact.Biggest -> "Biggest expenses${on(about)}: " + rows.joinToString(", ") { "${title(it)} ${m(Money(it.tx.amountMinor, CurrencyCode(it.tx.currency)))} on ${day(DayKey.toDate(it.tx.localDate))}" } + "."
         is Fact.Average -> "Average per month${on(about)}: ${m(perMonth)}."
-        is Fact.LastTime -> "Last time${on(about)}: ${DayKey.toDate(row.tx.localDate)}, ${title(row)}, ${m(Money(row.tx.amountMinor, CurrencyCode(row.tx.currency)))}."
+        is Fact.LastTime -> "Last time${on(about)}: ${day(DayKey.toDate(row.tx.localDate))}, ${title(row)}, ${m(Money(row.tx.amountMinor, CurrencyCode(row.tx.currency)))}."
         is Fact.Never -> "No entries about ${about.name}."
-        is Fact.BudgetLeft -> "Budget${about?.let { " for ${it.name}" }.orEmpty()}: ${m(limit)}, " + (if (left.minor >= 0) "${m(left)} left" else "over by ${m(abs(left))}") + ", $days days to go."
-        is Fact.Bills -> "Bills coming up: " + items.joinToString(", ") { "${it.first} ${m(it.second)} on ${it.third}" } + "."
+        is Fact.BudgetLeft -> "Budget${about?.let { " for ${it.name}" }.orEmpty()}: ${m(limit)}, " + (if (left.minor >= 0) "${m(left)} left for $days days." else "over by ${m(abs(left))}, $days days to go.") + used(limit, left)
+        is Fact.Bills -> "Bills coming up: " + items.joinToString(", ") { "${it.first} ${m(it.second)} on ${day(it.third)}" } + "."
         is Fact.Loans -> items.joinToString(" ") { (n, x) -> if (x.minor > 0) "$n owes the user ${m(x)}." else "The user owes $n ${m(abs(x))}." }
         is Fact.Have -> "Money in all accounts: ${totals.joinToString(" and ") { m(it) }}."
-        is Fact.Afford -> "After spending ${m(amount)}, " + (if (left.minor >= 0) "${m(left)} would be left" else "it would be ${m(abs(left))} too much") + if (budget) " of the budget." else " in the accounts."
+        is Fact.Afford -> (if (budget) "what is left of the budget" else "the money in all accounts").let { source ->
+            if (left.minor >= 0) "Yes, ${m(amount)} fits into $source. ${m(left)} would be left after it." else "No, ${m(amount)} does not fit into $source. It is ${m(abs(left))} too much."
+        }
         is Fact.Tip -> ""
         is Fact.Nothing -> "No entries for that yet."
     }

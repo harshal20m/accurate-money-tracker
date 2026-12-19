@@ -189,7 +189,11 @@ sealed interface Reply {
         val word: String? = null,
     ) : Reply
     /** Looked up in the database. [words]: the AI's comment or tip below them. */
-    data class Facts(val facts: List<Fact>, val words: String? = null) : Reply
+    data class Facts(
+        val facts: List<Fact>, val words: String? = null,
+        /** The answer in the words of the model on this phone, checked against the facts. */
+        val lead: String? = null,
+    ) : Reply
     data class Balances(val totals: List<Money>, val accounts: Int) : Reply
 }
 
@@ -438,9 +442,15 @@ class SmartAddViewModel @Inject constructor(
     private suspend fun answer(text: String, q: MoneyQuestions.Question, names: Map<Long, String>) {
         val facts = money.answer(q, categories(names))
         val open = q.kind in setOf(MoneyQuestions.Kind.ADVICE, MoneyQuestions.Kind.OVERVIEW, MoneyQuestions.Kind.AFFORD) && facts.none { it is Fact.Nothing || it is Fact.Never }
+        // The model on this phone answers from the facts; the 0.8B one only the questions it can handle.
+        val accurate = local.isAccurate()
+        val lead = if (ai.talker()?.small == true && q.kind in (if (accurate) ACCURATE_KINDS else STANDARD_KINDS) && facts.none { it is Fact.Nothing || it is Fact.Never }) {
+            val given = facts.filter { it !is Fact.Tip && it !is Fact.Loans }.take(if (accurate) 5 else 2)
+            SmallChat { withContext(Dispatchers.Default) { local.complete(it) } }.fromFacts(text, given.map { it.forAi() }) { AnswerCheck.agrees(it, text, given) }
+        } else null
         val talker = if (open && prefs.prefs.first().ai.cloudSeesData) ai.talker()?.takeUnless { it.small } else null
         val words = talker?.let { (talkTo(it, text, names, facts) as? AiTasks.Answer.Say)?.text }
-        say(text, Reply.Facts(if (words == null) facts else facts.filter { it !is Fact.Tip }.ifEmpty { facts }, words), asked = q)
+        say(text, Reply.Facts(if (words == null) facts else facts.filter { it !is Fact.Tip }.ifEmpty { facts }, words, lead), asked = q)
     }
 
     /** Asks the user's own online model. It gets figures only when they allowed it. */
@@ -461,7 +471,7 @@ class SmartAddViewModel @Inject constructor(
             talkTo(talker, text, names)
         }
         // Small models write nonsense in Hinglish; about spending, the user's own figures are the better answer.
-        if (talker?.small == true && answer is AiTasks.Answer.Say && HINGLISH_SPENDING.containsMatchIn(text))
+        if (talker?.small == true && !local.isAccurate() && answer is AiTasks.Answer.Say && HINGLISH_SPENDING.containsMatchIn(text))
             return answer(text, MoneyQuestions.Question(MoneyQuestions.Kind.OVERVIEW, null, emptyList()), names)
         when (val a = answer) {
             is AiTasks.Answer.Say -> say(text, Reply.FromAi(a.text))
@@ -501,6 +511,7 @@ class SmartAddViewModel @Inject constructor(
         SmallTalk.Period.ThisMonth -> "this month"
         SmallTalk.Period.LastMonth -> "last month"
         is SmallTalk.Period.LastDays -> "in the last $days days"
+        is SmallTalk.Period.Month -> "in " + java.time.Month.of(month).getDisplayName(java.time.format.TextStyle.FULL, java.util.Locale.ENGLISH)
     }
 
     private fun forAi(r: Reply): String = when (r) {
@@ -637,6 +648,7 @@ class SmartAddViewModel @Inject constructor(
             SmallTalk.Period.ThisMonth -> month.start to today
             SmallTalk.Period.LastMonth -> Periods.monthContaining(month.start.minusDays(1), p.monthStartDay).let { it.start to it.endInclusive }
             is SmallTalk.Period.LastDays -> today.minusDays(period.days - 1L) to today
+            is SmallTalk.Period.Month -> Periods.namedMonth(period.month, today, p.monthStartDay).let { it.start to it.endInclusive }
         }
     }
 
@@ -740,6 +752,9 @@ class SmartAddViewModel @Inject constructor(
 
     private companion object {
         const val MAX_TURNS = 30
+        val STANDARD_KINDS = setOf(MoneyQuestions.Kind.COMPARE, MoneyQuestions.Kind.BIGGEST, MoneyQuestions.Kind.AFFORD)
+        /** Not the loans: who owes whom is easily turned around, and that can't be checked well. */
+        val ACCURATE_KINDS = MoneyQuestions.Kind.entries.toSet() - MoneyQuestions.Kind.LOANS
         val HINGLISH_SPENDING = Regex("(?i)\\bkharch\\w*\\b")
 val YES = Regex("(?i)(yes|yeah|yep|yup|ok|okay|sure|do it|confirm|haan?|ha|ji)[.! ]*(please|delete( it)?|change( it)?|do it)?[.!]*")
         val NO = Regex("(?i)(no|nope|nah|don'?t|cancel|stop|keep( it)?|nahi)[.! ]*(thanks?|thank you)?[.!]*")
@@ -897,6 +912,52 @@ fun SmartAddScreen(onBack: () -> Unit, onAiSettings: () -> Unit, onReminder: () 
     val fixing = s.detection != null
     var confirm by rememberSaveable { mutableStateOf(false) }
     val questions = s.drafts.sumOf { vm.missing(it, sep) }
+    val width = Modifier.widthIn(max = 720.dp).fillMaxWidth()
+    // Like in any chat: the text field stays at the bottom, however long the answers get. Once there are entries to
+    // check, their save bar belongs there and the field moves into the page.
+    val docked = !fixing && s.drafts.isEmpty() && s.savedIds.isEmpty()
+    val askInWords: @Composable () -> Unit = {
+        GroupCard(width.padding(top = 8.dp)) {
+            Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                if (fixing) Text(stringResource(R.string.smart_fix_still_wrong), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
+                if (fixing) Text(
+                    stringResource(R.string.smart_fix_intro),
+                    style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+                OutlinedTextField(
+                    value = s.text, onValueChange = vm::setText,
+                    placeholder = { Text(stringResource(if (fixing) R.string.smart_fix_hint else if (s.chat.isNotEmpty()) R.string.smart_hint_chat else R.string.smart_hint)) },
+                    minLines = if (!docked) 2 else if (s.chat.isEmpty()) 3 else 1,
+                    maxLines = 6,
+                    modifier = Modifier.fillMaxWidth().testTag("smart_input"),
+                )
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    if (s.working) {
+                        CircularProgressIndicator(Modifier.size(20.dp), strokeWidth = 2.dp)
+                        Text(stringResource(R.string.smart_reading), Modifier.weight(1f).padding(start = 12.dp))
+                        TextButton(onClick = vm::cancel) { Text(stringResource(R.string.action_cancel)) }
+                    } else {
+                        Text(
+                            when {
+                                !s.understood -> stringResource(if (s.aiAvailable) R.string.smart_ai_ready else R.string.smart_rules_only)
+                                s.readBy != null -> stringResource(R.string.smart_read_by, stringResource(s.readBy!!.labelRes()))
+                                else -> stringResource(R.string.smart_read_by_rules)
+                            },
+                            Modifier.weight(1f), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                        Button(onClick = { vm.understand(names, sep) }, enabled = s.text.isNotBlank(), modifier = Modifier.testTag("smart_understand")) {
+                            Text("✨ " + stringResource(if (fixing) R.string.smart_fix_apply else R.string.smart_understand))
+                        }
+                    }
+                }
+                if (!s.aiAvailable && !s.working) {
+                    TextButton(onClick = onAiSettings, contentPadding = androidx.compose.foundation.layout.PaddingValues(0.dp)) {
+                        Text(stringResource(R.string.smart_setup_ai))
+                    }
+                }
+            }
+        }
+    }
 
     Scaffold(
         topBar = {
@@ -909,6 +970,7 @@ fun SmartAddScreen(onBack: () -> Unit, onAiSettings: () -> Unit, onReminder: () 
             )
         },
         bottomBar = {
+            if (docked) androidx.compose.foundation.layout.Box(Modifier.fillMaxWidth().navigationBarsPadding().imePadding().padding(bottom = 8.dp), contentAlignment = Alignment.Center) { askInWords() }
             if (s.drafts.isNotEmpty() && s.savedIds.isEmpty()) {
                 Surface(tonalElevation = 3.dp, modifier = Modifier.navigationBarsPadding().imePadding()) {
                     Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 12.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -930,6 +992,10 @@ fun SmartAddScreen(onBack: () -> Unit, onAiSettings: () -> Unit, onReminder: () 
         val list = androidx.compose.foundation.lazy.rememberLazyListState()
         // Keep the newest answer in view, right above the text field.
         LaunchedEffect(s.chat.lastOrNull()?.id) { if (s.chat.isNotEmpty()) list.animateScrollToItem(s.chat.size) }
+        // The keyboard takes half the screen: keep the newest answer above it.
+        LaunchedEffect(docked) {
+            if (docked) androidx.compose.runtime.snapshotFlow { list.layoutInfo.viewportSize.height }.collect { if (vm.ui.value.chat.isNotEmpty()) list.scrollToItem(vm.ui.value.chat.size) }
+        }
         // New entries were read: bring them up (they come after the chat and the text field).
         LaunchedEffect(s.drafts.firstOrNull()?.key) { if (!fixing && s.understood && s.drafts.isNotEmpty()) list.animateScrollToItem(s.chat.size + 2) }
         LazyColumn(
@@ -937,7 +1003,6 @@ fun SmartAddScreen(onBack: () -> Unit, onAiSettings: () -> Unit, onReminder: () 
             modifier = Modifier.padding(padding).fillMaxSize().semantics { testTagsAsResourceId = true },
             horizontalAlignment = Alignment.CenterHorizontally,
         ) {
-            val width = Modifier.widthIn(max = 720.dp).fillMaxWidth()
             if (s.savedIds.isNotEmpty()) item {
                 HeroCard(width.padding(16.dp).testTag("smart_saved"), Tone.PRIMARY) {
                     Text("✅  " + pluralStringResource(R.plurals.smart_saved, s.savedIds.size, s.savedIds.size), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
@@ -954,53 +1019,15 @@ fun SmartAddScreen(onBack: () -> Unit, onAiSettings: () -> Unit, onReminder: () 
             }
             // Fixing starts from the message; the user's own words come after the entry, for what is still wrong.
             if (s.savedIds.isEmpty() && fixing) item { MessageCard(s, width.padding(top = 8.dp)) }
-            val askInWords: @Composable () -> Unit = {
-                GroupCard(width.padding(top = 8.dp)) {
-                    Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                        if (fixing) Text(stringResource(R.string.smart_fix_still_wrong), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
-                        if (fixing || s.chat.isEmpty()) Text(
-                            stringResource(if (fixing) R.string.smart_fix_intro else R.string.smart_intro),
-                            style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        )
-                        OutlinedTextField(
-                            value = s.text, onValueChange = vm::setText,
-                            placeholder = { Text(stringResource(if (fixing) R.string.smart_fix_hint else R.string.smart_hint)) },
-                            minLines = if (fixing || s.chat.isNotEmpty()) 2 else 4,
-                            modifier = Modifier.fillMaxWidth().testTag("smart_input"),
-                        )
-                        Row(verticalAlignment = Alignment.CenterVertically) {
-                            if (s.working) {
-                                CircularProgressIndicator(Modifier.size(20.dp), strokeWidth = 2.dp)
-                                Text(stringResource(R.string.smart_reading), Modifier.weight(1f).padding(start = 12.dp))
-                                TextButton(onClick = vm::cancel) { Text(stringResource(R.string.action_cancel)) }
-                            } else {
-                                Text(
-                                    when {
-                                        !s.understood -> stringResource(if (s.aiAvailable) R.string.smart_ai_ready else R.string.smart_rules_only)
-                                        s.readBy != null -> stringResource(R.string.smart_read_by, stringResource(s.readBy!!.labelRes()))
-                                        else -> stringResource(R.string.smart_read_by_rules)
-                                    },
-                                    Modifier.weight(1f), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                )
-                                Button(onClick = { vm.understand(names, sep) }, enabled = s.text.isNotBlank(), modifier = Modifier.testTag("smart_understand")) {
-                                    Text("✨ " + stringResource(if (fixing) R.string.smart_fix_apply else R.string.smart_understand))
-                                }
-                            }
-                        }
-                        if (!s.aiAvailable && !s.working) {
-                            TextButton(onClick = onAiSettings, contentPadding = androidx.compose.foundation.layout.PaddingValues(0.dp)) {
-                                Text(stringResource(R.string.smart_setup_ai))
-                            }
-                        }
-                    }
-                }
-            }
             if (!fixing) item { AiDownloadCard(width.padding(horizontal = 16.dp, vertical = 6.dp)) }
             if (s.savedIds.isEmpty() && !fixing) {
                 items(s.chat, key = { "chat${it.id}" }) { turn ->
                     ChatBubbles(turn, names, last = turn == s.chat.last() && !s.working, onFill = vm::setText, onAsk = { vm.ask(it, names, sep) }, onDecide = vm::decide, onOpenTx = onOpenTx, onAiSettings = onAiSettings, modifier = width.animateItem())
                 }
-                item(key = "input") { askInWords() }
+                if (docked && s.chat.isEmpty()) item {
+                    Text(stringResource(R.string.smart_intro), width.padding(24.dp), style = MaterialTheme.typography.bodyLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                }
+                if (!docked) item(key = "input") { askInWords() }
             }
             if (s.savedIds.isEmpty() && s.drafts.isNotEmpty()) item {
                 LabeledDivider(

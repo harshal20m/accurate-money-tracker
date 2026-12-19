@@ -990,6 +990,19 @@
         <item>Move your savings to another account on the day you\'re paid, not at the end of the month.</item>
         <item>Look at your three biggest expenses each month. Could one have been smaller?</item>
     </string-array>
+    <string name="chat_period_named">in %1$s</string>
+    <string name="fact_source">From your entries</string>
+    <string name="model_choose">Choose your assistant</string>
+    <string name="model_accurate">Accurate AI</string>
+    <string name="model_accurate_hint">For strong phones. Understands you better and answers questions about your money in its own words. Takes a few seconds longer.</string>
+    <string name="model_standard">Standard AI</string>
+    <string name="model_standard_hint">Small and quick, for most phones. Good for adding entries, commands and short chats. The app answers most money questions itself.</string>
+    <string name="model_light">Light AI</string>
+    <string name="model_light_hint">For phones with little memory. Very simple answers only.</string>
+    <string name="model_download">Download: %1$s (%2$s)</string>
+    <string name="model_ram">Needs a phone with %1$s of memory (RAM). Yours has %2$s</string>
+    <string name="model_storage">Needs %1$s of free storage. You have %2$s</string>
+    <string name="smart_hint_chat">Ask, tell or add something</string>
     <string name="chat_new">New chat</string>
     <string name="onboarding_ai_title">Meet your AI assistant</string>
     <string name="onboarding_ai_body">It\'s the best part of this app, so do try it. It needs one download, and then works without internet.</string>
@@ -1176,10 +1189,7 @@
     <string name="ai_always_on">Always on</string>
     <string name="ai_local">Qwen on this phone</string>
     <string name="ai_local_hint">Runs on this phone (%1$s RAM), also without internet. Nothing you write leaves it. You can delete it any time.</string>
-    <string name="ai_model_meta">%1$s · needs %2$s RAM</string>
     <string name="ai_model_installed">Downloaded</string>
-    <string name="ai_model_low_ram">Not enough RAM</string>
-    <string name="ai_model_low_storage">Not enough storage</string>
     <string name="ai_download">Download</string>
     <string name="ai_downloading">Downloading %1$s of %2$s</string>
     <string name="ai_download_waiting">Waiting for Wi-Fi…</string>

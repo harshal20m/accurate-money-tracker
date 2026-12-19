@@ -25,6 +25,13 @@ object Periods {
         return DateRange(start, start.plusMonths(1).minusDays(1))
     }
 
+    /** The latest [month] (1-12) that has begun by [today]. */
+    fun namedMonth(month: Int, today: LocalDate, startDay: Int): DateRange {
+        val s = startDay.coerceIn(1, MAX_MONTH_START_DAY)
+        val start = LocalDate.of(today.year, month, s)
+        return monthContaining(if (start.isAfter(today)) start.minusYears(1) else start, s)
+    }
+
     fun weekContaining(date: LocalDate, firstDayOfWeek: DayOfWeek): DateRange {
         val start = date.with(TemporalAdjusters.previousOrSame(firstDayOfWeek))
         return DateRange(start, start.plusDays(6))

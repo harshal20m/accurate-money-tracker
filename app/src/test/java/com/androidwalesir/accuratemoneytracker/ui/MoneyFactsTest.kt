@@ -122,6 +122,8 @@ class MoneyFactsTest {
 
     @Test fun biggestMostAndLastTime() {
         assertEquals(listOf("Amazon", "Swiggy", "Starbucks"), ask("what was my biggest expense this month?").one<Fact.Biggest>().rows.map { it.tx.merchant })
+        assertEquals("Croma", ask("biggest expense in november?").one<Fact.Biggest>().rows.first().tx.merchant)
+        assertEquals("Amazon", ask("which shop gets most of my cash?").one<Fact.Top>().items.first().first.name)
         assertEquals("Croma", ask("biggest expense last month?").one<Fact.Biggest>().rows.first().tx.merchant)
         assertEquals(listOf("Shopping" to rs(2000), "Food" to rs(500)), ask("where did my money go?").one<Fact.Top>().items.map { it.first.name to it.second })
         assertEquals("Starbucks", ask("when did I last spend on food?").one<Fact.LastTime>().row.tx.merchant)

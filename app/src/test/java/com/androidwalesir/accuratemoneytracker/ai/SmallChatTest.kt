@@ -72,4 +72,13 @@ class SmallChatTest {
         assertTrue(SmallChat.tidy(long)!!.endsWith("fine."))
         assertFalse(SmallChat.loops("You can cook rice, then add the vegetables, then add salt and serve it hot."))
     }
+
+    @Test fun answersFromFactsAreShownOnlyWhenTheyAgree() = runBlocking {
+        val facts = listOf("Budget: 5000 INR, 2150 INR left for 13 days.")
+        suspend fun said(reply: String, ok: Boolean) = SmallChat { asked += it; reply }.fromFacts("how much is left?", facts) { ok }
+        assertEquals("You have 2150 INR left.", said("You have 2150 INR left.", true))
+        assertTrue(facts.single() in asked.last().system && !asked.last().creative)
+        assertNull(said("You have 2150 INR left.", false))
+        assertNull("the model failed: the app answers itself", SmallChat { throw IOException("down") }.fromFacts("how much is left?", facts) { true })
+    }
 }

@@ -35,8 +35,8 @@ import kotlinx.coroutines.flow.stateIn
 @HiltViewModel
 class AiDownloadViewModel @Inject constructor(private val store: LocalModelStore) : ViewModel() {
     val state = store.progress().stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), null)
-    fun useMobileData() = store.download(LocalModel.RECOMMENDED, anyNetwork = true)
-    fun retry() = store.download(LocalModel.RECOMMENDED)
+    fun useMobileData(m: LocalModel) = store.download(m, anyNetwork = true)
+    fun retry(m: LocalModel) = store.download(m)
 }
 
 /** How far the AI model's download is. Draws nothing when none is running. */
@@ -54,13 +54,13 @@ fun AiDownloadCard(modifier: Modifier = Modifier, vm: AiDownloadViewModel = hilt
                     Text(stringResource(R.string.ai_downloading, size(s.done), size(s.total)), style = MaterialTheme.typography.bodySmall)
                     LinearProgressIndicator(progress = { if (s.total > 0) s.done.toFloat() / s.total else 0f }, modifier = Modifier.fillMaxWidth())
                 }
-                DownloadState.Waiting -> {
+                is DownloadState.Waiting -> {
                     Text(stringResource(R.string.ai_card_waiting), style = MaterialTheme.typography.bodySmall)
-                    TextButton(onClick = vm::useMobileData, modifier = Modifier.testTag("ai_mobile_data")) { Text(stringResource(R.string.ai_use_mobile, size(LocalModel.RECOMMENDED.sizeBytes))) }
+                    TextButton(onClick = { vm.useMobileData(s.model) }, modifier = Modifier.testTag("ai_mobile_data")) { Text(stringResource(R.string.ai_use_mobile, size(s.model.sizeBytes))) }
                 }
-                DownloadState.Failed -> {
+                is DownloadState.Failed -> {
                     Text(stringResource(R.string.ai_download_failed), style = MaterialTheme.typography.bodySmall)
-                    TextButton(onClick = vm::retry) { Text(stringResource(R.string.ai_retry)) }
+                    TextButton(onClick = { vm.retry(s.model) }) { Text(stringResource(R.string.ai_retry)) }
                 }
             }
         }

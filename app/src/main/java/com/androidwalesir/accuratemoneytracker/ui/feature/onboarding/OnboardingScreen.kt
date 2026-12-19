@@ -1,5 +1,10 @@
 package com.androidwalesir.accuratemoneytracker.ui.feature.onboarding
 
+import com.androidwalesir.accuratemoneytracker.ui.feature.ai.title
+import com.androidwalesir.accuratemoneytracker.ui.feature.ai.ModelDetails
+import androidx.compose.material3.Surface
+import androidx.compose.material3.RadioButton
+import androidx.compose.foundation.selection.selectable
 import com.androidwalesir.accuratemoneytracker.ai.LocalModelStore
 import com.androidwalesir.accuratemoneytracker.ai.LocalModel
 import androidx.compose.ui.semantics.Role
@@ -85,7 +90,7 @@ fun OnboardingScreen(vm: OnboardingViewModel = hiltViewModel()) {
                 } else if (s.step == OnboardingUiState.AI_STEP - 1 && s.editingAccount) {
                     Button(onClick = { vm.accountChosen(true, decimalSeparator, defaultName) }) { Text(stringResource(R.string.action_continue)) }
                 } else if (s.step == OnboardingUiState.AI_STEP) {
-                    val later = !s.aiInstalled && s.aiProblem == null
+                    val later = !s.aiInstalled && s.aiModels.any { it !in s.aiProblems }
                     TextButton(onClick = { vm.finish(decimalSeparator, defaultName) }, enabled = !s.saving, modifier = Modifier.testTag("onboarding_ai_later")) {
                         Text(stringResource(if (later) R.string.onboarding_ai_later else R.string.onboarding_finish))
                     }
@@ -109,7 +114,7 @@ fun OnboardingScreen(vm: OnboardingViewModel = hiltViewModel()) {
                 when (s.step) {
                     0 -> LanguageRegionStep(s, onLanguage = { dialog = "language" }, onRegion = { dialog = "region" })
                     1 -> CurrencyStep(s, onChange = { dialog = "currency" })
-                    OnboardingUiState.AI_STEP -> AiStep(s, onMobileData = vm::setMobileData, onDownload = { vm.downloadAi(decimalSeparator, defaultName) })
+                    OnboardingUiState.AI_STEP -> AiStep(s, onChoose = vm::chooseModel, onMobileData = vm::setMobileData, onDownload = { vm.downloadAi(decimalSeparator, defaultName) })
                     else -> AccountStep(
                         s,
                         defaultName = defaultName,
@@ -168,8 +173,8 @@ private fun CurrencyStep(s: OnboardingUiState, onChange: () -> Unit) {
 
 /** The assistant: what it does, and one big button. The download runs in the background. */
 @Composable
-private fun AiStep(s: OnboardingUiState, onMobileData: (Boolean) -> Unit, onDownload: () -> Unit) {
-    val size = android.text.format.Formatter.formatShortFileSize(androidx.compose.ui.platform.LocalContext.current, LocalModel.RECOMMENDED.sizeBytes)
+private fun AiStep(s: OnboardingUiState, onChoose: (LocalModel) -> Unit, onMobileData: (Boolean) -> Unit, onDownload: () -> Unit) {
+    val size = android.text.format.Formatter.formatShortFileSize(androidx.compose.ui.platform.LocalContext.current, s.aiModel.sizeBytes)
     Title("✨ " + stringResource(R.string.onboarding_ai_title), stringResource(R.string.onboarding_ai_body))
     AppCard(Modifier.fillMaxWidth()) {
         Column(Modifier.padding(20.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
@@ -180,8 +185,11 @@ private fun AiStep(s: OnboardingUiState, onMobileData: (Boolean) -> Unit, onDown
     }
     when {
         s.aiInstalled -> Text(stringResource(R.string.onboarding_ai_ready), style = MaterialTheme.typography.titleMedium)
-        s.aiProblem != null -> Text(stringResource(if (s.aiProblem == LocalModelStore.Problem.RAM) R.string.onboarding_ai_no_ram else R.string.onboarding_ai_no_space))
+        s.aiModels.all { it in s.aiProblems } ->
+            Text(stringResource(if (s.aiProblems.values.any { it == LocalModelStore.Problem.STORAGE }) R.string.onboarding_ai_no_space else R.string.onboarding_ai_no_ram))
         else -> {
+            Text(stringResource(R.string.model_choose), style = MaterialTheme.typography.titleMedium)
+            s.aiModels.forEach { m -> ModelChoice(m, s, selected = m == s.aiModel) { onChoose(m) } }
             Button(onClick = onDownload, enabled = !s.saving, modifier = Modifier.fillMaxWidth().testTag("onboarding_ai_download")) {
                 Text(stringResource(R.string.onboarding_ai_download, size))
             }
@@ -192,6 +200,28 @@ private fun AiStep(s: OnboardingUiState, onMobileData: (Boolean) -> Unit, onDown
             ) {
                 Text(stringResource(R.string.onboarding_ai_mobile), Modifier.weight(1f))
                 Switch(s.mobileData, null)
+            }
+        }
+    }
+}
+
+/** One model to pick: what it's good for and whether this phone can run it. */
+@Composable
+private fun ModelChoice(m: LocalModel, s: OnboardingUiState, selected: Boolean, onClick: () -> Unit) {
+    val problem = s.aiProblems[m]
+    Surface(
+        shape = MaterialTheme.shapes.large,
+        color = if (selected) MaterialTheme.colorScheme.secondaryContainer else MaterialTheme.colorScheme.surfaceContainer,
+        modifier = Modifier.fillMaxWidth().testTag("onboarding_model_${m.id}").selectable(selected, enabled = problem == null, role = Role.RadioButton, onClick = onClick),
+    ) {
+        Row(Modifier.padding(16.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+            RadioButton(selected, null, enabled = problem == null)
+            Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                Text(
+                    stringResource(m.title()) + if (m == LocalModel.recommended(s.ram)) " · " + stringResource(R.string.ai_recommended) else "",
+                    style = MaterialTheme.typography.titleMedium,
+                )
+                ModelDetails(m, s.ram, s.freeSpace, problem, installed = false)
             }
         }
     }

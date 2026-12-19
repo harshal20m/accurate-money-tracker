@@ -10,7 +10,7 @@ object CategoryKeywords {
         "restaurants" to listOf("lunch", "dinner", "breakfast", "brunch", "restaurant", "meal", "dosa", "pizza", "burger", "biryani", "thali"),
         "coffee" to listOf("coffee", "tea", "chai", "cafe", "starbucks", "latte", "cappuccino"),
         "food_delivery" to listOf("swiggy", "zomato", "doordash", "ubereats", "delivery"),
-        "food" to listOf("food", "snacks", "snack", "sweets", "icecream"),
+        "food" to listOf("food", "eating", "snacks", "snack", "sweets", "icecream"),
         "fuel" to listOf("fuel", "petrol", "diesel", "gas", "cng"),
         "taxi" to listOf("uber", "ola", "lyft", "taxi", "cab", "rapido", "auto", "rickshaw"),
         "public_transport" to listOf("metro", "bus", "train", "subway", "tram"),

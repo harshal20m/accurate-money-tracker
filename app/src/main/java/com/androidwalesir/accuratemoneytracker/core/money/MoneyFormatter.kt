@@ -12,6 +12,8 @@ import android.icu.util.Currency as IcuCurrency
  * (en-IN -> ₹1,00,000.00, de-DE -> 1.000,00 €). Never hand-build currency strings.
  */
 class MoneyFormatter(private val locale: Locale, private val hidden: Boolean = false) {
+    /** "Hide amounts" is on: texts that hold figures of their own mustn't be shown either. */
+    val hidesAmounts: Boolean get() = hidden
 
     private val uLocale = ULocale.forLocale(locale)
 

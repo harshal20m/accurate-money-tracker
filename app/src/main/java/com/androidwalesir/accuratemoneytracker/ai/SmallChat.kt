@@ -28,6 +28,17 @@ class SmallChat(private val complete: suspend (AiRequest) -> String) {
         return reply(text, history)?.let(Answer::Say)
     }
 
+    /**
+     * The user's question answered from [facts], the few things the app looked up for it. Few on purpose: with the whole
+     * month's data even the 2B model mixes things up, and talks about money when asked about cricket.
+     * [agrees] compares the answer with the facts; null when there is no answer that does.
+     */
+    suspend fun fromFacts(text: String, facts: List<String>, agrees: (String) -> Boolean): String? {
+        val system = FACTS_SYSTEM.replace("{facts}", facts.joinToString("\n") { "- $it" })
+        val said = tidy(ask(AiRequest(system, text.take(300).trim(), NO_SCHEMA, 100, conversation = true)) ?: return null) ?: return null
+        return said.takeIf { !loops(it) && agrees(it) }?.let { AiTasks.chatText(it, text + " " + facts.joinToString(" ")) }
+    }
+
     private suspend fun intent(text: String): Intent? {
         val raw = ask(AiRequest(INTENT_SYSTEM, text.take(200), NO_SCHEMA, 8, conversation = true, history = EXAMPLES)) ?: return null
         val word = raw.trim().uppercase().takeWhile { it in 'A'..'Z' }
@@ -63,6 +74,9 @@ class SmallChat(private val complete: suspend (AiRequest) -> String) {
 
         private const val SYSTEM = "You are a helpful, friendly assistant chatting with the user on their phone. Answer their last message directly and " +
             "concretely in one to three short sentences, without lists. Use what they told you earlier in the chat."
+
+        private const val FACTS_SYSTEM = "You are the friendly assistant in an expense tracker app. These facts were just looked up in the user's entries and are exact:\n{facts}\n\n" +
+            "Answer the user's question from these facts in one to three short sentences, in the user's language. Start with the direct answer. Copy amounts exactly and don't calculate new ones."
 
         private const val INTENT_SYSTEM = "Classify the user's message for an expense tracker app. Answer with one word only:\n" +
             "DELETE - remove an entry\nCHANGE - correct an entry\nTOTAL - ask how much was spent or earned\nSHOW - list entries\n" +

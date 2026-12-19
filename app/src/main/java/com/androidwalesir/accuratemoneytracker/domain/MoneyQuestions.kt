@@ -15,8 +15,8 @@ import java.time.temporal.ChronoUnit
 object MoneyQuestions {
     enum class Kind { COMPARE, BIGGEST, MOST, AVERAGE, LAST_TIME, BUDGET, BILLS, LOANS, AFFORD, ADVICE, OVERVIEW }
 
-    /** [words]: what's left of the question and may name a category, a shop or something in the notes; [on] surely does ("on biscuits"). */
-    data class Question(val kind: Kind, val period: SmallTalk.Period?, val words: List<String>, val amount: BigDecimal? = null, val on: String? = null)
+    /** [words]: what's left of the question and may name a category, a shop or something in the notes; [on] surely does ("on biscuits"). [shops]: by shop, not by category. */
+    data class Question(val kind: Kind, val period: SmallTalk.Period?, val words: List<String>, val amount: BigDecimal? = null, val on: String? = null, val shops: Boolean = false)
 
     /** [isTopic] says whether a word names a category, so "more on food than last month" counts as a money question. */
     fun read(text: String, isTopic: (String) -> Boolean = { false }): Question? {
@@ -31,8 +31,8 @@ object MoneyQuestions {
             LOANS.containsMatchIn(t) && MINE.containsMatchIn(t) -> Kind.LOANS
             BILLS.containsMatchIn(t) && WHEN_DUE.containsMatchIn(t) -> Kind.BILLS
             "budget" in t && BUDGET_STATE.containsMatchIn(t) && !MAKE_BUDGET.containsMatchIn(t) -> Kind.BUDGET
-            about && COMPARE.containsMatchIn(t) && BEFORE.containsMatchIn(t) -> Kind.COMPARE
-            money && BIGGEST.containsMatchIn(t) -> Kind.BIGGEST
+            about && (COMPARE.containsMatchIn(t) && BEFORE.containsMatchIn(t) || TREND.containsMatchIn(t)) -> Kind.COMPARE
+            money && BIGGEST.containsMatchIn(t) || COSTLY_THINGS.containsMatchIn(t) -> Kind.BIGGEST
             WHERE_GOES.containsMatchIn(t) || money && MOST.containsMatchIn(t) -> Kind.MOST
             about && LAST_TIME.containsMatchIn(t) -> Kind.LAST_TIME
             about && AVERAGE.containsMatchIn(t) -> Kind.AVERAGE
@@ -44,7 +44,7 @@ object MoneyQuestions {
         // A number in any other question means it is about something else, or an entry.
         if (kind != Kind.AFFORD && amount != null) return null
         val on = ON.findAll(t).map { it.groupValues[1] }.lastOrNull { it in words }
-        return Question(kind, SmallTalk.periodOrNull(t), words, amount, on)
+        return Question(kind, SmallTalk.periodOrNull(t), words, amount, on, SHOPS.containsMatchIn(t))
     }
 
     /** "What about food?", "and this week?" after an answered question. */
@@ -54,27 +54,30 @@ object MoneyQuestions {
     }
 
     private val COMMAND = Regex("^(set|change|make|delete|remove|add|update|remind|create|undo)\\b")
-    private val ASKS = Regex("\\?|\\b(kya|kitn\\w*|kisko|kaun|kab|kaha|kahan|kyu|kyun|kaise)\\b|^(so |and |ok |hey |please )?(what|which|who|when|where|why|how|did|do|does|am|is|are|was|have|can|could|should|show|tell|give|compare|analy[sz]e|summari[sz]e|check|any|help|kya|kitn\\w*|kis\\w*|kaun|kab|kaha\\w*|kaise|mera|meri|mere|mujhe|maine|sabse)\\b")
-    private val MONEY = Regex("\\b(spen[dt]\\w*|expens\\w*|paid|pay|payments?|cost\\w*|money|purchases?|buy|bought|entry|kharch\\w*|kharid\\w*|pais[ae])\\b")
+    private val ASKS = Regex("\\?|\\b(kya|kitn\\w*|kisko|kaun\\w*|kab|kaha|kahan|kyu|kyun|kaise)\\b|^(so |and |ok |hey |please )?(what|which|who|when|where|why|how|did|do|does|am|is|has|i keep|paise bach\\w*|are|was|have|can|could|should|show|tell|give|compare|analy[sz]e|summari[sz]e|check|any|help|kya|kitn\\w*|kis\\w*|kaun|kab|kaha\\w*|kaise|mera|meri|mere|mujhe|maine|sabse)\\b")
+    private val MONEY = Regex("\\b(spen[dt]\\w*|expenses?|expenditure|cash|salary|eating out|uda\\w+|paid|pay|payments?|cost\\w*|money|purchases?|buy|bought|entry|kharch\\w*|kharid\\w*|pais[ae])\\b")
     private val MINE = Regex("\\b(who|whom|my|me|i|anyone|anybody|kis\\w*|kaun|mera|mere|mujhe|maine)\\b")
-    private val AFFORD = Regex("\\bafford\\b|(?<!how )(?<!where )\\b(can|could|should) i (buy|spend)\\b|\\b(kharid|le) sakt[aei]\\b")
-    private val LOANS = Regex("\\b(owes?|owed|lent|borrowed|udha+r)\\b")
-    private val BILLS = Regex("\\b(bills?|subscriptions?|emis?)\\b|\\bupcoming payments?\\b")
-    private val WHEN_DUE = Regex("\\b(due|upcoming|next|pending|coming|left|when|any|kab|which|what are|show)\\b")
-    private val BUDGET_STATE = Regex("\\b(left|remaining|over|within|status|doing|much|cross\\w*|exceed\\w*|track|what'?s|what is|bach\\w*|kitn\\w*|worry)\\b")
+    private val AFFORD = Regex("\\bafford\\b|(?<!how )(?<!where )\\b(can|could|should) i (buy|spend)\\b|\\b(kharid|le) sakt[aei]\\b|\\bis an? .{2,30} for \\d[\\d,]* (ok|okay|fine|possible|too much)\\b")
+    private val LOANS = Regex("\\b(owes?|owed|lent|borrowed|udha+r)\\b|\\b(return(ed)?|gave|pay|paid) (me |my )?(back|money|cash)\\b")
+    private val BILLS = Regex("\\b(bills?|subscriptions?|emis?)\\b|\\bupcoming payments?\\b|\\b(need|have) to pay\\b")
+    private val WHEN_DUE = Regex("\\b(due|upcoming|next|pending|coming|left|when|any|kab|which|kaun\\w*|what are|show|soon)\\b")
+    private val BUDGET_STATE = Regex("\\b(left|remaining|over|within|status|doing|much|cross\\w*|exceed\\w*|track|tight|what'?s|what is|bach\\w*|kitn\\w*|worry)\\b")
     private val MAKE_BUDGET = Regex("\\b(make|create|plan|start|should (my|a|the))\\b")
     private val COMPARE = Regex("\\b(than|compare[ds]?|comparison|versus|vs|more or less)\\b|\\bse (zyada|jyada|kam)\\b")
+    private val TREND = Regex("\\b(gone|going|went|go) (up|down)\\b|\\b(increased|decreased|risen|dropped)\\b|\\bis (mahine|hafte) (zyada|jyada|kam)\\b")
+    private val SHOPS = Regex("\\b(which|what|kis|kaunsi?) (shops?|stores?|merchants?|dukaa?n)\\b")
+    private val COSTLY_THINGS = Regex("\\b(costliest|priciest|most expensive) (stuff|things?|items?|buys?)\\b")
     private val BEFORE = Regex("\\b(last|previous|before|usual|normal|months?|weeks?|pichh?l\\w*|pehle)\\b")
-    private val BIGGEST = Regex("\\b(biggest|largest|highest|most expensive|costliest|sabse (bad[aei]?|meh?n?g[aei]))\\b")
-    private val MOST = Regex("\\b(most|top|sabse (zyada|jyada))\\b")
+    private val BIGGEST = Regex("\\b(biggest|largest|highest|most expensive|costliest|priciest|sabse (bad[aei]?|meh?n?g[aei]))\\b")
+    private val MOST = Regex("\\b(most|top|eats? up|eating up|sabse (zyada|jyada))\\b")
     private val WHERE_GOES = Regex("\\bwhere (did|does|do|is|has|am) (all )?(my|the|i|all) (money|pais\\w*|spend\\w*)\\b|\\bpais[ae] kaha\\w*\\b")
     private val LAST_TIME = Regex("\\bwhen did i\\b|\\blast time\\b|\\bwhen was (my|the) last\\b|\\b(aakhri|akhri|last) baar\\b|\\bkab\\b")
     private val AVERAGE = Regex("\\b(averages?|per day|usually|normally|typically)\\b")
     private val ADVICE = Regex(
         "\\b(how (can|do|should|could) i|where (can|could|should) i|tips?|advice|help me|ideas?|suggest\\w*|kaise)\\b.*\\b(sav(e|ing)|cut|spend(ing)? less|reduce|spending|expenses|kharch\\w*|bacha\\w*)\\b|" +
-            "\\bwhy\\b.*\\b(spen[dt]\\w*|expens\\w*|money|kharch\\w*)\\b|\\bkharch\\w*\\b.*\\b(kyu\\w*|kyo\\w*)\\b|\\b(am i|i'?m) (wasting|overspending|spending too much)\\b"
+            "\\bwhy\\b.*\\b(spen[dt]\\w*|expens\\w*|money|kharch\\w*)\\b|\\bkharch\\w*\\b.*\\b(kyu\\w*|kyo\\w*)\\b|\\brunning out of (money|cash)\\b|\\bpais\\w* (kaise )?bacha\\w*\\b|\\b(am i|i'?m) (wasting|overspending|spending too much)\\b"
     )
-    private val OVERVIEW = Regex("\\bhow am i doing\\b|\\b(analy[sz]e|summari[sz]e|summary|overview|review) (of )?(my|this)\\b|\\bhow(('?s| is| are)) my (spending|finances|month|expenses|money)\\b")
+    private val OVERVIEW = Regex("\\bhow am i doing\\b|\\b(money|spending|expense|monthly) (report|summary|overview)\\b|\\b(analy[sz]e|summari[sz]e|summary|overview|review) (of )?(my|this)\\b|\\bhow(('?s| is| are)) my (spending|finances|month|expenses|money)\\b")
     private val ON = Regex("\\b(?:on|for|from|at)\\s+(?:my\\s+|the\\s+)?(\\p{L}{3,})")
     private val NOT_MONEY = Regex("\\b\\d+ (days?|weeks?|months?|years?)\\b")
     private val AMOUNT = Regex("\\d[\\d,]*(?:\\.\\d{1,3})?")
@@ -86,7 +89,8 @@ object MoneyQuestions {
             "status bill bills due upcoming next pending coming any owe owes owed lent borrowed afford save saving tips tip advice help ideas idea suggest reduce cut wasting overspending too high " +
             "doing analyse analyze summarise summarize summary overview review finances you your mine about please just there been into out get got " +
             "kya kitna kitne kitni kis kisko kisne kaun kab kaha kahan kaise mera meri mere mujhe maine sabse zyada jyada kam bada badi pichle pichla mahine mahina hafte hafta aaj kal kharch kharcha kharche kiya " +
-            "paisa paise tha thi hai kyu kyun itna raha rahe rha kar karu karun baar aakhri akhri bacha bache bachau bachaye hua mein usually subscription subscriptions emi emis udhar udhaar order ordered while now everything all really some"
+            "paisa paise tha thi hai kyu kyun itna raha rahe rha kar karu karun baar aakhri akhri bacha bache bachau bachaye hua mein usually subscription subscriptions emi emis udhar udhaar order ordered while now everything all really some shop shops store stores merchant gets goes gone going keep running change report quick tarika batao lately soon need thing things stuff item items " +
+            "january february march april may june july august september october november december costliest priciest increased decreased dropped risen"
         ).split(" ").toSet()
 }
 

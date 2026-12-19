@@ -18,6 +18,8 @@ object SmallTalk {
         data object ThisMonth : Period
         data object LastMonth : Period
         data class LastDays(val days: Int) : Period
+        /** "in november": the latest one, 1-12. */
+        data class Month(val month: Int) : Period
     }
 
     sealed interface Talk {
@@ -55,7 +57,11 @@ object SmallTalk {
 
     private fun period(t: String): Period = periodOrNull(t) ?: Period.ThisMonth
 
-    internal fun periodOrNull(t: String): Period? = when {
+    private val MONTHS = listOf("january", "february", "march", "april", "may", "june", "july", "august", "september", "october", "november", "december")
+    /** "may" and "march" are also ordinary words, so they need a word like "in" before them. */
+    private val NAMED_MONTH = Regex("\\b(?:in|from|of|for|during) (${MONTHS.joinToString("|")})\\b|\\b(${(MONTHS - "may" - "march").joinToString("|")})\\b")
+
+    internal fun periodOrNull(t: String): Period? = NAMED_MONTH.find(t)?.let { Period.Month(MONTHS.indexOf(it.value.substringAfterLast(' ')) + 1) } ?: when {
         "yesterday" in t || Regex("\\bkal\\b").containsMatchIn(t) -> Period.Yesterday
         Regex("\\b(pichh?le|last) haft[ea]\\b").containsMatchIn(t) -> Period.LastWeek
         Regex("\\b(pichh?le|last) mah?in[ea]\\b").containsMatchIn(t) -> Period.LastMonth
@@ -93,7 +99,7 @@ object SmallTalk {
     private val SPENDING = Regex("\\b(spen[dt]\\w*|expens\\w*|paid|pay|cost)\\b")
     private val INCOME = Regex("\\b(earn\\w*|income|received)\\b")
     private val TOPIC = Regex("\\b(?:on|for)\\s+(?:my\\s+|the\\s+)?([a-z]{3,})")
-    private val NOT_TOPICS = setOf("today", "yesterday", "this", "last", "the", "week", "month", "far", "now", "everything", "average")
+    private val NOT_TOPICS = setOf("today", "yesterday", "this", "last", "the", "week", "month", "far", "now", "everything", "average") + MONTHS
     private val LAST_DAYS = Regex("\\b(?:last|past) (\\d{1,3}) days\\b")
 
     /** Numbers that aren't amounts: "25 years", "3rd", "7 pm", "10:30". */

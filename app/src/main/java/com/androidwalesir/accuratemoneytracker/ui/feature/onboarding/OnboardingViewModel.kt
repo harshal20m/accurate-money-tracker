@@ -36,7 +36,11 @@ data class OnboardingUiState(
     /** Set on the account step: false = keep the accounts that exist (setup run again). */
     val createAccount: Boolean = true,
     val aiInstalled: Boolean = false,
-    val aiProblem: LocalModelStore.Problem? = null,
+    val aiModels: List<LocalModel> = emptyList(),
+    val aiModel: LocalModel = LocalModel.BETTER,
+    val aiProblems: Map<LocalModel, LocalModelStore.Problem> = emptyMap(),
+    val ram: Long = 0,
+    val freeSpace: Long = 0,
     val mobileData: Boolean = false,
 ) {
     companion object { const val STEPS = 4; const val AI_STEP = 3 }
@@ -66,7 +70,12 @@ class OnboardingViewModel @Inject constructor(
                 draft = AccountDraft(currency = currency),
                 existingAccounts = accounts.count(),
                 aiInstalled = models.isInstalled(p.ai.localModel),
-                aiProblem = models.problem(LocalModel.RECOMMENDED),
+                ram = models.totalRam(),
+                freeSpace = models.freeSpace(),
+                aiModels = LocalModel.offered(models.totalRam()),
+                aiProblems = LocalModel.entries.mapNotNull { m -> models.problem(m)?.let { m to it } }.toMap(),
+                // Suggest one that can really be downloaded, if there is any.
+                aiModel = listOf(LocalModel.recommended(models.totalRam()), LocalModel.BETTER, LocalModel.LIGHT).let { l -> l.firstOrNull { models.problem(it) == null } ?: l.first() },
             )
         }
     }
@@ -95,12 +104,13 @@ class OnboardingViewModel @Inject constructor(
         _state.update { it.copy(createAccount = createAccount, step = OnboardingUiState.AI_STEP) }
     }
 
+    fun chooseModel(m: LocalModel) = _state.update { it.copy(aiModel = m) }
     fun setMobileData(on: Boolean) = _state.update { it.copy(mobileData = on) }
 
     /** Starts the model's download, which goes on in the background, and finishes setup. */
     fun downloadAi(decimalSeparator: Char, fallbackName: String) {
         if (_state.value.saving) return
-        models.download(LocalModel.RECOMMENDED, anyNetwork = _state.value.mobileData)
+        models.download(_state.value.aiModel, anyNetwork = _state.value.mobileData)
         finish(decimalSeparator, fallbackName)
     }
 

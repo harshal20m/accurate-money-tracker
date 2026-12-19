@@ -1,5 +1,6 @@
 package com.androidwalesir.accuratemoneytracker.ui.feature.ai
 
+import androidx.compose.foundation.selection.selectable
 import androidx.core.net.toUri
 import androidx.compose.foundation.layout.size
 import androidx.compose.material.icons.outlined.Info
@@ -97,6 +98,7 @@ data class AiSettingsUi(
     val installed: Set<String> = emptySet(),
     val problems: Map<LocalModel, LocalModelStore.Problem> = emptyMap(),
     val ram: Long = 0,
+    val freeSpace: Long = 0,
     val keySaved: Boolean = false,
     val testing: AiProviderId? = null,
     val scores: Map<AiProviderId, AiEval.Score> = emptyMap(),
@@ -132,7 +134,7 @@ class AiSettingsViewModel @Inject constructor(
         s.copy(
             installed = (LocalModel.entries.map { it.id } + LocalModel.FILE_ID).filter(store::isInstalled).toSet(),
             problems = LocalModel.entries.mapNotNull { m -> store.problem(m)?.let { m to it } }.toMap(),
-            ram = store.totalRam(),
+            ram = store.totalRam(), freeSpace = store.freeSpace(),
             keySaved = keys.has(),
         )
     }
@@ -245,29 +247,19 @@ fun AiSettingsScreen(onBack: () -> Unit, onPlayground: () -> Unit, vm: AiSetting
             ProviderCard(width, "📦", stringResource(R.string.ai_local), localPill) {
             Text(stringResource(R.string.ai_local_hint, size(s.ram)), width.padding(horizontal = 16.dp), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
             val download = s.download
-            LocalModel.entries.sortedByDescending { it == LocalModel.RECOMMENDED }.forEach { m ->
+            LocalModel.offered(s.ram) { it.id in s.installed }.forEach { m ->
                 val installed = m.id in s.installed
                 val problem = s.problems[m]
                 ListItem(
                     colors = rowColors(),
-                    modifier = width.testTag("ai_model_${m.id}"),
-                    leadingContent = { RadioButton(selected = s.ai.localModel == m.id && installed, onClick = { vm.useModel(m.id) }, enabled = installed) },
-                    headlineContent = { Text(m.displayName + if (m == LocalModel.RECOMMENDED) " · " + stringResource(R.string.ai_recommended) else "") },
-                    supportingContent = {
-                        Text(
-                            stringResource(R.string.ai_model_meta, size(m.sizeBytes), size(m.minRamBytes)) +
-                                when {
-                                    installed -> " · " + stringResource(R.string.ai_model_installed)
-                                    problem == LocalModelStore.Problem.RAM -> " · " + stringResource(R.string.ai_model_low_ram)
-                                    problem == LocalModelStore.Problem.STORAGE -> " · " + stringResource(R.string.ai_model_low_storage)
-                                    else -> ""
-                                },
-                        )
-                    },
+                    modifier = width.testTag("ai_model_${m.id}").selectable(s.ai.localModel == m.id && installed, enabled = installed, role = Role.RadioButton) { vm.useModel(m.id) },
+                    leadingContent = { RadioButton(selected = s.ai.localModel == m.id && installed, onClick = null, enabled = installed) },
+                    headlineContent = { Text(stringResource(m.title()) + if (m == LocalModel.recommended(s.ram)) " · " + stringResource(R.string.ai_recommended) else "") },
+                    supportingContent = { ModelDetails(m, s.ram, s.freeSpace, problem, installed) },
                     trailingContent = {
                         when {
                             installed -> TextButton(onClick = { vm.delete(m.id) }) { Text(stringResource(R.string.action_delete)) }
-                            download == null || download == LocalModelStore.DownloadState.Failed ->
+                            download == null || download is LocalModelStore.DownloadState.Failed ->
                                 TextButton(onClick = { vm.download(m) }, enabled = problem == null, modifier = Modifier.testTag("ai_download_${m.id}")) { Text(stringResource(R.string.ai_download)) }
                         }
                     },
@@ -281,11 +273,11 @@ fun AiSettingsScreen(onBack: () -> Unit, onPlayground: () -> Unit, vm: AiSetting
                     }
                     LinearProgressIndicator(progress = { if (download.total > 0) download.done.toFloat() / download.total else 0f }, modifier = Modifier.fillMaxWidth())
                 }
-                LocalModelStore.DownloadState.Waiting -> Row(width.padding(horizontal = 16.dp), verticalAlignment = Alignment.CenterVertically) {
+                is LocalModelStore.DownloadState.Waiting -> Row(width.padding(horizontal = 16.dp), verticalAlignment = Alignment.CenterVertically) {
                     Text(stringResource(R.string.ai_download_waiting), Modifier.weight(1f))
                     TextButton(onClick = vm::cancelDownload) { Text(stringResource(R.string.action_cancel)) }
                 }
-                LocalModelStore.DownloadState.Failed -> Text(stringResource(R.string.ai_download_failed), width.padding(horizontal = 16.dp), color = MaterialTheme.colorScheme.error)
+                is LocalModelStore.DownloadState.Failed -> Text(stringResource(R.string.ai_download_failed), width.padding(horizontal = 16.dp), color = MaterialTheme.colorScheme.error)
                 null -> {}
             }
             ListItem(

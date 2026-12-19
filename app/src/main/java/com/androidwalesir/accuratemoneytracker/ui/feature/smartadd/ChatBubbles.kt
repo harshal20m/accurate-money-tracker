@@ -1,5 +1,6 @@
 package com.androidwalesir.accuratemoneytracker.ui.feature.smartadd
 
+import com.androidwalesir.accuratemoneytracker.importer.Amounts
 import com.androidwalesir.accuratemoneytracker.domain.MoneyQuestions
 import com.androidwalesir.accuratemoneytracker.ui.theme.incomeColor
 import com.androidwalesir.accuratemoneytracker.ui.navigation.rememberNotificationPermission
@@ -69,15 +70,19 @@ internal fun ChatBubbles(
                 Column(Modifier.padding(horizontal = 14.dp, vertical = 10.dp).semantics { liveRegion = LiveRegionMode.Polite }, verticalArrangement = Arrangement.spacedBy(4.dp)) {
                     Text(replyText(turn.reply, names), style = MaterialTheme.typography.bodyMedium)
                     (turn.reply as? Reply.Facts)?.let { r ->
+                        val lead = ownWords(r.lead)
+                        if (lead != null) Text(
+                            stringResource(R.string.fact_source), Modifier.padding(top = 4.dp), style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.primary,
+                        )
                         r.facts.forEachIndexed { i, fact ->
-                            if (fact is Fact.Tip) TipBox(factText(fact)) else if (i > 0) Text(factText(fact), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                            if (fact is Fact.Tip) TipBox(factText(fact)) else if (i > 0 || lead != null) Text(factText(fact), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
                             when (fact) {
                                 is Fact.Biggest -> fact.rows.forEach { row -> EntryLine(row) { onOpenTx(row.tx.id) } }
                                 is Fact.LastTime -> EntryLine(fact.row) { onOpenTx(fact.row.tx.id) }
                                 else -> {}
                             }
                         }
-                        r.words?.let {
+                        ownWords(r.words)?.let {
                             TipBox(it)
                         }
                     }
@@ -123,7 +128,7 @@ private fun replyText(r: Reply, names: Map<Long, String>): String {
     val f = LocalFormatting.current.money
     return when (r) {
         is Reply.FromAi -> r.text
-        is Reply.Facts -> r.facts.first().let { if (it is Fact.Tip) stringResource(R.string.fact_nothing) else factText(it) }
+        is Reply.Facts -> ownWords(r.lead) ?: r.facts.first().let { if (it is Fact.Tip) stringResource(R.string.fact_nothing) else factText(it) }
         Reply.AskAmount -> stringResource(R.string.chat_ask_amount)
         is Reply.Note -> stringResource(
             when (r.kind) {
@@ -169,6 +174,21 @@ private fun replyText(r: Reply, names: Map<Long, String>): String {
         }
     }
 }
+
+/** A model's text with its "1850 INR" written like everywhere else; nothing while amounts are hidden. */
+@Composable
+private fun ownWords(text: String?): String? {
+    val f = LocalFormatting.current.money
+    if (text == null || f.hidesAmounts) return null
+    return MODEL_AMOUNT.replace(text) { m ->
+        runCatching {
+            val currency = CurrencyCode(m.groupValues[2])
+            f.format(Money(Amounts.toMinor(m.groupValues[1].replace(",", "").toBigDecimal(), currency.minorUnits), currency))
+        }.getOrDefault(m.value)
+    }
+}
+
+private val MODEL_AMOUNT = Regex("(\\d[\\d,]*(?:\\.\\d+)?)\\s+([A-Z]{3})\\b")
 
 @Composable
 private fun TipBox(text: String) = Surface(shape = RoundedCornerShape(14.dp), color = MaterialTheme.colorScheme.tertiaryContainer, modifier = Modifier.padding(top = 4.dp).testTag("chat_tip")) {
@@ -306,6 +326,7 @@ private fun periodText(p: SmallTalk.Period): String = when (p) {
     SmallTalk.Period.ThisMonth -> stringResource(R.string.chat_period_month)
     SmallTalk.Period.LastMonth -> stringResource(R.string.chat_period_last_month)
     is SmallTalk.Period.LastDays -> pluralStringResource(R.plurals.chat_period_days, p.days, p.days)
+    is SmallTalk.Period.Month -> stringResource(R.string.chat_period_named, java.time.Month.of(p.month).getDisplayName(java.time.format.TextStyle.FULL_STANDALONE, LocalFormatting.current.locale))
 }
 
 @ArrayRes

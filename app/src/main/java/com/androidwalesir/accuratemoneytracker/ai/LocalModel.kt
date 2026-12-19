@@ -55,7 +55,7 @@ import kotlin.coroutines.resumeWithException
 
 /**
  * Downloadable on-device models (LiteRT-LM format). Not bundled: the user opts in, sees the size first,
- * downloads on Wi-Fi only and can delete the file at any time. Both are Apache-2.0 models from the
+ * downloads on Wi-Fi unless they allow mobile data, and can delete the file at any time. All are Apache-2.0 models from the
  * litert-community Hugging Face organisation that need no account (Gemma files there are gated).
  */
 enum class LocalModel(
@@ -80,13 +80,27 @@ enum class LocalModel(
         "https://huggingface.co/litert-community/Qwen3.5-0.8B/resolve/main/Qwen3.5-0.8B_mixed48_h1024.litertlm",
         486_539_264L, "61c65dbcaa86461184df1b60a82941c5d3e65fb535411d1b2192ccf222e98b35",
         4_000_000_000L, "Qwen3.5 by Alibaba Cloud (Qwen team), Apache License 2.0. Converted to LiteRT-LM by Google's litert-community.",
+    ),
+    /** For strong phones: answers from the user's data well (measured), where 0.8B mostly doesn't. */
+    ACCURATE(
+        "qwen3.5-2b", "Qwen3.5 2B",
+        "https://huggingface.co/litert-community/Qwen3.5-2B/resolve/main/Qwen3.5-2B_int8.litertlm",
+        2_119_843_840L, "c2438cb9c050220e667366b4beeca4daac56e693b226420674f53fc40f007c49",
+        8_000_000_000L, "Qwen3.5 by Alibaba Cloud (Qwen team), Apache License 2.0. Converted to LiteRT-LM by Google's litert-community.",
     );
 
     companion object {
         fun byId(id: String?): LocalModel? = entries.firstOrNull { it.id == id }
         const val FILE_ID = "file"
-        /** What the app suggests everywhere. */
-        val RECOMMENDED get() = BETTER
+        /** Phones sold with 12 GB report a bit less. With 8 GB the accurate model runs too, but as a choice. */
+        private const val PLENTY_OF_RAM = 10_500_000_000L
+
+        /** What the app suggests on a phone with [ram] bytes in total. */
+        fun recommended(ram: Long) = if (ram >= PLENTY_OF_RAM) ACCURATE else BETTER
+
+        /** The choices on a phone, best first. The light one only where nothing else runs. */
+        fun offered(ram: Long, installed: (LocalModel) -> Boolean = { false }) =
+            listOf(ACCURATE, BETTER, LIGHT).filter { it != LIGHT || ram < BETTER.minRamBytes * 9 / 10 || installed(it) }
     }
 }
 
@@ -108,7 +122,7 @@ class LocalModelStore @Inject constructor(@ApplicationContext private val contex
     /** Why this device can't take the model, or null. Leaves a margin of 200 MB of storage. */
     fun problem(m: LocalModel): Problem? = when {
         totalRam() < m.minRamBytes * 9 / 10 -> Problem.RAM
-        freeSpace() < m.sizeBytes - partFile(m).length() + 200L * 1024 * 1024 -> Problem.STORAGE
+        freeSpace() < m.sizeBytes - partFile(m).length() + SPARE_BYTES -> Problem.STORAGE
         else -> null
     }
 
@@ -118,6 +132,7 @@ class LocalModelStore @Inject constructor(@ApplicationContext private val contex
     fun download(m: LocalModel, anyNetwork: Boolean = false) {
         val request = OneTimeWorkRequestBuilder<ModelDownloadWorker>()
             .setInputData(workDataOf(ModelDownloadWorker.KEY_MODEL to m.id))
+            .addTag(TAG + m.id)
             .setConstraints(Constraints.Builder().setRequiredNetworkType(if (anyNetwork) NetworkType.CONNECTED else NetworkType.UNMETERED).setRequiresStorageNotLow(true).build())
             .build()
         WorkManager.getInstance(context).enqueueUniqueWork(WORK, if (anyNetwork) ExistingWorkPolicy.REPLACE else ExistingWorkPolicy.KEEP, request)
@@ -130,18 +145,21 @@ class LocalModelStore @Inject constructor(@ApplicationContext private val contex
     /** Progress of the running download: (model id, bytes so far, total), or null when none runs. */
     fun progress(): Flow<DownloadState?> = WorkManager.getInstance(context).getWorkInfosForUniqueWorkFlow(WORK).map { infos ->
         val info = infos.firstOrNull() ?: return@map null
+        // Downloads started by an older version carry no tag: there was only one model to suggest then.
+        val model = info.tags.firstNotNullOfOrNull { LocalModel.byId(it.removePrefix(TAG)) } ?: LocalModel.BETTER
         when (info.state) {
-            WorkInfo.State.ENQUEUED, WorkInfo.State.BLOCKED -> DownloadState.Waiting
-            WorkInfo.State.RUNNING -> DownloadState.Running(info.progress.getLong(ModelDownloadWorker.KEY_DONE, 0), info.progress.getLong(ModelDownloadWorker.KEY_TOTAL, 0))
-            WorkInfo.State.FAILED -> DownloadState.Failed
+            WorkInfo.State.ENQUEUED, WorkInfo.State.BLOCKED -> DownloadState.Waiting(model)
+            WorkInfo.State.RUNNING -> DownloadState.Running(model, info.progress.getLong(ModelDownloadWorker.KEY_DONE, 0), info.progress.getLong(ModelDownloadWorker.KEY_TOTAL, 0))
+            WorkInfo.State.FAILED -> DownloadState.Failed(model)
             else -> null
         }
     }
 
     sealed interface DownloadState {
-        data object Waiting : DownloadState
-        data class Running(val done: Long, val total: Long) : DownloadState
-        data object Failed : DownloadState
+        val model: LocalModel
+        data class Waiting(override val model: LocalModel) : DownloadState
+        data class Running(override val model: LocalModel, val done: Long, val total: Long) : DownloadState
+        data class Failed(override val model: LocalModel) : DownloadState
     }
 
     fun delete(id: String?) {
@@ -163,6 +181,9 @@ class LocalModelStore @Inject constructor(@ApplicationContext private val contex
 
     companion object {
         const val WORK = "local_model_download"
+        /** Left free beside the model. */
+        const val SPARE_BYTES = 200L * 1024 * 1024
+        private const val TAG = "model:"
     }
 }
 
@@ -320,6 +341,9 @@ class LiteRtProvider @Inject constructor(
             idleClose = scope.launch { delay(IDLE_MS); release() }
         }
     }
+
+    /** Whether the model in use is the one that answers from the user's data well. */
+    suspend fun isAccurate(): Boolean = prefs.prefs.first().ai.localModel == LocalModel.ACCURATE.id
 
     /** Loads the model ahead of the first answer, which otherwise waits for it. */
     suspend fun warmUp() {
