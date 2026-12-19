@@ -67,4 +67,15 @@ class AssistantTest {
         }
         assertEquals(Answer.Say("I'm well, thanks for asking!"), AiEngine(listOf(provider)).run(AiTasks.assistant("how are you", emptyList(), today, cats))!!.value)
     }
+
+    @Test fun figuresAreOnlyStatedWhenTheUserSharesThem() {
+        val closed = AiTasks.assistant("am I doing ok?", emptyList(), today, cats)
+        assertTrue("You can't see their figures" in closed.request.prompt)
+        val open = AiTasks.assistant("am I doing ok?", emptyList(), today, cats, listOf("Budget: 5000 INR, 2150 INR left, 13 days to go."))
+        assertTrue("2150 INR left" in open.request.prompt && "You can't see" !in open.request.prompt)
+        fun said(t: AiTask<Answer>, reply: String) = t.parse(AiJson.extract("""{"action":"chat","reply":"$reply"}""")!!)
+        assertEquals(Answer.Say("You have ₹2,150 left."), said(open, "You have ₹2,150 left."))
+        assertNull("an invented figure", said(open, "You have ₹3,400 left."))
+        assertNull("it couldn't know", said(closed, "You have ₹2,150 left."))
+    }
 }

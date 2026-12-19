@@ -170,6 +170,7 @@ class AiSettingsViewModel @Inject constructor(
         refreshFiles()
     }
 
+    fun setCloudSeesData(on: Boolean) = viewModelScope.launch { prefs.setAiCloudSeesData(on) }
     fun setCloudEnabled(on: Boolean) = viewModelScope.launch { prefs.setAiCloudEnabled(on && keys.has()) }
 
     fun removeKey() = viewModelScope.launch {
@@ -417,6 +418,13 @@ private fun CloudSection(s: AiSettingsUi, width: Modifier, vm: AiSettingsViewMod
             modifier = width.toggleable(s.ai.cloudEnabled, role = Role.Switch, onValueChange = { on -> if (on) confirm = true else vm.setCloudEnabled(false) }).testTag("ai_cloud"),
             headlineContent = { Text(stringResource(R.string.ai_cloud_use, stringResource(vendorLabel(CloudVendor.of(s.ai.cloudVendor, s.ai.cloudBaseUrl))))) },
             trailingContent = { Switch(s.ai.cloudEnabled, null) },
+        )
+        if (s.ai.cloudEnabled) ListItem(
+            colors = rowColors(),
+            modifier = width.toggleable(s.ai.cloudSeesData, role = Role.Switch, onValueChange = vm::setCloudSeesData).testTag("ai_cloud_data"),
+            headlineContent = { Text(stringResource(R.string.ai_cloud_data)) },
+            supportingContent = { Text(stringResource(R.string.ai_cloud_data_hint)) },
+            trailingContent = { Switch(s.ai.cloudSeesData, null) },
         )
         if (s.ai.cloudEnabled) TestRow(s, AiProviderId.CLOUD, width, vm)
     }

@@ -1,5 +1,6 @@
 package com.androidwalesir.accuratemoneytracker.ui.feature.smartadd
 
+import com.androidwalesir.accuratemoneytracker.domain.MoneyQuestions
 import com.androidwalesir.accuratemoneytracker.ui.theme.incomeColor
 import com.androidwalesir.accuratemoneytracker.ui.navigation.rememberNotificationPermission
 import com.androidwalesir.accuratemoneytracker.ui.feature.settings.reminderTime
@@ -67,6 +68,19 @@ internal fun ChatBubbles(
             ) {
                 Column(Modifier.padding(horizontal = 14.dp, vertical = 10.dp).semantics { liveRegion = LiveRegionMode.Polite }, verticalArrangement = Arrangement.spacedBy(4.dp)) {
                     Text(replyText(turn.reply, names), style = MaterialTheme.typography.bodyMedium)
+                    (turn.reply as? Reply.Facts)?.let { r ->
+                        r.facts.forEachIndexed { i, fact ->
+                            if (fact is Fact.Tip) TipBox(factText(fact)) else if (i > 0) Text(factText(fact), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                            when (fact) {
+                                is Fact.Biggest -> fact.rows.forEach { row -> EntryLine(row) { onOpenTx(row.tx.id) } }
+                                is Fact.LastTime -> EntryLine(fact.row) { onOpenTx(fact.row.tx.id) }
+                                else -> {}
+                            }
+                        }
+                        r.words?.let {
+                            TipBox(it)
+                        }
+                    }
                     (turn.reply as? Reply.Entries)?.rows?.forEach { row -> EntryLine(row) { onOpenTx(row.tx.id) } }
                     if (last && turn.reply is Reply.Confirm) {
                         val askPermission = rememberNotificationPermission()
@@ -95,6 +109,7 @@ internal fun ChatBubbles(
             SuggestionChip(onClick = { onFill(example) }, label = { Text("✏️ $example") }, modifier = Modifier.testTag("chat_chip_example"))
             listOf(
                 R.string.chat_chip_today to R.string.chat_ask_today, R.string.chat_chip_week to R.string.chat_ask_week, R.string.chat_chip_month to R.string.chat_ask_month,
+                R.string.chat_chip_compare to R.string.chat_ask_compare, R.string.chat_chip_save to R.string.chat_ask_save,
             ).forEach { (label, question) ->
                 val q = stringResource(question)
                 if (!q.equals(turn.said, ignoreCase = true)) SuggestionChip(onClick = { onAsk(q) }, label = { Text(stringResource(label)) })
@@ -108,6 +123,7 @@ private fun replyText(r: Reply, names: Map<Long, String>): String {
     val f = LocalFormatting.current.money
     return when (r) {
         is Reply.FromAi -> r.text
+        is Reply.Facts -> r.facts.first().let { if (it is Fact.Tip) stringResource(R.string.fact_nothing) else factText(it) }
         Reply.AskAmount -> stringResource(R.string.chat_ask_amount)
         is Reply.Note -> stringResource(
             when (r.kind) {
@@ -151,6 +167,77 @@ private fun replyText(r: Reply, names: Map<Long, String>): String {
             val left = if (r.unconverted > 0) pluralStringResource(R.plurals.chat_unconverted, r.unconverted, r.unconverted) else null
             listOfNotNull(main, top, left).joinToString(" ")
         }
+    }
+}
+
+@Composable
+private fun TipBox(text: String) = Surface(shape = RoundedCornerShape(14.dp), color = MaterialTheme.colorScheme.tertiaryContainer, modifier = Modifier.padding(top = 4.dp).testTag("chat_tip")) {
+    Text("💡 $text", Modifier.padding(horizontal = 12.dp, vertical = 8.dp), style = MaterialTheme.typography.bodyMedium)
+}
+
+@ArrayRes
+private fun tips(key: String?) = when (key) {
+    "food", "restaurants", "coffee", "food_delivery" -> R.array.tips_food
+    "groceries" -> R.array.tips_groceries
+    "transport", "fuel", "taxi", "public_transport" -> R.array.tips_transport
+    "shopping", "clothing", "electronics", "personal_care", "gifts" -> R.array.tips_shopping
+    "bills", "utilities", "phone_internet" -> R.array.tips_bills
+    "subscriptions", "entertainment" -> R.array.tips_fun
+    "travel" -> R.array.tips_travel
+    else -> R.array.tips_general
+}
+
+@Composable
+private fun factText(x: Fact): String {
+    val f = LocalFormatting.current.money
+    fun label(a: About) = a.icon?.let { "$it ${a.name}".trim() } ?: "“${a.name}”"
+    fun positive(m: Money) = Money(kotlin.math.abs(m.minor), m.currency)
+    return when (x) {
+        is Fact.Compare -> {
+            val diff = Money(Math.subtractExact(x.now.minor, x.before.minor), x.now.currency)
+            val about = x.about?.let { " " + stringResource(R.string.fact_on, label(it)) }.orEmpty()
+            stringResource(
+                when {
+                    diff.minor > 0 -> if (x.week) R.string.fact_more_week else R.string.fact_more_month
+                    diff.minor < 0 -> if (x.week) R.string.fact_less_week else R.string.fact_less_month
+                    else -> if (x.week) R.string.fact_same_week else R.string.fact_same_month
+                },
+                f.format(positive(diff)), about, f.format(x.now), f.format(x.before),
+            )
+        }
+        is Fact.Grew -> stringResource(R.string.fact_grew, label(x.about), f.format(x.by))
+        is Fact.Top -> stringResource(
+            R.string.fact_top, periodText(x.period),
+            x.items.joinToString(", ") { (a, m) -> "${label(a)} ${f.format(m)}" + if (x.total.minor > 0) " (${Math.round(m.minor * 100.0 / x.total.minor)}%)" else "" },
+        )
+        is Fact.Biggest -> pluralStringResource(R.plurals.fact_biggest, x.rows.size, periodText(x.period), x.about?.let { " " + stringResource(R.string.fact_on, label(it)) }.orEmpty())
+        is Fact.Average -> pluralStringResource(R.plurals.fact_average, x.months, f.format(x.perMonth), x.about?.let { " " + stringResource(R.string.fact_on, label(it)) }.orEmpty(), x.months)
+        is Fact.LastTime -> x.about?.let { stringResource(R.string.fact_last_about, label(it), dateLabel(DayKey.toDate(x.row.tx.localDate))) } ?: stringResource(R.string.fact_last, dateLabel(DayKey.toDate(x.row.tx.localDate)))
+        is Fact.Never -> stringResource(R.string.fact_never, label(x.about))
+        is Fact.BudgetLeft -> {
+            val what = x.about?.let { label(it) } ?: stringResource(R.string.chat_budget_overall)
+            pluralStringResource(if (x.left.minor >= 0) R.plurals.fact_budget_left else R.plurals.fact_budget_over, x.days, what, f.format(positive(x.left)), f.format(x.limit), x.days)
+        }
+        is Fact.Bills -> {
+            val items = x.items.map { (name, money, date) -> "$name ${f.format(money)} (${dateLabel(date)})" }.joinToString(", ")
+            stringResource(R.string.fact_bills, items)
+        }
+        is Fact.Loans -> x.items.map { (name, money) -> stringResource(if (money.minor > 0) R.string.fact_owes_you else R.string.fact_you_owe, name, f.format(positive(money))) }.joinToString(" ")
+        is Fact.Have -> stringResource(R.string.fact_have, x.totals.joinToString(" + ") { f.format(it) })
+        is Fact.Afford -> stringResource(
+            if (x.left.minor >= 0) (if (x.budget) R.string.fact_afford_budget else R.string.fact_afford_money) else (if (x.budget) R.string.fact_not_budget else R.string.fact_not_money),
+            f.format(x.amount), f.format(positive(x.left)),
+        )
+        is Fact.Tip -> stringArrayResource(tips(x.key)).let { it[x.variant.mod(it.size)] }
+        is Fact.Nothing -> stringResource(
+            when (x.kind) {
+                MoneyQuestions.Kind.BUDGET -> R.string.fact_no_budget
+                MoneyQuestions.Kind.BILLS -> R.string.fact_no_bills
+                MoneyQuestions.Kind.LOANS -> R.string.fact_no_loans
+                MoneyQuestions.Kind.AVERAGE -> R.string.fact_no_average
+                else -> R.string.fact_nothing
+            },
+        )
     }
 }
 

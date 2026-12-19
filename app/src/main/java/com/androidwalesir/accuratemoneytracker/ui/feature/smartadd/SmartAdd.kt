@@ -1,5 +1,7 @@
 package com.androidwalesir.accuratemoneytracker.ui.feature.smartadd
 
+import com.androidwalesir.accuratemoneytracker.domain.MoneyQuestions
+import com.androidwalesir.accuratemoneytracker.ai.AiProvider
 import com.androidwalesir.accuratemoneytracker.ui.feature.ai.AiDownloadCard
 import com.androidwalesir.accuratemoneytracker.ai.SmallChat
 import com.androidwalesir.accuratemoneytracker.ai.LiteRtProvider
@@ -186,6 +188,8 @@ sealed interface Reply {
         /** What was asked about when it is no category: a shop or a word from the notes. */
         val word: String? = null,
     ) : Reply
+    /** Looked up in the database. [words]: the AI's comment or tip below them. */
+    data class Facts(val facts: List<Fact>, val words: String? = null) : Reply
     data class Balances(val totals: List<Money>, val accounts: Int) : Reply
 }
 
@@ -203,6 +207,8 @@ data class ChatTurn(
     val id: Long, val said: String, val reply: Reply, val nudge: Nudge?,
     /** The question behind a total, so "and last week?" can build on it. */
     val question: SmallTalk.Talk.HowMuch? = null,
+    /** The same for a question answered with facts. */
+    val asked: MoneyQuestions.Question? = null,
 )
 
 data class SmartUi(
@@ -249,6 +255,7 @@ class SmartAddViewModel @Inject constructor(
     private val toasts: ToastCenter,
     private val memory: ChatMemory,
     private val local: LiteRtProvider,
+    private val money: MoneyFacts,
 ) : ViewModel() {
     private val detectionId = savedState.toRoute<SmartAddRoute>().detectionId
     private var nextKey = (memory.turns.maxOfOrNull { it.id } ?: 0L) + 1
@@ -397,6 +404,8 @@ class SmartAddViewModel @Inject constructor(
         }
         val talk = SmallTalk.read(text)
         if (talk == SmallTalk.Talk.Say(SmallTalk.Kind.DISTRESS)) return say(text, Reply.Said(SmallTalk.Kind.DISTRESS, 0))
+        val isTopic = { w: String -> topicOf(listOf(w), names) != null }
+        (MoneyQuestions.read(text, isTopic) ?: _ui.value.chat.lastOrNull()?.asked?.let { MoneyQuestions.followUp(text, it) })?.let { return answer(text, it, names) }
         val command = ChatCommands.read(text, LocalDate.now(clock))
         // "make it vegetarian" reads like "make it food", but vegetarian is no category: that's talk, not an edit.
         val onlyTalk = aiOn && command is ChatCommands.Command.Change && command.category != null && topicOf(listOf(command.category), names) == null
@@ -423,17 +432,37 @@ class SmartAddViewModel @Inject constructor(
         return found.isNotEmpty() && (found.any { it.categoryId != null } || SPENT.containsMatchIn(text) || text.trim().split(Regex("\\s+")).size <= 4)
     }
 
+    private fun categories(names: Map<Long, String>) = MoneyFacts.Categories(refs.value.categories, names) { topicOf(listOf(it), names) }
+
+    /** A question about the user's data: the app looks it up; a strong online model that may see the data adds a comment where one is asked for. */
+    private suspend fun answer(text: String, q: MoneyQuestions.Question, names: Map<Long, String>) {
+        val facts = money.answer(q, categories(names))
+        val open = q.kind in setOf(MoneyQuestions.Kind.ADVICE, MoneyQuestions.Kind.OVERVIEW, MoneyQuestions.Kind.AFFORD) && facts.none { it is Fact.Nothing || it is Fact.Never }
+        val talker = if (open && prefs.prefs.first().ai.cloudSeesData) ai.talker()?.takeUnless { it.small } else null
+        val words = talker?.let { (talkTo(it, text, names, facts) as? AiTasks.Answer.Say)?.text }
+        say(text, Reply.Facts(if (words == null) facts else facts.filter { it !is Fact.Tip }.ifEmpty { facts }, words), asked = q)
+    }
+
+    /** Asks the user's own online model. It gets figures only when they allowed it. */
+    private suspend fun talkTo(talker: AiProvider, text: String, names: Map<Long, String>, about: List<Fact> = emptyList()): AiTasks.Answer? {
+        val sees = prefs.prefs.first().ai.cloudSeesData
+        val facts = if (sees) (about + money.overview(categories(names))).filter { it !is Fact.Nothing && it !is Fact.Loans && it !is Fact.Tip }.map { it.forAi() }.distinct() else emptyList()
+        val history = _ui.value.chat.map { AiTasks.Exchange(it.said, forAi(it.reply, names, figures = sees)) }
+        return ai.runWith(talker, AiTasks.assistant(text, history, LocalDate.now(clock), refs.value.categories.map { names[it.id] ?: it.name }.distinct(), facts))
+    }
+
     private suspend fun assist(text: String, names: Map<Long, String>, sep: Char) {
-        val catNames = refs.value.categories.map { names[it.id] ?: it.name }.distinct()
         val today = LocalDate.now(clock)
         val talker = ai.talker()
         val answer = if (talker == null) null else if (talker.small) {
-            val history = _ui.value.chat.map { AiTasks.Exchange(it.said, forAi(it.reply, names, onDevice = true)) }
+            val history = _ui.value.chat.map { AiTasks.Exchange(it.said, forAi(it.reply, names, figures = true)) }
             SmallChat { withContext(Dispatchers.Default) { talker.complete(it) } }.answer(text, history, today) { topicOf(listOf(it), names) != null }
         } else {
-            val history = _ui.value.chat.map { AiTasks.Exchange(it.said, forAi(it.reply, names, onDevice = false)) }
-            ai.runWith(talker, AiTasks.assistant(text, history, today, catNames))
+            talkTo(talker, text, names)
         }
+        // Small models write nonsense in Hinglish; about spending, the user's own figures are the better answer.
+        if (talker?.small == true && answer is AiTasks.Answer.Say && HINGLISH_SPENDING.containsMatchIn(text))
+            return answer(text, MoneyQuestions.Question(MoneyQuestions.Kind.OVERVIEW, null, emptyList()), names)
         when (val a = answer) {
             is AiTasks.Answer.Say -> say(text, Reply.FromAi(a.text))
             is AiTasks.Answer.Do -> run(a.command, text, names)
@@ -446,16 +475,17 @@ class SmartAddViewModel @Inject constructor(
 
     /**
      * Earlier answers as the assistant may see them. The model on this phone gets the figures the app showed, so it
-     * can talk about them; an online one gets its own words only, no figures or entries.
+     * can talk about them; an online one gets its own words only, unless the user let it see their data.
      */
-    private fun forAi(r: Reply, names: Map<Long, String>, onDevice: Boolean): String = when {
-        onDevice && r is Reply.Total -> {
+    private fun forAi(r: Reply, names: Map<Long, String>, figures: Boolean): String = when {
+        figures && r is Reply.Facts -> (r.facts.filter { it !is Fact.Loans }.map { it.forAi() } + listOfNotNull(r.words)).joinToString(" ").ifEmpty { forAi(r) }
+        figures && r is Reply.Total -> {
             val about = r.category?.let { names[it.id] ?: it.name } ?: r.word
             "You ${if (r.income) "received" else "spent"} ${figure(r.money)}${about?.let { " on $it" }.orEmpty()} ${r.period.words()} (${r.count} entries)." +
                 if (r.top != null && r.topMoney != null) " Most went to ${names[r.top.id] ?: r.top.name}: ${figure(r.topMoney)}." else ""
         }
-        onDevice && r is Reply.Balances -> "You have ${r.totals.joinToString(" and ") { figure(it) }} in ${r.accounts} accounts."
-        onDevice && r is Reply.Entries -> "Your entries: " + r.rows.take(5).joinToString(", ") { row ->
+        figures && r is Reply.Balances -> "You have ${r.totals.joinToString(" and ") { figure(it) }} in ${r.accounts} accounts."
+        figures && r is Reply.Entries -> "Your entries: " + r.rows.take(5).joinToString(", ") { row ->
             (row.tx.merchant ?: row.tx.note ?: row.tx.categoryId?.let { names[it] } ?: "entry") + " " + figure(Money(row.tx.amountMinor, CurrencyCode(row.tx.currency)))
         } + "."
         else -> forAi(r)
@@ -475,6 +505,7 @@ class SmartAddViewModel @Inject constructor(
 
     private fun forAi(r: Reply): String = when (r) {
         is Reply.FromAi -> r.text
+        is Reply.Facts -> r.words ?: "(The app showed them the figures.)"
         is Reply.Total, is Reply.Balances -> "(The app showed them the total.)"
         is Reply.Entries -> "(The app showed them a list of entries.)"
         is Reply.Confirm -> "(The app asked them to confirm a change.)"
@@ -489,9 +520,9 @@ class SmartAddViewModel @Inject constructor(
         return if (kind == SmallTalk.Kind.OTHER || before >= 1) Reply.Note(NoteKind.NEEDS_AI) else Reply.Said(kind, nextKey.toInt())
     }
 
-    private suspend fun say(text: String, reply: Reply, question: SmallTalk.Talk.HowMuch? = null, keepText: Boolean = false) {
+    private suspend fun say(text: String, reply: Reply, question: SmallTalk.Talk.HowMuch? = null, keepText: Boolean = false, asked: MoneyQuestions.Question? = null) {
         val nudge = if (reply is Reply.Said && reply.kind == SmallTalk.Kind.HELLO && _ui.value.chat.none { it.nudge != null }) nudge() else null
-        val turn = ChatTurn(nextKey++, text, reply, nudge, question)
+        val turn = ChatTurn(nextKey++, text, reply, nudge, question, asked)
         _ui.update { it.copy(working = false, text = if (keepText) "$text " else "", drafts = emptyList(), understood = false, chat = (it.chat + turn).takeLast(MAX_TURNS)) }
     }
 
@@ -709,6 +740,7 @@ class SmartAddViewModel @Inject constructor(
 
     private companion object {
         const val MAX_TURNS = 30
+        val HINGLISH_SPENDING = Regex("(?i)\\bkharch\\w*\\b")
 val YES = Regex("(?i)(yes|yeah|yep|yup|ok|okay|sure|do it|confirm|haan?|ha|ji)[.! ]*(please|delete( it)?|change( it)?|do it)?[.!]*")
         val NO = Regex("(?i)(no|nope|nah|don'?t|cancel|stop|keep( it)?|nahi)[.! ]*(thanks?|thank you)?[.!]*")
         val BOUGHT = Regex("(?i)\\b(had|bought|ate|got|took|paid|ordered|spent|booked|went|filled|recharged)\\b")

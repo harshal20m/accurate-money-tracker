@@ -107,6 +107,8 @@ data class AiPrefs(
     val cloudVendor: String = "OPENROUTER",
     val cloudModel: String = "",
     val cloudBaseUrl: String = "",
+    /** The user let the online model see their totals and entries in the chat. */
+    val cloudSeesData: Boolean = false,
     /** Let an on-device model read bank messages the rules couldn't (never a cloud provider). */
     val messagesFallback: Boolean = false,
 )
@@ -151,6 +153,7 @@ class UserPrefsRepository @Inject constructor(private val store: DataStore<Prefe
                 cloudVendor = p[AI_CLOUD_VENDOR] ?: "OPENROUTER",
                 cloudModel = p[AI_CLOUD_MODEL] ?: "",
                 cloudBaseUrl = p[AI_CLOUD_URL] ?: "",
+                cloudSeesData = p[AI_CLOUD_DATA] ?: false,
                 messagesFallback = p[AI_MESSAGES] ?: false,
             ),
             cloud = CloudBackupPrefs(
@@ -233,6 +236,7 @@ class UserPrefsRepository @Inject constructor(private val store: DataStore<Prefe
         it[AI_CLOUD_URL] = baseUrl
     }
     suspend fun setAiCloudEnabled(on: Boolean) = store.edit { it[AI_CLOUD] = on }
+    suspend fun setAiCloudSeesData(on: Boolean) = store.edit { it[AI_CLOUD_DATA] = on }
     suspend fun setAiMessagesFallback(on: Boolean) = store.edit { it[AI_MESSAGES] = on }
 
     suspend fun setCloudBackup(on: Boolean, account: String?) = store.edit {
@@ -272,7 +276,7 @@ class UserPrefsRepository @Inject constructor(private val store: DataStore<Prefe
             // Detection depends on permissions granted on this device.
             "detection_enabled", "sms_enabled",
             // AI providers depend on this device (model files, hardware) and the key never leaves it.
-            "ai_nano", "ai_local", "ai_local_model", "ai_cloud", "ai_cloud_vendor", "ai_cloud_model", "ai_cloud_url", "ai_messages",
+            "ai_nano", "ai_local", "ai_local_model", "ai_cloud", "ai_cloud_vendor", "ai_cloud_model", "ai_cloud_url", "ai_cloud_data", "ai_messages",
             // Cloud backup is tied to this device's Google account and Keystore-held password.
             "cloud_backup", "cloud_weekly", "cloud_wifi_only", "cloud_last_at", "cloud_last_error", "cloud_account",
         )
@@ -288,6 +292,7 @@ class UserPrefsRepository @Inject constructor(private val store: DataStore<Prefe
         private val AI_CLOUD_VENDOR = stringPreferencesKey("ai_cloud_vendor")
         private val AI_CLOUD_MODEL = stringPreferencesKey("ai_cloud_model")
         private val AI_CLOUD_URL = stringPreferencesKey("ai_cloud_url")
+        private val AI_CLOUD_DATA = booleanPreferencesKey("ai_cloud_data")
         private val AI_MESSAGES = booleanPreferencesKey("ai_messages")
         private val DETECTION = booleanPreferencesKey("detection_enabled")
         private val SMS = booleanPreferencesKey("sms_enabled")

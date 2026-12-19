@@ -442,7 +442,7 @@ Give only what the user wants changed, null for everything else: amount (number 
      * category names, never balances, totals or entries. It either answers or names something for the app to do;
      * amounts must be in the user's text, and everything that changes data is confirmed by the user.
      */
-    fun assistant(text: String, history: List<Exchange>, today: LocalDate, categories: List<String>): AiTask<Answer> {
+    fun assistant(text: String, history: List<Exchange>, today: LocalDate, categories: List<String>, facts: List<String> = emptyList()): AiTask<Answer> {
         val system = "You are the friendly assistant inside a personal expense tracker app. Talk like a real person: answer what the user actually said, " +
             "in the user's language. Reply with one JSON object only."
         val before = if (history.isEmpty()) "" else "Conversation so far:\n" + history.joinToString("\n") { "User: ${it.said.take(200)}\nYou: ${it.reply.take(200)}" } + "\n\n"
@@ -461,8 +461,9 @@ Choose one action:
 - budget: set a monthly budget. Set amount, and category if one is named.
 - remind_on (set time as HH:mm if given), remind_off: the daily reminder.
 - undo: take back the last thing the app did.
-You can't see their figures: never state any, and never say you saved, deleted or changed something. The app does that after asking.
+${if (facts.isEmpty()) "You can't see their figures: never state any." else "These facts come from their own entries and are exact:\n" + facts.joinToString("\n") { "- $it" } + "\nAnswer questions about their money from these facts in \"reply\". Copy figures exactly and don't calculate new ones. If the facts don't cover it, say so."} Never say you saved, deleted or changed something. The app does that after asking.
 Leave every other field null."""
+        val known = (listOf(text) + facts).joinToString(" ")
         val nullable = AiJson.type("string", "null")
         val schema = AiJson.obj(
             listOf("action", "reply", "which", "amount", "category", "period", "date", "time", "income"),
@@ -476,7 +477,7 @@ Leave every other field null."""
 For other actions, for example: {"action": "delete", "which": "last"} or {"action": "total", "period": "this_week", "category": null}"""
         return AiTask(
             "assistant", AiRequest(system, prompt, schema, 300, example, creative = true),
-            parseText = { raw -> chatText(raw.replace(Regex("(?s)<think>.*?</think>"), ""), text)?.let(Answer::Say) },
+            parseText = { raw -> chatText(raw.replace(Regex("(?s)<think>.*?</think>"), ""), known)?.let(Answer::Say) },
         ) { o ->
             with(AiJson) {
                 val amount = o.str("amount")?.let { Amounts.parse(it) }?.abs()?.takeIf { it.signum() > 0 && AiChecks.amountInText(it, text) }
@@ -486,7 +487,7 @@ For other actions, for example: {"action": "delete", "which": "last"} or {"actio
                 val words = o.str("which")?.lowercase()?.split(Regex("[^\\p{L}]+"))?.filter { it.length >= 3 && it != "last" && it != "entry" && it != "expense" }.orEmpty()
                 val which = ChatCommands.Which(words, income = income)
                 when (o.str("action")?.lowercase()) {
-                    "chat" -> o.str("reply")?.let { chatText(it, text) }?.let(Answer::Say)
+                    "chat" -> o.str("reply")?.let { chatText(it, known) }?.let(Answer::Say)
                     "add" -> Answer.Add.takeIf { text.any(Char::isDigit) }
                     "total" -> Answer.Total(SmallTalk.Talk.HowMuch(period ?: SmallTalk.Period.ThisMonth, income == true, category))
                     "show" -> Answer.Do(ChatCommands.Command.Show(period, category, income, ChatCommands.MAX_SHOWN))
@@ -506,7 +507,7 @@ For other actions, for example: {"action": "delete", "which": "last"} or {"actio
                     "remind_off" -> Answer.Do(ChatCommands.Command.Reminder(false, null))
                     "undo" -> Answer.Do(ChatCommands.Command.Undo)
                     // Small models sometimes leave the action out and only answer.
-                    null -> o.str("reply")?.let { chatText(it, text) }?.let(Answer::Say)
+                    null -> o.str("reply")?.let { chatText(it, known) }?.let(Answer::Say)
                     else -> null
                 }
             }

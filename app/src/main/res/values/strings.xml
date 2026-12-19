@@ -916,6 +916,80 @@
     <string name="ai_help_gemini">1. Tap Open website and sign in with Google.\n2. Tap Create API key and copy it.\n3. Come back, paste it under API key and save.\n\nLeave Model empty for the suggested one.</string>
     <string name="ai_help_paid">1. Tap Open website and sign in.\n2. Add a payment method: this service charges for use.\n3. Create a key and copy it.\n4. Come back, paste it under API key and save.\n\nLeave Model empty for the suggested one.</string>
     <string name="ai_help_compatible">For any server that works like OpenAI\'s. Enter its address (ending in /v1), the model\'s name and your key. The address must start with https.</string>
+    <string name="ai_cloud_data">Let it see my money data in the chat</string>
+    <string name="ai_cloud_data_hint">Sends your totals, budgets, account total, upcoming bills and a few of your entries with each chat message, so it can answer about them. Off: the app still answers such questions itself, and no figures are sent. People you lent to and bank messages are never sent.</string>
+    <string name="chat_chip_compare">⚖️ More than last month?</string>
+    <string name="chat_chip_save">💡 Where can I save?</string>
+    <string name="chat_ask_compare">Did I spend more than last month?</string>
+    <string name="chat_ask_save">Where can I save money?</string>
+    <string name="fact_on">on %1$s</string>
+    <string name="fact_more_month">You spent %1$s more%2$s than in the same days last month: %3$s now, %4$s then.</string>
+    <string name="fact_less_month">You spent %1$s less%2$s than in the same days last month: %3$s now, %4$s then.</string>
+    <string name="fact_same_month">You spent the same%2$s as in the same days last month: %3$s.</string>
+    <string name="fact_more_week">You spent %1$s more%2$s than in the same days last week: %3$s now, %4$s then.</string>
+    <string name="fact_less_week">You spent %1$s less%2$s than in the same days last week: %3$s now, %4$s then.</string>
+    <string name="fact_same_week">You spent the same%2$s as in the same days last week: %3$s.</string>
+    <string name="fact_grew">%1$s grew most: %2$s more.</string>
+    <string name="fact_top">Where your money went %1$s: %2$s.</string>
+    <plurals name="fact_biggest"><item quantity="one">Your biggest expense%2$s %1$s:</item><item quantity="other">Your biggest expenses%2$s %1$s:</item></plurals>
+    <plurals name="fact_average"><item quantity="one">You spent %1$s%2$s last month.</item><item quantity="other">You usually spend %1$s%2$s a month (average of the last %3$d months).</item></plurals>
+    <string name="fact_last_about">Last time for %1$s: %2$s.</string>
+    <string name="fact_last">Your last expense: %1$s.</string>
+    <string name="fact_never">I found no entries for %1$s.</string>
+    <plurals name="fact_budget_left"><item quantity="one">Budget (%1$s): %2$s of %3$s left, for %4$d day.</item><item quantity="other">Budget (%1$s): %2$s of %3$s left, for %4$d days.</item></plurals>
+    <plurals name="fact_budget_over"><item quantity="one">Budget (%1$s): %2$s over your limit of %3$s, with %4$d day to go.</item><item quantity="other">Budget (%1$s): %2$s over your limit of %3$s, with %4$d days to go.</item></plurals>
+    <string name="fact_bills">Coming up: %1$s.</string>
+    <string name="fact_owes_you">%1$s owes you %2$s.</string>
+    <string name="fact_you_owe">You owe %1$s %2$s.</string>
+    <string name="fact_have">All accounts together: %1$s.</string>
+    <string name="fact_afford_budget">Yes, %1$s fits your budget: %2$s would be left.</string>
+    <string name="fact_not_budget">%1$s would put you %2$s over your budget.</string>
+    <string name="fact_afford_money">You have enough for %1$s: %2$s would be left.</string>
+    <string name="fact_not_money">You don\'t have enough for %1$s: %2$s is missing.</string>
+    <string name="fact_no_budget">You don\'t have a budget for that yet. Say \"set budget 20000\" to make one.</string>
+    <string name="fact_no_bills">No regular payments are due in the next 30 days.</string>
+    <string name="fact_no_loans">Nobody owes anything: no open loans.</string>
+    <string name="fact_no_average">There isn\'t a full month to look back on yet.</string>
+    <string name="fact_nothing">There are no entries for that yet.</string>
+    <string-array name="tips_food">
+        <item>Pick two days a week to cook at home instead of ordering in.</item>
+        <item>Take tea, coffee or snacks from home. Small daily buys add up fastest.</item>
+        <item>Before ordering online, compare with the price at the restaurant: delivery apps add fees.</item>
+    </string-array>
+    <string-array name="tips_groceries">
+        <item>Write a list before you shop, and don\'t shop hungry.</item>
+        <item>Plan a few meals for the week and buy only what they need.</item>
+        <item>Compare the price per kilo, not per pack.</item>
+    </string-array>
+    <string-array name="tips_transport">
+        <item>Put several errands into one trip.</item>
+        <item>Try public transport or a shared ride on one regular route.</item>
+        <item>For short distances, walking or cycling costs nothing.</item>
+    </string-array>
+    <string-array name="tips_shopping">
+        <item>Wait a day before buying anything that isn\'t urgent. Often you won\'t want it anymore.</item>
+        <item>Remove saved cards from shopping apps, so buying takes a moment of thought.</item>
+        <item>Ignore “sale” prices: ask whether you\'d buy it at all.</item>
+    </string-array>
+    <string-array name="tips_bills">
+        <item>Check if a cheaper plan covers what you really use.</item>
+        <item>Pay on time: late fees are the easiest cost to avoid.</item>
+        <item>Switch devices off at the wall when you don\'t use them.</item>
+    </string-array>
+    <string-array name="tips_fun">
+        <item>Cancel one subscription you haven\'t used this month. You can always come back.</item>
+        <item>Share a family plan instead of paying for single ones.</item>
+        <item>Plan one free evening a week: a walk, a library book, friends at home.</item>
+    </string-array>
+    <string-array name="tips_travel">
+        <item>Book early and compare a few dates: one day earlier or later can be much cheaper.</item>
+        <item>Set a budget for the trip before you book, and follow it as a project in this app.</item>
+    </string-array>
+    <string-array name="tips_general">
+        <item>Set a monthly budget for your biggest category. I\'ll warn you before you reach it.</item>
+        <item>Move your savings to another account on the day you\'re paid, not at the end of the month.</item>
+        <item>Look at your three biggest expenses each month. Could one have been smaller?</item>
+    </string-array>
     <string name="chat_new">New chat</string>
     <string name="onboarding_ai_title">Meet your AI assistant</string>
     <string name="onboarding_ai_body">It\'s the best part of this app, so do try it. It needs one download, and then works without internet.</string>
@@ -1131,7 +1205,7 @@
     <string name="ai_cloud_remove">Remove key</string>
     <string name="ai_cloud_use">Use %1$s</string>
     <string name="ai_cloud_warning_title">Send data to %1$s?</string>
-    <string name="ai_cloud_warning">When you use an AI feature, the app sends %1$s only what that job needs: statement column headers and a few sample rows, transaction descriptions (with long numbers removed), category names, the text you type in quick entry and in Tell AI (with your last few messages there), or your monthly totals. %1$s handles it under its own terms, and usage may be billed to your key. Bank messages are never sent online.</string>
+    <string name="ai_cloud_warning">When you use an AI feature, the app sends %1$s only what that job needs: statement column headers and a few sample rows, transaction descriptions (with long numbers removed), category names, the text you type in quick entry and in Tell AI (with your last few messages there), or your monthly totals. In Tell AI it sees your figures only if you switch that on separately. %1$s handles it under its own terms, and usage may be billed to your key. Bank messages are never sent online.</string>
     <string name="ai_cloud_accept">I understand, use it</string>
     <string name="ai_section_messages">Bank messages</string>
     <string name="ai_messages">Read unrecognised bank messages with on-device AI</string>
