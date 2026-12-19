@@ -1,5 +1,6 @@
 package com.androidwalesir.accuratemoneytracker
 
+import com.androidwalesir.accuratemoneytracker.notification.DailyReminderScheduler
 import android.app.Application
 import androidx.hilt.work.HiltWorkerFactory
 import androidx.work.Configuration
@@ -21,6 +22,8 @@ class App : Application(), Configuration.Provider {
     @Inject lateinit var scheduler: WorkScheduler
     @Inject lateinit var prefs: UserPrefsRepository
 
+    @Inject lateinit var reminders: DailyReminderScheduler
+
     private val appScope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
 
     override val workManagerConfiguration: Configuration
@@ -36,5 +39,7 @@ class App : Application(), Configuration.Provider {
                 scheduler.setFxEnabled(on)
             }
         }
+        // Sets, moves or cancels the daily reminder's alarm (also at start, in case it was lost).
+        appScope.launch { prefs.prefs.map { it.reminder }.distinctUntilChanged().collect(reminders::schedule) }
     }
 }

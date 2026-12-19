@@ -25,6 +25,17 @@ enum class AnimationSpeed { RELAXED, NORMAL, FAST }
 /** Optional setup steps shown on the home "Finish setting up" card. */
 enum class SetupItem { ACCOUNTS, PERIODS, CATEGORIES, BUDGET, APP_LOCK, BACKUP, DETECTION, AI_ASSISTANT }
 
+/** "What did you spend today?", at the user's own time. Off until the user turns it on. */
+data class DailyReminder(
+    val enabled: Boolean = false,
+    val minuteOfDay: Int = 21 * 60,
+    val days: Set<DayOfWeek> = DayOfWeek.entries.toSet(),
+    /** Stay quiet on days that already have an entry. */
+    val onlyIfNothingLogged: Boolean = true,
+    /** The user's own words; empty = the app's. */
+    val message: String = "",
+)
+
 data class UserPrefs(
     val onboardingDone: Boolean = false,
     /** ISO 3166 region, e.g. "IN". Empty until onboarding picks one. */
@@ -46,6 +57,7 @@ data class UserPrefs(
     val lastExpenseCategoryId: Long? = null,
     val lastIncomeCategoryId: Long? = null,
     val lastPaymentMode: String? = null,
+    val reminder: DailyReminder = DailyReminder(),
     /** The user has found out that the category chips scroll sideways. */
     val categorySwipeSeen: Boolean = false,
     /** Opt-in: fetch ECB reference rates (only for showing converted values and suggesting rates). */
@@ -120,6 +132,7 @@ class UserPrefsRepository @Inject constructor(private val store: DataStore<Prefe
             lastExpenseCategoryId = p[LAST_EXPENSE_CATEGORY],
             lastIncomeCategoryId = p[LAST_INCOME_CATEGORY],
             lastPaymentMode = p[LAST_PAYMENT_MODE],
+            reminder = reminderOf(p),
             categorySwipeSeen = p[CATEGORY_SWIPE_SEEN] ?: false,
             fxOnlineEnabled = p[FX_ONLINE] ?: false,
             reportSummaryEnabled = p[REPORT_SUMMARY] ?: false,
@@ -176,6 +189,24 @@ class UserPrefsRepository @Inject constructor(private val store: DataStore<Prefe
     suspend fun setLastChoices(income: Boolean, categoryId: Long?, paymentMode: String?) = store.edit {
         if (categoryId != null) it[if (income) LAST_INCOME_CATEGORY else LAST_EXPENSE_CATEGORY] = categoryId
         if (paymentMode != null) it[LAST_PAYMENT_MODE] = paymentMode else it.remove(LAST_PAYMENT_MODE)
+    }
+    private fun reminderOf(p: Preferences) = DailyReminder(
+        enabled = p[REMINDER] ?: false,
+        minuteOfDay = (p[REMINDER_MINUTE] ?: (21 * 60)).coerceIn(0, 24 * 60 - 1),
+        days = p[REMINDER_DAYS]?.mapNotNull { it.toIntOrNull()?.takeIf { d -> d in 1..7 }?.let(DayOfWeek::of) }?.toSet()?.ifEmpty { null } ?: DayOfWeek.entries.toSet(),
+        onlyIfNothingLogged = p[REMINDER_QUIET] ?: true,
+        message = p[REMINDER_MESSAGE] ?: "",
+    )
+
+    suspend fun updateReminder(change: (DailyReminder) -> DailyReminder) {
+        store.edit {
+            val r = change(reminderOf(it))
+            it[REMINDER] = r.enabled
+            it[REMINDER_MINUTE] = r.minuteOfDay
+            it[REMINDER_DAYS] = r.days.map { d -> d.value.toString() }.toSet()
+            it[REMINDER_QUIET] = r.onlyIfNothingLogged
+            it[REMINDER_MESSAGE] = r.message.take(120)
+        }
     }
     suspend fun setCategorySwipeSeen() = store.edit { it[CATEGORY_SWIPE_SEEN] = true }
 
@@ -276,6 +307,11 @@ class UserPrefsRepository @Inject constructor(private val store: DataStore<Prefe
         private val LAST_INCOME_CATEGORY = longPreferencesKey("last_income_category")
         private val LAST_PAYMENT_MODE = stringPreferencesKey("last_payment_mode")
         private val CATEGORY_SWIPE_SEEN = booleanPreferencesKey("category_swipe_seen")
+        private val REMINDER = booleanPreferencesKey("daily_reminder")
+        private val REMINDER_MINUTE = intPreferencesKey("daily_reminder_minute")
+        private val REMINDER_DAYS = stringSetPreferencesKey("daily_reminder_days")
+        private val REMINDER_QUIET = booleanPreferencesKey("daily_reminder_only_if_empty")
+        private val REMINDER_MESSAGE = stringPreferencesKey("daily_reminder_message")
         private val LAST_ACCOUNT = longPreferencesKey("last_used_account")
         private val FX_ONLINE = booleanPreferencesKey("fx_online_enabled")
         private val REPORT_SUMMARY = booleanPreferencesKey("report_summary_enabled")

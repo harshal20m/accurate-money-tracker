@@ -1,5 +1,7 @@
 package com.androidwalesir.accuratemoneytracker.ui.feature.settings
 
+import com.androidwalesir.accuratemoneytracker.notification.DailyReminderScheduler
+import com.androidwalesir.accuratemoneytracker.data.prefs.DailyReminder
 import com.androidwalesir.accuratemoneytracker.data.prefs.AnimationSpeed
 import com.androidwalesir.accuratemoneytracker.data.prefs.ScreenAnimation
 import androidx.lifecycle.ViewModel
@@ -24,6 +26,7 @@ class SettingsViewModel @Inject constructor(
     private val prefs: UserPrefsRepository,
     fx: FxRepository,
     private val scheduler: WorkScheduler,
+    private val reminders: DailyReminderScheduler,
 ) : ViewModel() {
     val state = prefs.prefs.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), UserPrefs())
 
@@ -43,6 +46,8 @@ class SettingsViewModel @Inject constructor(
     fun setScreenAnimation(a: ScreenAnimation) = launch { prefs.setScreenAnimation(a) }
     fun setAnimationSpeed(s: AnimationSpeed) = launch { prefs.setAnimationSpeed(s) }
     fun setToastAnimations(on: Boolean) = launch { prefs.setToastAnimations(on) }
+    fun updateReminder(change: (DailyReminder) -> DailyReminder) = launch { prefs.updateReminder(change) }
+    fun tryReminder() = launch { reminders.showNow() }
     fun rerunSetup() = launch { prefs.restartOnboarding() }
 
     /** Called after a successful authentication, so the user can't lock themselves out. */

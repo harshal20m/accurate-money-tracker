@@ -29,6 +29,7 @@ import kotlinx.serialization.Serializable
 @Serializable data object ImportRoute
 @Serializable data object AiSettingsRoute
 @Serializable data object AnimationSettingsRoute
+@Serializable data object ReminderSettingsRoute
 @Serializable data object AiPlaygroundRoute
 /** "Tell AI": describe entries in words; with a detection id, correct that detection. */
 @Serializable data class SmartAddRoute(val detectionId: Long = 0)

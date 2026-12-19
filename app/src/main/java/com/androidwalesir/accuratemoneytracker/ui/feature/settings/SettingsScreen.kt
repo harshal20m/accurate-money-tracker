@@ -59,7 +59,7 @@ import java.time.format.TextStyle
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun SettingsScreen(onBack: () -> Unit, onCategories: () -> Unit, onProjects: () -> Unit, onDetection: () -> Unit, onAi: () -> Unit, onAnimations: () -> Unit, vm: SettingsViewModel = hiltViewModel()) {
+fun SettingsScreen(onBack: () -> Unit, onCategories: () -> Unit, onProjects: () -> Unit, onDetection: () -> Unit, onAi: () -> Unit, onAnimations: () -> Unit, onReminder: () -> Unit, vm: SettingsViewModel = hiltViewModel()) {
     val p by vm.state.collectAsStateWithLifecycle()
     val locale = uiLocale()
     var dialog by rememberSaveable { mutableStateOf<String?>(null) }
@@ -113,6 +113,14 @@ fun SettingsScreen(onBack: () -> Unit, onCategories: () -> Unit, onProjects: () 
                     GroupDivider()
                     SwitchRow("🎨", stringResource(R.string.settings_dynamic_color), p.dynamicColor, vm::setDynamicColor, subtitle = stringResource(R.string.settings_dynamic_color_hint))
                 }
+            }
+
+            GroupCard(title = stringResource(R.string.reminder_section)) {
+                NavRow(
+                    "⏰", stringResource(R.string.reminder_daily_title), onReminder, Modifier.testTag("setting_reminder"),
+                    subtitle = if (p.reminder.enabled) stringResource(R.string.reminder_state_on, reminderTime(p.reminder.minuteOfDay)) else stringResource(R.string.detect_state_off),
+                    tone = Tone.SECONDARY,
+                )
             }
 
             val fxDate by vm.fxDate.collectAsStateWithLifecycle()

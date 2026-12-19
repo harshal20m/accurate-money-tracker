@@ -1,5 +1,6 @@
 package com.androidwalesir.accuratemoneytracker.ui.navigation
 
+import com.androidwalesir.accuratemoneytracker.ui.feature.settings.ReminderSettingsScreen
 import com.androidwalesir.accuratemoneytracker.ui.feature.settings.AnimationSettingsScreen
 import com.androidwalesir.accuratemoneytracker.ui.components.LocalToastAnimations
 import com.androidwalesir.accuratemoneytracker.ui.components.LocalToasts
@@ -118,7 +119,7 @@ private val moreRoutes = listOf(
     CategoriesRoute::class, CategoryEditRoute::class, SettingsRoute::class, RecurringRoute::class, RecurringEditRoute::class,
     LendingRoute::class, LoanEditRoute::class, LoanDetailRoute::class, HabitsRoute::class, HabitEditRoute::class,
     ReviewRoute::class, DetectionSettingsRoute::class, ImportRoute::class, AiSettingsRoute::class, AiPlaygroundRoute::class,
-    AnimationSettingsRoute::class,
+    AnimationSettingsRoute::class, ReminderSettingsRoute::class,
 )
 
 /** Projects gets its own tab only once the user has created a project; until then it lives under More. */
@@ -163,6 +164,7 @@ fun MainScaffold(prefs: UserPrefs, launch: LaunchEvent? = null) {
     LaunchedEffect(launch?.seq) {
         val e = launch ?: return@LaunchedEffect
         when (e.action) {
+            MainActivity.ACTION_TELL_AI -> { goTop(CalendarRoute); nav.navigate(SmartAddRoute()) { launchSingleTop = true } }
             MainActivity.ACTION_ADD_EXPENSE -> addVm.open(AddRequest())
             MainActivity.ACTION_ADD_FROM_RULE -> addVm.open(AddRequest(ruleId = e.ruleId, date = e.date.takeIf { it > 0 }?.let(DayKey::toDate)))
             MainActivity.ACTION_OPEN_BUDGETS, MainActivity.ACTION_OPEN_REPORTS -> {
@@ -328,7 +330,7 @@ fun MainScaffold(prefs: UserPrefs, launch: LaunchEvent? = null) {
                         )
                     }
                     composable<SmartAddRoute> {
-                        SmartAddScreen(onBack = { nav.popBackStack() }, onAiSettings = { goTop(MoreRoute); nav.navigate(AiSettingsRoute) })
+                        SmartAddScreen(onBack = { nav.popBackStack() }, onAiSettings = { goTop(MoreRoute); nav.navigate(AiSettingsRoute) }, onReminder = { goTop(MoreRoute); nav.navigate(ReminderSettingsRoute) })
                     }
                     composable<ImportRoute> { ImportScreen(onBack = { nav.popBackStack() }) }
                     composable<AiSettingsRoute> { AiSettingsScreen(onBack = { nav.popBackStack() }, onPlayground = { nav.navigate(AiPlaygroundRoute) }) }
@@ -404,8 +406,10 @@ fun MainScaffold(prefs: UserPrefs, launch: LaunchEvent? = null) {
                             onDetection = { nav.navigate(DetectionSettingsRoute) },
                             onAi = { nav.navigate(AiSettingsRoute) },
                             onAnimations = { nav.navigate(AnimationSettingsRoute) },
+                            onReminder = { nav.navigate(ReminderSettingsRoute) },
                         )
                     }
+                    composable<ReminderSettingsRoute> { ReminderSettingsScreen(onBack = { nav.popBackStack() }) }
                     composable<AnimationSettingsRoute> { AnimationSettingsScreen(onBack = { nav.popBackStack() }) }
                     composable<SearchRoute> { SearchScreen(onBack = { nav.popBackStack() }, onOpenTx = openTx) }
                 }

@@ -850,6 +850,31 @@
     <string name="tx_draft_clear">Start over</string>
     <string name="tx_swipe_hint">Swipe for more categories</string>
     <string name="tx_paid_with">Paid with</string>
+    <string name="reminder_section">Reminders</string>
+    <string name="reminder_daily_title">Daily reminder</string>
+    <string name="reminder_daily_hint">A short nudge to add what you spent</string>
+    <string name="reminder_state_on">On, %1$s</string>
+    <string name="reminder_time">Time</string>
+    <string name="reminder_days">On these days</string>
+    <string name="reminder_how">How it reminds you</string>
+    <string name="reminder_quiet">Only if nothing is added</string>
+    <string name="reminder_quiet_hint">Stays quiet on days that already have an entry</string>
+    <string name="reminder_message">Your own message (optional)</string>
+    <string name="reminder_message_hint">What did you spend today?</string>
+    <string name="reminder_try">Try it now</string>
+    <string name="reminder_note">It can arrive up to about 10 minutes late, or later when the phone is in deep sleep to save battery.</string>
+    <string name="reminder_blocked">Notifications are turned off for this app, so the reminder can\'t be shown.</string>
+    <string name="reminder_allow">Allow notifications</string>
+    <string name="reminder_offer">Remind me every day</string>
+    <string name="reminder_title">What did you spend today?</string>
+    <plurals name="reminder_title_streak"><item quantity="one">🔥 Keep your %d-day streak going</item><item quantity="other">🔥 Keep your %d-day streak going</item></plurals>
+    <string name="reminder_action_tell">✨ Tell AI</string>
+    <string-array name="reminder_lines">
+        <item>One minute now and today is done ✨</item>
+        <item>Coffee, cab, snacks? Write it like you\'d say it ☕</item>
+        <item>Quick check-in: add today\'s spending before you forget 🌙</item>
+        <item>No spending today? That counts as a win too 🎉</item>
+    </string-array>
     <plurals name="backup_transactions"><item quantity="one">%d entry</item><item quantity="other">%d entries</item></plurals>
     <plurals name="backup_accounts"><item quantity="one">%d account</item><item quantity="other">%d accounts</item></plurals>
 

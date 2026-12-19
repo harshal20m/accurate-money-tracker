@@ -153,6 +153,12 @@ The product spec is `theorder.md` and the approved Phase 0 plan is `PLAN.md`. Wo
 - Phones use `FloatingNavBar` (pill) instead of the suite's bar, on the top-level tabs only; inner screens get the full height. Bigger windows keep the rail. Top-level screens add `LocalNavBarSpace.current` to FABs and the end of lists.
 - Test tags: `toast`, `toast_undo`, `setting_animations`, `anim_<STYLE>`, `anim_speed_<SPEED>`, `anim_toasts`, `anim_try_saved`, `anim_try_deleted`. Toasts last 4–6 s and `uiautomator dump` waits for idle, so tap Undo by coordinates.
 
+## Daily reminder and app icon
+- `notification/DailyReminder.kt`: off by default; `DailyReminder` prefs (time, days, only if nothing logged, own message). `DailyReminderScheduler` sets one `AlarmManager.setWindow` alarm (10 min window, no exact-alarm permission) and each firing sets the next; `App` reschedules when the prefs change, `DailyReminderReceiver` after boot, app update and clock/time zone changes. `domain/ReminderTime` is the tested date logic. Own channel `daily_reminder`; taps use `ACTION_TELL_AI`.
+- UI: `ui/feature/settings/ReminderSettings.kt` (Settings → Reminders; offered after saving in Tell AI). Tags: `setting_reminder`, `reminder_toggle|quiet|message|try|allow`, `reminder_<DAY>`, `smart_reminder`.
+- Emulator test: `settings put global auto_time 0`, then `cmd alarm set-time <millis>` to just before the time.
+- Icon: adaptive only (minSdk 29): `ic_launcher_background|foreground|monochrome` (piggy bank with "AI"), inside the 66dp safe circle. The foreground is also the splash icon.
+
 ## UI kit (expressive pass)
 - `ui/components/Expressive.kt` holds the shared look; use it for new screens instead of bare `Card`/`ListItem`:
   - `GroupCard` (titled rounded group) with `NavRow` / `SwitchRow` / `ValueRow(icon=…)` rows separated by `GroupDivider` (inset gradient line); `LabeledDivider` for a text separator.

@@ -110,6 +110,7 @@ class MainActivity : AppCompatActivity() {
 
     companion object {
         const val ACTION_ADD_EXPENSE = "com.androidwalesir.accuratemoneytracker.ADD_EXPENSE"
+        const val ACTION_TELL_AI = "com.androidwalesir.accuratemoneytracker.TELL_AI"
         const val ACTION_ADD_FROM_RULE = "com.androidwalesir.accuratemoneytracker.ADD_FROM_RULE"
         const val ACTION_OPEN_BUDGETS = "com.androidwalesir.accuratemoneytracker.OPEN_BUDGETS"
         const val ACTION_OPEN_REPORTS = "com.androidwalesir.accuratemoneytracker.OPEN_REPORTS"
@@ -121,7 +122,7 @@ class MainActivity : AppCompatActivity() {
         const val EXTRA_DETECTION_ID = "detection_id"
         const val EXTRA_DATE = "date"
         private val HANDLED = setOf(
-            ACTION_ADD_EXPENSE, ACTION_ADD_FROM_RULE, ACTION_OPEN_BUDGETS, ACTION_OPEN_REPORTS, ACTION_OPEN_LENDING, ACTION_OPEN_HABITS,
+            ACTION_TELL_AI, ACTION_ADD_EXPENSE, ACTION_ADD_FROM_RULE, ACTION_OPEN_BUDGETS, ACTION_OPEN_REPORTS, ACTION_OPEN_LENDING, ACTION_OPEN_HABITS,
             ACTION_OPEN_REVIEW, ACTION_REVIEW_DETECTION,
         )
     }

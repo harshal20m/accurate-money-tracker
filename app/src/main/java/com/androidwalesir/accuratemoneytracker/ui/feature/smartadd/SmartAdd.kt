@@ -155,6 +155,7 @@ data class SmartRefs(
     val categories: List<CategoryEntity> = emptyList(),
     val base: CurrencyCode? = null,
     val lastAccountId: Long? = null,
+    val reminderOn: Boolean = false,
 )
 
 /** What the app says back when the text wasn't an entry. Numbers always come from the user's own data. */
@@ -225,7 +226,7 @@ class SmartAddViewModel @Inject constructor(
     private var job: Job? = null
 
     val refs: StateFlow<SmartRefs> = combine(accountRepo.observeActive(), categoryRepo.observeAll(), prefs.prefs) { a, c, p ->
-        SmartRefs(a, c.filterNot { it.isArchived }, p.baseCurrency, p.lastUsedAccountId)
+        SmartRefs(a, c.filterNot { it.isArchived }, p.baseCurrency, p.lastUsedAccountId, p.reminder.enabled)
     }.stateIn(viewModelScope, SharingStarted.Eagerly, SmartRefs())
 
     private val _ui = MutableStateFlow(SmartUi())
@@ -616,7 +617,7 @@ class SmartAddViewModel @Inject constructor(
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun SmartAddScreen(onBack: () -> Unit, onAiSettings: () -> Unit, vm: SmartAddViewModel = hiltViewModel()) {
+fun SmartAddScreen(onBack: () -> Unit, onAiSettings: () -> Unit, onReminder: () -> Unit = {}, vm: SmartAddViewModel = hiltViewModel()) {
     val s by vm.ui.collectAsStateWithLifecycle()
     val refs by vm.refs.collectAsStateWithLifecycle()
     val res = LocalResources.current
@@ -676,6 +677,7 @@ fun SmartAddScreen(onBack: () -> Unit, onAiSettings: () -> Unit, vm: SmartAddVie
                         Button(onClick = onBack) { Text(stringResource(R.string.action_done)) }
                         TextButton(onClick = vm::undo, modifier = Modifier.testTag("smart_undo")) { Text(stringResource(R.string.action_undo)) }
                     }
+                    if (!fixing && !refs.reminderOn) TextButton(onClick = onReminder, modifier = Modifier.testTag("smart_reminder")) { Text("⏰ " + stringResource(R.string.reminder_offer)) }
                 }
             }
             // Fixing starts from the message; the user's own words come after the entry, for what is still wrong.
