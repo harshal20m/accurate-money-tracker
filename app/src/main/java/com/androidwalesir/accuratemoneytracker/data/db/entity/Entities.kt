@@ -308,6 +308,10 @@ data class DetectedTransactionEntity(
     val zoneId: String,
     val localDate: Int,
     val handledAt: Long? = null,
+    /** UPI/IMPS reference number, when the message has one. */
+    val refNo: String? = null,
+    /** For MERGED: the item this message reports again (an app's alert about a payment the SMS already told). */
+    val mergedInto: Long? = null,
 )
 
 /**

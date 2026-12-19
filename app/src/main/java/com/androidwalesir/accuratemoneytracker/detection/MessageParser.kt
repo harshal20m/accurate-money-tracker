@@ -22,6 +22,8 @@ data class ParsedMessage(
     val bankId: String?,
     /** 0–100: how sure the parser is. Bank templates score highest. */
     val confidence: Int,
+    /** The 12-digit UPI/IMPS reference: the same in every message about one payment. */
+    val refNo: String? = null,
 )
 
 /** Why a message was skipped, for tests and debugging (nothing is stored). */
@@ -65,6 +67,7 @@ object MessageParser {
                     atmWithdrawal = tpl.type == TransactionType.EXPENSE && ATM.containsMatchIn(lower),
                     bankId = bank.id,
                     confidence = 90,
+                    refNo = findRef(t),
                 )
             )
         }
@@ -80,7 +83,7 @@ object MessageParser {
                 type = type, amount = amount, last4 = last4, merchant = merchant,
                 paymentMode = paymentMode(lower),
                 atmWithdrawal = type == TransactionType.EXPENSE && ATM.containsMatchIn(lower),
-                bankId = bank?.id, confidence = confidence,
+                bankId = bank?.id, confidence = confidence, refNo = findRef(t),
             )
         )
     }
@@ -99,7 +102,13 @@ object MessageParser {
 
     /** The first direction word wins: "A/c X debited …; Y credited" is our money going out. */
     private fun direction(lower: String): TransactionType? {
-        val d = DEBIT.find(lower)?.range?.first
+        if (UNDONE.containsMatchIn(lower)) return TransactionType.INCOME
+        // "We have received your payment" comes from whoever was paid (but a card bill is money into the card).
+        if (THEY_GOT_IT.containsMatchIn(lower) && !CREDIT_CARD.containsMatchIn(lower)) return TransactionType.EXPENSE
+        // "Rahul paid you", "payment of ₹500 received": words that look like spending, but the money came in.
+        val toMe = TO_ME.find(lower)?.range?.first
+        if (toMe != null && (TAKEN.find(lower)?.range?.first ?: Int.MAX_VALUE) > toMe) return TransactionType.INCOME
+        val d = DEBIT.find(lower)?.range?.first ?: DEBIT_CARD.find(lower)?.range?.first?.takeIf { !CREDIT.containsMatchIn(lower) }
         val c = CREDIT.find(lower)?.range?.first
         return when {
             d == null && c == null -> null
@@ -170,6 +179,8 @@ object MessageParser {
     internal fun findLast4(t: String): String? =
         (ACCOUNT.find(t)?.groupValues?.drop(1)?.firstOrNull { it.isNotEmpty() } ?: MASKED.find(t)?.groupValues?.get(1))?.takeLast(4)
 
+    internal fun findRef(t: String): String? = REF.find(t)?.groupValues?.drop(1)?.firstOrNull { it.isNotEmpty() }
+
     internal fun findMerchant(t: String, type: TransactionType): String? {
         val patterns = if (type == TransactionType.INCOME) INCOME_MERCHANT else EXPENSE_MERCHANT
         for (p in patterns) {
@@ -226,7 +237,7 @@ object MessageParser {
     private val BALANCE_CONTEXT = Regex("\\b(bal|balance|limit|outstanding|avl|available|min(imum)? (amt|amount) due|total due)[\\s.:a-z]*$")
 
     private val DEBIT = Regex(
-        "\\b(debited|debit|dr\\b|spent|paid|payment of|purchase|purchased|withdrawn|withdrawal|sent|transferred to|charged|" +
+        "\\b(debited|debit(?! card)|dr\\b|spent|paid|payment of|purchase|purchased|withdrawn|withdrawal|sent|transferred to|charged|" +
             "used (at|for|on)|txn of|transaction of|you made a|a charge of|deducted|auto-?debit(ed)?|" +
             // A few common words in other languages; full multilingual parsing comes with the AI engine.
             "bezahlt|kartenzahlung|abbuchung|belastet|compra|cargo|pago realizado|paiement|débit|retrait|pagamento|compra aprovada)"
@@ -235,6 +246,21 @@ object MessageParser {
         "\\b(credited|credit of|cr\\b|received|deposited|deposit of|refund(ed)?|reversed|reversal|added to your|you got|" +
             "gutschrift|zahlungseingang|abono|recibiste|depósito|virement reçu|crédité|recebido|pix recebido|você recebeu)"
     )
+    private val DEBIT_CARD = Regex("\\bdebit card\\b")
+    private val CREDIT_CARD = Regex("\\b(credit card|card ending|card (no|xx))")
+    /** Money that certainly left the account. */
+    private val TAKEN = Regex("\\b(debited|deducted|withdrawn|spent)\\b")
+    private val UNDONE = Regex("\\b(has been|was|is) (reversed|refunded)\\b")
+    private val THEY_GOT_IT = Regex(
+        "\\b(received|thank you for|thanks for) your ([a-z]+ )?payment\\b|\\byour ([a-z]+ )?payment\\b(?!.{0,60}\\bfrom\\b).{0,60}?\\b(received|successful)\\b"
+    )
+    private val TO_ME = Regex(
+        "\\b(paid|sent|transferred|gave) ((rs\\.?|inr|₹|\\$|€|£)? ?[0-9][0-9,.]* )?(to )?you\\b(?!r)|" +
+            "\\b(sent|transferred) to your (a/?c|acct|account|bank)|" +
+            "\\b(payment|txn|transaction|transfer|deposit|amount|money)\\b.{0,40}?\\b(received\\b(?! by)|credited (to|in|into) (your|a/?c|acct|account))"
+    )
+    /** 12 digits after a reference word, or between slashes ("UPI/P2M/634512345678/"). */
+    private val REF = Regex("(?i)\\b(?:upi|ref|refno|reference|rrn|utr|txn|imps)\\b[^0-9]{0,20}([0-9]{12})(?![0-9])|/([0-9]{12})(?=/)")
     private val OTP = Regex(
         "\\b(otp|one[- ]time (pass(word|code)|code)|verification code|security code|passcode)\\b[^.]{0,40}?(\\bis\\b|:|-)?\\s*\\d{4,8}\\b|" +
             "\\b\\d{4,8}\\s+is\\s+(your|the)\\s+(otp|one[- ]time|verification|security)|\\b(otp|one[- ]time password) (for|to)\\b"

@@ -47,13 +47,28 @@ class MigrationTest {
                     "VALUES (1, 'Bank', 'BANK', 'INR', 0, 0, '', 0, 0, 0, 0)"
             )
         }
-        helper.runMigrationsAndValidate(NAME, 3, true, *Migrations.ALL).use { db ->
+        helper.runMigrationsAndValidate(NAME, 3, true, Migrations.MIGRATION_1_2, Migrations.MIGRATION_2_3).use { db ->
             db.execSQL(
                 "INSERT INTO import_batches (fileName, accountId, fromDate, toDate, rowsTotal, rowsImported, rowsSkipped, reconciliation, status, createdAt) " +
                     "VALUES ('s.csv', 1, 20261201, 20261218, 3, 2, 1, 'OK', 'DONE', 0)"
             )
             db.execSQL("INSERT INTO import_templates (name, definition, createdAt, updatedAt) VALUES ('Mine', '{}', 0, 0)")
             db.query("SELECT COUNT(*) FROM import_batches").use { c -> check(c.moveToFirst() && c.getInt(0) == 1) }
+        }
+    }
+
+    /** v3 → v4: waiting detections survive, with the new columns empty. */
+    @Test fun migrate3To4KeepsDetections() {
+        helper.createDatabase(NAME, 3).use { db ->
+            db.execSQL(
+                "INSERT INTO detected_transactions (source, textHash, type, amountMinor, currency, confidence, status, receivedAt, zoneId, localDate) " +
+                    "VALUES ('SMS', 'abc', 'EXPENSE', 100, 'INR', 90, 'PENDING', 0, 'UTC', 20261219)"
+            )
+        }
+        helper.runMigrationsAndValidate(NAME, 4, true, Migrations.MIGRATION_3_4).use { db ->
+            db.query("SELECT status, refNo, mergedInto FROM detected_transactions").use { c ->
+                check(c.moveToFirst() && c.getString(0) == "PENDING" && c.isNull(1) && c.isNull(2))
+            }
         }
     }
 

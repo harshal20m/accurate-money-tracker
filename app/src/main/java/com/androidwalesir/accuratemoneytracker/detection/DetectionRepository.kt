@@ -1,5 +1,6 @@
 package com.androidwalesir.accuratemoneytracker.detection
 
+import kotlinx.coroutines.flow.map
 import com.androidwalesir.accuratemoneytracker.importer.Amounts
 import com.androidwalesir.accuratemoneytracker.core.money.CurrencyCode
 import com.androidwalesir.accuratemoneytracker.core.money.Money
@@ -77,7 +78,8 @@ class DetectionRepository @Inject constructor(
 
     /**
      * One incoming message. Returns the new item's id, or null when detection is off, the message was
-     * seen before, or it isn't a completed transaction (OTP, promotion, failed payment, reminder…).
+     * seen before, it reports a payment another message already did (it joins that item), or it isn't a
+     * completed transaction (OTP, promotion, failed payment, reminder…).
      */
     suspend fun ingest(text: String, sender: String?, source: TransactionSource, receivedAt: Long = clock.millis()): Long? = lock.withLock { ingestLocked(text, sender, source, receivedAt) }
 
@@ -109,26 +111,50 @@ class DetectionRepository @Inject constructor(
         val project = if (type == TransactionType.EXPENSE) projects.activeOn(DayKey.toDate(day))?.id else null
 
         val duplicateOf = findSimilar(parsed.amount, type == TransactionType.INCOME, account?.id, receivedAt, day, selfId = 0)
-        val twin = dao.similar(
-            parsed.amount.minor, parsed.amount.currency.code, type == TransactionType.INCOME, parsed.last4,
-            receivedAt - DUPLICATE_WINDOW_MS, receivedAt + DUPLICATE_WINDOW_MS,
-        ).isNotEmpty()
 
-        val item = DetectedTransactionEntity(
+        var item = DetectedTransactionEntity(
             source = source, textHash = hash, sender = sender?.take(60), type = type,
             amountMinor = parsed.amount.minor, currency = parsed.amount.currency.code,
             last4 = parsed.last4, merchant = parsed.merchant, paymentMode = parsed.paymentMode,
             accountId = account?.id, toAccountId = if (type == TransactionType.TRANSFER) cash?.id else null,
             categoryId = category, projectId = project, confidence = parsed.confidence,
-            status = if (duplicateOf != null || twin) DetectionStatus.DUPLICATE else DetectionStatus.PENDING,
-            duplicateOfTxId = duplicateOf, receivedAt = receivedAt, zoneId = zone.id, localDate = day,
+            status = if (duplicateOf != null) DetectionStatus.DUPLICATE else DetectionStatus.PENDING,
+            duplicateOfTxId = duplicateOf, receivedAt = receivedAt, zoneId = zone.id, localDate = day, refNo = parsed.refNo,
         )
+        val near = dao.near(item.amountMinor, item.currency, type == TransactionType.INCOME, receivedAt - REF_WINDOW_MS, receivedAt + REF_WINDOW_MS)
+        val reports = if (near.isEmpty()) emptyMap() else dao.mergedInto(near.map { it.id }).groupBy { it.mergedInto }
+        when (val match = SamePayment.find(item, near, reports)) {
+            is SamePayment.Match.Same -> {
+                merge(item, match.item)
+                return null
+            }
+            SamePayment.Match.Maybe -> item = item.copy(status = DetectionStatus.DUPLICATE)
+            SamePayment.Match.None -> Unit
+        }
         val id = dao.insert(item)
         if (id <= 0) return null
         // Possible duplicates wait quietly in the inbox instead of pinging the user.
         if (item.status == DetectionStatus.PENDING) notifier.detected(item.copy(id = id), canQuickAdd(item))
         return id
     }
+
+    /** Keeps [message] (for its hash) as one more report of [item], and fills in what [item] didn't know yet. */
+    private suspend fun merge(message: DetectedTransactionEntity, item: DetectedTransactionEntity) {
+        dao.insert(message.copy(status = DetectionStatus.MERGED, mergedInto = item.id, duplicateOfTxId = null, handledAt = clock.millis()))
+        if (item.status != DetectionStatus.PENDING && item.status != DetectionStatus.DUPLICATE) return
+        val fuller = item.copy(
+            last4 = item.last4 ?: message.last4, merchant = item.merchant ?: message.merchant,
+            paymentMode = item.paymentMode ?: message.paymentMode, accountId = item.accountId ?: message.accountId,
+            categoryId = item.categoryId ?: message.categoryId.takeIf { item.type == message.type },
+            refNo = item.refNo ?: message.refNo, confidence = maxOf(item.confidence, message.confidence),
+        )
+        if (fuller != item) dao.update(fuller)
+    }
+
+    /** The user says the merged messages were other payments after all: each becomes an item again. */
+    suspend fun separate(id: Long) = dao.separate(id)
+
+    fun observeMergedCounts(): Flow<Map<Long, Int>> = dao.observeMergedCounts().map { l -> l.associate { it.id to it.count } }
 
     private suspend fun findSimilar(amount: Money, incoming: Boolean, accountId: Long?, at: Long, day: Int, selfId: Long): Long? {
         val date = DayKey.toDate(day)
@@ -222,7 +248,7 @@ class DetectionRepository @Inject constructor(
         if (last4 != null) {
             val byDigits = active.filter { a ->
                 val l = a.last4 ?: return@filter false
-                l.length >= 3 && (l.endsWith(last4) || last4.endsWith(l))
+                l.length >= 3 && SamePayment.sameDigits(l, last4)
             }
             byDigits.firstOrNull { it.currency == currency }?.let { return it }
             byDigits.singleOrNull()?.let { return it }
@@ -242,6 +268,8 @@ class DetectionRepository @Inject constructor(
         const val AI_CONFIDENCE = 40
         /** An SMS and an app alert for one payment, or an entry typed in right after paying. */
         const val DUPLICATE_WINDOW_MS = 2 * 60 * 60 * 1000L
+        /** Messages with the same reference number are about one payment even when one comes a day late. */
+        const val REF_WINDOW_MS = 48 * 60 * 60 * 1000L
         const val KEEP_HANDLED_MS = 30L * 24 * 60 * 60 * 1000
     }
 }

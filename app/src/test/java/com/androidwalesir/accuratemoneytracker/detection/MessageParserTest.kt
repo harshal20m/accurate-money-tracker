@@ -1,5 +1,6 @@
 package com.androidwalesir.accuratemoneytracker.detection
 
+import org.junit.Assert.assertNull
 import com.androidwalesir.accuratemoneytracker.core.money.CurrencyCode
 import com.androidwalesir.accuratemoneytracker.data.db.entity.TransactionType
 import com.androidwalesir.accuratemoneytracker.data.db.entity.TransactionType.EXPENSE
@@ -43,6 +44,27 @@ class MessageParserTest {
     }
 
     // ---------- Bank templates ----------
+
+    @Test fun wordsThatLookLikeSpendingButMoneyCameIn() {
+        check(null, "Rahul Sharma paid you ₹500.00", Expect(INCOME, 50000, "INR"))
+        check(null, "Rahul sent ₹500 to you", Expect(INCOME, 50000, "INR"))
+        check(null, "Payment of Rs 500.00 received from Rahul Sharma", Expect(INCOME, 50000, "INR", merchant = "Rahul Sharma"))
+        check(null, "Transaction of Rs.750.00 credited to your account XX1234", Expect(INCOME, 75000, "INR", "1234"))
+        check(null, "Your Debit Card XX1234 has been credited with Rs 300 towards refund", Expect(INCOME, 30000, "INR", "1234", mode = "CARD"))
+    }
+
+    @Test fun moneyThatWentOutStaysOut() {
+        check(null, "You paid ₹500 to Rahul", Expect(EXPENSE, 50000, "INR"))
+        check(null, "Airtel: We have received your payment of Rs 299. Thank you!", Expect(EXPENSE, 29900, "INR"))
+        check(null, "Rs 299 debited from A/c XX1234 for transaction. Amount credited to your beneficiary account", Expect(EXPENSE, 29900, "INR", "1234"))
+        check(null, "Debit Card XX1234 transaction INR 800 at DMART", Expect(EXPENSE, 80000, "INR", "1234", merchant = "DMART", mode = "CARD"))
+    }
+
+    @Test fun referenceNumbers() {
+        assertEquals("634512345678", MessageParser.findRef("Sent Rs.250 To Ramesh On 18/12/26 Ref 634512345678 Not You?"))
+        assertEquals("634512345678", MessageParser.findRef("INR 90 debited. Info- UPI/P2M/634512345678/SHOP"))
+        assertNull(MessageParser.findRef("Call 18002586161 or 919876543210"))
+    }
 
     @Test fun hdfc() {
         check("VM-HDFCBK", "Spent Rs.450.00 From HDFC Bank Card x1234 At SWIGGY On 2026-12-18:13:45:10 Not You? Call 18002586161",

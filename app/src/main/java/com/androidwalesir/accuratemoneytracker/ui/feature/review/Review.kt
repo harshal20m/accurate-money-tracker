@@ -1,5 +1,6 @@
 package com.androidwalesir.accuratemoneytracker.ui.feature.review
 
+import androidx.compose.ui.res.pluralStringResource
 import com.androidwalesir.accuratemoneytracker.data.repo.TransactionRepository
 import com.androidwalesir.accuratemoneytracker.detection.AddResult
 import com.androidwalesir.accuratemoneytracker.ui.components.ToastKind
@@ -113,6 +114,8 @@ data class ReviewUi(
     val categories: Map<Long, CategoryEntity> = emptyMap(),
     val projects: Map<Long, ProjectEntity> = emptyMap(),
     val detectionOn: Boolean = false,
+    /** How many more messages reported each item. */
+    val merged: Map<Long, Int> = emptyMap(),
 )
 
 @HiltViewModel
@@ -128,9 +131,9 @@ class ReviewViewModel @Inject constructor(
 ) : ViewModel() {
     val state: StateFlow<ReviewUi> = combine(
         repo.observeOpen(), repo.observeHandled(), accounts.observeActive(), categories.observeAll(),
-        combine(projects.observeAll(), prefs.prefs) { p, pr -> p to pr.detectionEnabled },
-    ) { open, handled, accts, cats, (ps, on) ->
-        ReviewUi(false, open, handled, accts.associateBy { it.id }, cats.associateBy { it.id }, ps.associateBy { it.id }, on)
+        combine(projects.observeAll(), prefs.prefs, repo.observeMergedCounts()) { p, pr, m -> Triple(p, pr.detectionEnabled, m) },
+    ) { open, handled, accts, cats, (ps, on, merged) ->
+        ReviewUi(false, open, handled, accts.associateBy { it.id }, cats.associateBy { it.id }, ps.associateBy { it.id }, on, merged)
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), ReviewUi())
 
     /** Ids that could not be added as they are: the screen opens them for editing. */
@@ -166,6 +169,7 @@ class ReviewViewModel @Inject constructor(
         repo.ignore(id)
         toasts.show(ToastKind.DELETED, R.string.toast_ignored, detail = repo.get(id)?.merchant, onUndo = { repo.reopen(id) })
     }
+    fun separate(id: Long) = viewModelScope.launch { repo.separate(id) }
     fun reopen(id: Long) = viewModelScope.launch { repo.reopen(id) }
 }
 
@@ -196,7 +200,7 @@ fun ReviewScreen(onBack: () -> Unit, onEdit: (Long) -> Unit, onSettings: () -> U
                 }
             }
             items(s.open, key = { it.id }) { d ->
-                ReviewCard(d, s, width, canAdd = vm.canQuickAdd(d), onAdd = { vm.add(d.id) }, onEdit = { onEdit(d.id) }, onIgnore = { vm.ignore(d.id) }, onFixWithAi = { onFixWithAi(d.id) })
+                ReviewCard(d, s, width, canAdd = vm.canQuickAdd(d), onAdd = { vm.add(d.id) }, onEdit = { onEdit(d.id) }, onIgnore = { vm.ignore(d.id) }, onFixWithAi = { onFixWithAi(d.id) }, onSeparate = { vm.separate(d.id) })
             }
             if (s.handled.isNotEmpty()) item { LabeledDivider(stringResource(R.string.review_handled), width) }
             items(s.handled, key = { "h${it.id}" }) { d ->
@@ -219,7 +223,7 @@ fun ReviewScreen(onBack: () -> Unit, onEdit: (Long) -> Unit, onSettings: () -> U
 @Composable
 private fun ReviewCard(
     d: DetectedTransactionEntity, s: ReviewUi, modifier: Modifier, canAdd: Boolean,
-    onAdd: () -> Unit, onEdit: () -> Unit, onIgnore: () -> Unit, onFixWithAi: () -> Unit,
+    onAdd: () -> Unit, onEdit: () -> Unit, onIgnore: () -> Unit, onFixWithAi: () -> Unit, onSeparate: () -> Unit,
 ) {
     val res = LocalResources.current
     val locale = LocalFormatting.current.locale
@@ -252,6 +256,15 @@ private fun ReviewCard(
                 "$whenText · " + stringResource(if (d.source == TransactionSource.SMS) R.string.review_from_sms else R.string.review_from_notification),
                 style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
+            s.merged[d.id]?.let { n ->
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Text(
+                        "🔗 " + pluralStringResource(R.plurals.review_merged, n, n), Modifier.weight(1f),
+                        style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                    TextButton(onClick = onSeparate, modifier = Modifier.testTag("review_separate")) { Text(stringResource(R.string.review_separate)) }
+                }
+            }
             if (d.status == DetectionStatus.DUPLICATE) Text(stringResource(R.string.review_duplicate), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.tertiary)
             else if (d.confidence < 70) Text(stringResource(R.string.review_check), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.tertiary)
             FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.padding(top = 4.dp)) {

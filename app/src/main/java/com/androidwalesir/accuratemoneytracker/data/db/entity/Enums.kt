@@ -19,7 +19,7 @@ enum class HabitResult { MET, MISSED, SKIPPED }
 enum class ProjectType { TRIP, EVENT, HOME, OTHER }
 enum class ProjectStatus { ACTIVE, COMPLETED, ARCHIVED }
 /** Review state of a transaction found in a bank SMS or notification. */
-enum class DetectionStatus { PENDING, ACCEPTED, REJECTED, DUPLICATE }
+enum class DetectionStatus { PENDING, ACCEPTED, REJECTED, DUPLICATE, MERGED }
 
 /** Phase 6: statement import. */
 enum class ReconciliationResult { OK, MISMATCH, UNKNOWN }

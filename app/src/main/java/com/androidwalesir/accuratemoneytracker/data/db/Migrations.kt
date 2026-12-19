@@ -47,5 +47,13 @@ object Migrations {
         }
     }
 
-    val ALL: Array<Migration> = arrayOf(MIGRATION_1_2, MIGRATION_2_3)
+    /** v4: several messages about one payment share one detection (reference number, link to the first message). */
+    val MIGRATION_3_4 = object : Migration(3, 4) {
+        override fun migrate(db: SupportSQLiteDatabase) {
+            db.execSQL("ALTER TABLE `detected_transactions` ADD COLUMN `refNo` TEXT")
+            db.execSQL("ALTER TABLE `detected_transactions` ADD COLUMN `mergedInto` INTEGER")
+        }
+    }
+
+    val ALL: Array<Migration> = arrayOf(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4)
 }

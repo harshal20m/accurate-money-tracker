@@ -278,7 +278,7 @@ class BackupManager @Inject constructor(
  */
 object BackupMigrations {
     // 1 → 2 only added detected_transactions, 2 → 3 import_batches and import_templates: an older archive
-    // simply has no rows for them.
+    // simply has no rows for them. 3 → 4 only added nullable columns to detected_transactions.
     private val steps: Map<Int, (BackupArchive) -> BackupArchive> = emptyMap()
 
     fun upgrade(a: BackupArchive, to: Int): BackupArchive {

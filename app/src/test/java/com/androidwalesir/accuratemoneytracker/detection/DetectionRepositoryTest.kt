@@ -235,6 +235,90 @@ class DetectionRepositoryTest {
         assertEquals(DetectionStatus.PENDING, repo.get(refund)!!.status)
     }
 
+    private val gpay = "com.google.android.apps.nbu.paisa.user"
+    private val phonepe = "com.phonepe.app"
+    private val hdfcApp = "com.snapwork.hdfc"
+
+    /** Feeds (text, sender) one minute apart; returns what waits in the inbox. */
+    private suspend fun inboxAfter(vararg messages: Pair<String, String>): List<DetectedTransactionEntity> {
+        messages.forEachIndexed { i, (text, from) -> repo.ingest(text, from, TransactionSource.NOTIFICATION, t + i * 60_000L) }
+        return repo.observeOpen().first()
+    }
+
+    @Test fun oneDebitReportedBySmsAndAppsIsOneItem() = runBlocking {
+        val open = inboxAfter(
+            "Sent Rs.450.00 From HDFC Bank A/C x1234 To SWIGGY On 18/12/26 Ref 634512345678 Not You? Call 18002586161" to "VM-HDFCBK",
+            "SWIGGY. You paid ₹450.00" to gpay,
+            "HDFC Bank. Rs 450.00 debited from a/c XX234 towards UPI" to hdfcApp,
+        )
+        assertEquals(1, open.size)
+        assertEquals(TransactionType.EXPENSE, open.single().type)
+        assertEquals("one ping", 1, notifier.posted.size)
+    }
+
+    @Test fun oneCreditReportedBySmsAndAppsIsOneItem() = runBlocking {
+        val open = inboxAfter(
+            "Credit Alert! Rs.500.00 credited to HDFC Bank A/c xx1234 on 18-12-26 from VPA rahul@okaxis (UPI 634512345679)" to "VM-HDFCBK",
+            "Rahul Sharma paid you ₹500.00" to gpay,
+            "Payment of ₹500 received from Rahul Sharma" to phonepe,
+        )
+        assertEquals(1, open.size)
+        assertEquals(TransactionType.INCOME, open.single().type)
+        assertEquals("one ping", 1, notifier.posted.size)
+    }
+
+    @Test fun twoEqualPaymentsWithTwoAlertsEachStayTwo() = runBlocking {
+        val open = inboxAfter(
+            "Sent Rs.20.00 From HDFC Bank A/C x1234 To CHAI POINT On 18/12/26 Ref 634512345001" to "VM-HDFCBK",
+            "CHAI POINT. You paid ₹20.00" to gpay,
+            "Sent Rs.20.00 From HDFC Bank A/C x1234 To CHAI POINT On 18/12/26 Ref 634512345002" to "VM-HDFCBK",
+            "CHAI POINT. You paid ₹20" to gpay,
+        )
+        assertEquals(2, open.size)
+        assertTrue("different reference numbers: not even a possible duplicate", open.all { it.status == DetectionStatus.PENDING })
+    }
+
+    @Test fun lateAppAlertAfterAddOrIgnoreStaysQuiet() = runBlocking {
+        typedEntry("Swiggy", t - 10 * 24 * 3600_000L, amount = 30_000)
+        val first = repo.ingest(swiggy, "VM-HDFCBK", TransactionSource.NOTIFICATION, t)!!
+        assertTrue(repo.accept(first) is AddResult.Added)
+        assertNull(repo.ingest("SWIGGY. You paid ₹450.00", gpay, TransactionSource.NOTIFICATION, t + 5 * 60_000L))
+        assertEquals(0, repo.observeOpenCount().first())
+        assertEquals(1, notifier.posted.size)
+    }
+
+    @Test fun appFirstThenSmsFillsInTheAccount() = runBlocking {
+        db.accountDao().insert(AccountEntity(name = "SBI", type = AccountType.BANK, currency = "INR", last4 = "9876", color = 0, icon = "", createdAt = 0, updatedAt = 0))
+        val id = repo.ingest("SWIGGY. You paid ₹450.00", gpay, TransactionSource.NOTIFICATION, t)!!
+        assertNull(repo.get(id)!!.accountId)
+        assertNull(repo.ingest(swiggy, "VM-HDFCBK", TransactionSource.NOTIFICATION, t + 60_000L))
+        val d = repo.get(id)!!
+        assertEquals(bank, d.accountId)
+        assertEquals("1234", d.last4)
+        assertEquals(mapOf(id to 1), repo.observeMergedCounts().first())
+        // Wrong guess? The user can take them apart again.
+        repo.separate(id)
+        assertEquals(2, repo.observeOpenCount().first())
+    }
+
+    @Test fun cardInOneMessageAndAccountInTheOtherIsLabelled() = runBlocking {
+        inboxAfter(
+            "Spent Rs.450.00 From HDFC Bank Card x5678 At SWIGGY On 2026-12-18:13:45:10" to "VM-HDFCBK",
+            "HDFC Bank. Rs 450.00 debited from a/c XX1234" to hdfcApp,
+        ).let { open ->
+            assertEquals(setOf(DetectionStatus.PENDING, DetectionStatus.DUPLICATE), open.map { it.status }.toSet())
+            assertEquals(1, notifier.posted.size)
+        }
+    }
+
+    @Test fun differentBanksAreDifferentPayments() = runBlocking {
+        val open = inboxAfter(
+            "Sent Rs.500.00 From HDFC Bank A/C x1234 To RAVI On 18/12/26" to "VM-HDFCBK",
+            "Dear UPI user A/C X9876 debited by 500.0 on date 18Dec26 trf to RAVI Refno 634512345009. -SBI" to "VM-SBIUPI",
+        )
+        assertEquals(2, open.size)
+    }
+
     @Test fun ignoreAndUndo() = runBlocking {
         val id = repo.ingest(swiggy, "VM-HDFCBK", TransactionSource.NOTIFICATION, t)!!
         repo.ignore(id)

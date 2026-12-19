@@ -748,6 +748,8 @@
     <string name="anim_sample_saved">Saved, just like this</string>
     <string name="anim_sample_deleted">Deleted, just like this</string>
     <string name="anim_system_note">If animations are turned off in your phone\'s accessibility settings, the app follows that.</string>
+    <plurals name="review_merged"><item quantity="one">%d more message about this payment</item><item quantity="other">%d more messages about this payment</item></plurals>
+    <string name="review_separate">Separate</string>
     <plurals name="backup_transactions"><item quantity="one">%d entry</item><item quantity="other">%d entries</item></plurals>
     <plurals name="backup_accounts"><item quantity="one">%d account</item><item quantity="other">%d accounts</item></plurals>
 
