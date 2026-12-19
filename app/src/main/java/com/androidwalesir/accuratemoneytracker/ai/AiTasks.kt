@@ -39,6 +39,14 @@ data class AiRequest(
     val system: String, val prompt: String, val schema: JsonObject, val maxTokens: Int = 400, val example: String = "",
     /** Conversation rather than extraction: let the model vary its wording. */
     val creative: Boolean = false,
+    /**
+     * Plain talk with a small model: [prompt] is the user's message as it is, [history] the turns before it.
+     * No JSON, no instructions around the message.
+     */
+    val conversation: Boolean = false,
+    val history: List<AiTasks.Exchange> = emptyList(),
+    /** Second try after an answer that went in circles. */
+    val noRepeat: Boolean = false,
 )
 
 /** A job: the request, and a validator that turns the model's JSON into a value (null = rejected). */
@@ -506,7 +514,7 @@ For other actions, for example: {"action": "delete", "which": "last"} or {"actio
     }
 
     /** The model's words, or null when they can't be shown: links, invented figures, or claims of having done something. */
-    private fun chatText(raw: String, said: String): String? {
+    internal fun chatText(raw: String, said: String): String? {
         val t = raw.replace(Regex("[*_`#]+"), "").replace(Regex("[ \\t]+"), " ").replace(Regex("\\n{2,}"), "\n").trim().trim('"')
         if (t.length !in 2..700 || '{' in t || NOT_IN_CHAT.containsMatchIn(t)) return null
         // An amount of money must be one the user mentioned.

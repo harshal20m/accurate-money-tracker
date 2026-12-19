@@ -56,7 +56,12 @@ object SmallTalk {
     private fun period(t: String): Period = periodOrNull(t) ?: Period.ThisMonth
 
     internal fun periodOrNull(t: String): Period? = when {
-        "yesterday" in t -> Period.Yesterday
+        "yesterday" in t || Regex("\\bkal\\b").containsMatchIn(t) -> Period.Yesterday
+        Regex("\\b(pichh?le|last) haft[ea]\\b").containsMatchIn(t) -> Period.LastWeek
+        Regex("\\b(pichh?le|last) mah?in[ea]\\b").containsMatchIn(t) -> Period.LastMonth
+        Regex("\\bhaft[ea]\\b").containsMatchIn(t) -> Period.ThisWeek
+        Regex("\\bmah?in[ea]\\b").containsMatchIn(t) -> Period.ThisMonth
+        Regex("\\baaj\\b").containsMatchIn(t) -> Period.Today
         LAST_DAYS.containsMatchIn(t) -> Period.LastDays(LAST_DAYS.find(t)!!.groupValues[1].toInt().coerceIn(1, 365))
         Regex("\\b(last|previous) week\\b").containsMatchIn(t) -> Period.LastWeek
         Regex("\\b(last|previous) month\\b").containsMatchIn(t) -> Period.LastMonth

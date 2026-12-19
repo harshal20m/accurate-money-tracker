@@ -403,7 +403,6 @@ private fun PlayCard(
 }
 
 private fun AiProviderId.labelRes() = when (this) {
-    AiProviderId.NANO -> R.string.ai_nano
     AiProviderId.LOCAL -> R.string.ai_local
     AiProviderId.CLOUD -> R.string.ai_cloud
 }

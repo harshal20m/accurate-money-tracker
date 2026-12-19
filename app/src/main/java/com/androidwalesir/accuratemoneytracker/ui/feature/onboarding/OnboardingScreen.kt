@@ -1,5 +1,10 @@
 package com.androidwalesir.accuratemoneytracker.ui.feature.onboarding
 
+import com.androidwalesir.accuratemoneytracker.ai.LocalModelStore
+import com.androidwalesir.accuratemoneytracker.ai.LocalModel
+import androidx.compose.ui.semantics.Role
+import androidx.compose.material3.Switch
+import androidx.compose.foundation.selection.toggleable
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -75,11 +80,14 @@ fun OnboardingScreen(vm: OnboardingViewModel = hiltViewModel()) {
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 if (s.step > 0) TextButton(onClick = vm::back) { Text(stringResource(R.string.action_back)) } else Spacer(Modifier)
-                if (s.step < OnboardingUiState.STEPS - 1) {
+                if (s.step < OnboardingUiState.AI_STEP - 1) {
                     Button(onClick = vm::next, modifier = Modifier.testTag("onboarding_continue")) { Text(stringResource(R.string.action_continue)) }
-                } else if (s.editingAccount) {
-                    Button(onClick = { vm.finish(true, decimalSeparator, defaultName) }, enabled = !s.saving) {
-                        Text(stringResource(R.string.onboarding_finish))
+                } else if (s.step == OnboardingUiState.AI_STEP - 1 && s.editingAccount) {
+                    Button(onClick = { vm.accountChosen(true, decimalSeparator, defaultName) }) { Text(stringResource(R.string.action_continue)) }
+                } else if (s.step == OnboardingUiState.AI_STEP) {
+                    val later = !s.aiInstalled && s.aiProblem == null
+                    TextButton(onClick = { vm.finish(decimalSeparator, defaultName) }, enabled = !s.saving, modifier = Modifier.testTag("onboarding_ai_later")) {
+                        Text(stringResource(if (later) R.string.onboarding_ai_later else R.string.onboarding_finish))
                     }
                 }
             }
@@ -101,11 +109,12 @@ fun OnboardingScreen(vm: OnboardingViewModel = hiltViewModel()) {
                 when (s.step) {
                     0 -> LanguageRegionStep(s, onLanguage = { dialog = "language" }, onRegion = { dialog = "region" })
                     1 -> CurrencyStep(s, onChange = { dialog = "currency" })
+                    OnboardingUiState.AI_STEP -> AiStep(s, onMobileData = vm::setMobileData, onDownload = { vm.downloadAi(decimalSeparator, defaultName) })
                     else -> AccountStep(
                         s,
                         defaultName = defaultName,
-                        onUseDefault = { vm.finish(true, decimalSeparator, defaultName) },
-                        onKeepExisting = { vm.finish(false, decimalSeparator, defaultName) },
+                        onUseDefault = { vm.accountChosen(true, decimalSeparator, defaultName) },
+                        onKeepExisting = { vm.accountChosen(false, decimalSeparator, defaultName) },
                         onEdit = vm::editAccount,
                         onDraftChange = vm::updateDraft,
                     )
@@ -155,6 +164,37 @@ private fun CurrencyStep(s: OnboardingUiState, onChange: () -> Unit) {
         }
     }
     OutlinedButton(onClick = onChange, modifier = Modifier.fillMaxWidth()) { Text(stringResource(R.string.onboarding_currency_change)) }
+}
+
+/** The assistant: what it does, and one big button. The download runs in the background. */
+@Composable
+private fun AiStep(s: OnboardingUiState, onMobileData: (Boolean) -> Unit, onDownload: () -> Unit) {
+    val size = android.text.format.Formatter.formatShortFileSize(androidx.compose.ui.platform.LocalContext.current, LocalModel.RECOMMENDED.sizeBytes)
+    Title("✨ " + stringResource(R.string.onboarding_ai_title), stringResource(R.string.onboarding_ai_body))
+    AppCard(Modifier.fillMaxWidth()) {
+        Column(Modifier.padding(20.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+            listOf(R.string.onboarding_ai_point_talk, R.string.onboarding_ai_point_do, R.string.onboarding_ai_point_private).forEach {
+                Text(stringResource(it), style = MaterialTheme.typography.bodyLarge)
+            }
+        }
+    }
+    when {
+        s.aiInstalled -> Text(stringResource(R.string.onboarding_ai_ready), style = MaterialTheme.typography.titleMedium)
+        s.aiProblem != null -> Text(stringResource(if (s.aiProblem == LocalModelStore.Problem.RAM) R.string.onboarding_ai_no_ram else R.string.onboarding_ai_no_space))
+        else -> {
+            Button(onClick = onDownload, enabled = !s.saving, modifier = Modifier.fillMaxWidth().testTag("onboarding_ai_download")) {
+                Text(stringResource(R.string.onboarding_ai_download, size))
+            }
+            Text(stringResource(R.string.onboarding_ai_background), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            Row(
+                Modifier.fillMaxWidth().toggleable(s.mobileData, role = Role.Switch, onValueChange = onMobileData).padding(vertical = 8.dp),
+                verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp),
+            ) {
+                Text(stringResource(R.string.onboarding_ai_mobile), Modifier.weight(1f))
+                Switch(s.mobileData, null)
+            }
+        }
+    }
 }
 
 @Composable

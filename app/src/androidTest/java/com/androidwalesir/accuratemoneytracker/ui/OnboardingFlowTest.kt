@@ -1,5 +1,8 @@
 package com.androidwalesir.accuratemoneytracker.ui
 
+import androidx.compose.ui.test.waitUntilAtLeastOneExists
+import androidx.compose.ui.test.waitUntilDoesNotExist
+import androidx.compose.ui.test.hasTestTag
 import android.content.Context
 import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.hasText
@@ -46,6 +49,10 @@ class OnboardingFlowTest {
             compose.onNodeWithTag("onboarding_continue").performClick()          // base currency
             compose.onNodeWithText(s(R.string.onboarding_account_title)).assertExists()
             compose.onNodeWithTag("onboarding_use_default").performClick()       // first account: Cash
+            compose.onNodeWithTag("onboarding_ai_later").performClick()          // no model download in tests
+            compose.waitUntilAtLeastOneExists(hasTestTag("tour_skip"), 15_000)
+            compose.onNodeWithTag("tour_skip").performClick()
+            compose.waitUntilDoesNotExist(hasTestTag("tour"), 5_000)
 
             compose.waitUntilAtLeastOneExists(hasText(s(R.string.checklist_title)), 10_000)
             // Skip every optional item; the card disappears.

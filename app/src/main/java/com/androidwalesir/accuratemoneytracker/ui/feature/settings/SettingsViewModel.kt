@@ -48,6 +48,7 @@ class SettingsViewModel @Inject constructor(
     fun setToastAnimations(on: Boolean) = launch { prefs.setToastAnimations(on) }
     fun updateReminder(change: (DailyReminder) -> DailyReminder) = launch { prefs.updateReminder(change) }
     fun tryReminder() = launch { reminders.showNow() }
+    fun endTour() = launch { prefs.setTourDone() }
     fun rerunSetup() = launch { prefs.restartOnboarding() }
 
     /** Called after a successful authentication, so the user can't lock themselves out. */

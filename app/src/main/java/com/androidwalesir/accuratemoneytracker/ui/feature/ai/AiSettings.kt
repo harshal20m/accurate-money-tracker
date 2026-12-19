@@ -1,5 +1,8 @@
 package com.androidwalesir.accuratemoneytracker.ui.feature.ai
 
+import androidx.core.net.toUri
+import androidx.compose.foundation.layout.size
+import androidx.compose.material.icons.outlined.Info
 import com.androidwalesir.accuratemoneytracker.ui.components.GroupDivider
 import com.androidwalesir.accuratemoneytracker.ui.components.HeroCard
 import com.androidwalesir.accuratemoneytracker.ui.components.RowIcon
@@ -77,8 +80,6 @@ import com.androidwalesir.accuratemoneytracker.ai.CloudVendor
 import com.androidwalesir.accuratemoneytracker.ai.LiteRtProvider
 import com.androidwalesir.accuratemoneytracker.ai.LocalModel
 import com.androidwalesir.accuratemoneytracker.ai.LocalModelStore
-import com.androidwalesir.accuratemoneytracker.ai.NanoProvider
-import com.androidwalesir.accuratemoneytracker.ai.NanoState
 import com.androidwalesir.accuratemoneytracker.data.prefs.AiPrefs
 import com.androidwalesir.accuratemoneytracker.data.prefs.UserPrefsRepository
 import dagger.hilt.android.lifecycle.HiltViewModel
@@ -92,8 +93,6 @@ import javax.inject.Inject
 
 data class AiSettingsUi(
     val ai: AiPrefs = AiPrefs(),
-    val nano: NanoState = NanoState.UNSUPPORTED,
-    val nanoDownloaded: Long? = null,
     val download: LocalModelStore.DownloadState? = null,
     val installed: Set<String> = emptySet(),
     val problems: Map<LocalModel, LocalModelStore.Problem> = emptyMap(),
@@ -110,7 +109,6 @@ data class AiSettingsUi(
 class AiSettingsViewModel @Inject constructor(
     private val prefs: UserPrefsRepository,
     private val store: LocalModelStore,
-    private val nano: NanoProvider,
     private val local: LiteRtProvider,
     private val keys: AiKeyStore,
     private val engine: AiEngine,
@@ -127,7 +125,6 @@ class AiSettingsViewModel @Inject constructor(
                 refreshFiles()
             }
         }
-        viewModelScope.launch { _state.update { it.copy(nano = nano.state()) } }
         refreshFiles()
     }
 
@@ -138,13 +135,6 @@ class AiSettingsViewModel @Inject constructor(
             ram = store.totalRam(),
             keySaved = keys.has(),
         )
-    }
-
-    fun setNano(on: Boolean) = viewModelScope.launch { prefs.setAiNano(on) }
-
-    fun downloadNano() = viewModelScope.launch {
-        runCatching { nano.download().collect { bytes -> _state.update { it.copy(nanoDownloaded = bytes, nano = NanoState.DOWNLOADING) } } }
-        _state.update { it.copy(nanoDownloaded = null, nano = nano.state()) }
     }
 
     fun download(m: LocalModel) = store.download(m)
@@ -176,7 +166,7 @@ class AiSettingsViewModel @Inject constructor(
     /** Saves the key (encrypted) and turns the cloud provider on, after the user accepted the warning. */
     fun saveCloud(vendor: CloudVendor, model: String, baseUrl: String, apiKey: String?) = viewModelScope.launch {
         if (!apiKey.isNullOrBlank()) keys.save(apiKey)
-        prefs.setAiCloud(keys.has(), vendor.name, model.trim(), if (vendor == CloudVendor.OPENAI_COMPATIBLE) baseUrl.trim() else "")
+        prefs.setAiCloud(keys.has(), vendor.name, model.trim(), if (vendor == CloudVendor.OPENAI_COMPATIBLE) baseUrl.trim().ifEmpty { vendor.defaultUrl } else "")
         refreshFiles()
     }
 
@@ -244,32 +234,7 @@ fun AiSettingsScreen(onBack: () -> Unit, onPlayground: () -> Unit, vm: AiSetting
                 Text(stringResource(R.string.ai_rules_hint), Modifier.padding(horizontal = 20.dp, vertical = 4.dp), style = MaterialTheme.typography.bodyMedium)
             }
 
-            // 1. Gemini Nano (play builds on supported phones).
-            val nanoPill = when {
-                s.nano == NanoState.AVAILABLE && s.ai.nanoEnabled -> stringResource(R.string.ai_pill_on) to Tone.PRIMARY
-                s.nano == NanoState.AVAILABLE -> stringResource(R.string.ai_pill_ready) to Tone.SECONDARY
-                s.nano == NanoState.UNSUPPORTED -> stringResource(R.string.ai_pill_unavailable) to Tone.NEUTRAL
-                else -> stringResource(R.string.ai_pill_off) to Tone.NEUTRAL
-            }
-            ProviderCard(width, "🔮", stringResource(R.string.ai_nano), nanoPill) {
-            val nanoHint = when (s.nano) {
-                NanoState.UNSUPPORTED -> stringResource(R.string.ai_nano_unsupported)
-                NanoState.DOWNLOADABLE -> stringResource(R.string.ai_nano_downloadable)
-                NanoState.DOWNLOADING -> stringResource(R.string.ai_nano_downloading) + (s.nanoDownloaded?.let { " " + size(it) } ?: "")
-                NanoState.AVAILABLE -> stringResource(R.string.ai_nano_available)
-            }
-            ListItem(
-                colors = rowColors(),
-                modifier = width.toggleable(s.ai.nanoEnabled, enabled = s.nano == NanoState.AVAILABLE, role = Role.Switch, onValueChange = vm::setNano).testTag("ai_nano"),
-                headlineContent = { Text(stringResource(R.string.ai_nano_use)) },
-                supportingContent = { Text(nanoHint) },
-                trailingContent = { Switch(s.ai.nanoEnabled && s.nano == NanoState.AVAILABLE, null, enabled = s.nano == NanoState.AVAILABLE) },
-            )
-            if (s.nano == NanoState.DOWNLOADABLE) OutlinedButton(onClick = { vm.downloadNano() }, modifier = width.padding(horizontal = 16.dp)) { Text(stringResource(R.string.ai_nano_download)) }
-            if (s.nano == NanoState.AVAILABLE && s.ai.nanoEnabled) TestRow(s, AiProviderId.NANO, width, vm)
-            }
-
-            // 2. Downloadable model (LiteRT-LM).
+            // 1. The downloaded model (LiteRT-LM).
             val localReady = s.ai.localModel in s.installed
             val localPill = when {
                 s.ai.localEnabled && localReady -> stringResource(R.string.ai_pill_on) to Tone.PRIMARY
@@ -279,14 +244,14 @@ fun AiSettingsScreen(onBack: () -> Unit, onPlayground: () -> Unit, vm: AiSetting
             ProviderCard(width, "📦", stringResource(R.string.ai_local), localPill) {
             Text(stringResource(R.string.ai_local_hint, size(s.ram)), width.padding(horizontal = 16.dp), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
             val download = s.download
-            LocalModel.entries.forEach { m ->
+            LocalModel.entries.sortedByDescending { it == LocalModel.RECOMMENDED }.forEach { m ->
                 val installed = m.id in s.installed
                 val problem = s.problems[m]
                 ListItem(
                     colors = rowColors(),
                     modifier = width.testTag("ai_model_${m.id}"),
                     leadingContent = { RadioButton(selected = s.ai.localModel == m.id && installed, onClick = { vm.useModel(m.id) }, enabled = installed) },
-                    headlineContent = { Text(m.displayName) },
+                    headlineContent = { Text(m.displayName + if (m == LocalModel.RECOMMENDED) " · " + stringResource(R.string.ai_recommended) else "") },
                     supportingContent = {
                         Text(
                             stringResource(R.string.ai_model_meta, size(m.sizeBytes), size(m.minRamBytes)) +
@@ -349,7 +314,7 @@ fun AiSettingsScreen(onBack: () -> Unit, onPlayground: () -> Unit, vm: AiSetting
             if (s.ai.localEnabled && localInstalled) TestRow(s, AiProviderId.LOCAL, width, vm)
             }
 
-            // 3. The user's own API key.
+            // 2. The user's own API key.
             val cloudPill = when {
                 s.ai.cloudEnabled -> stringResource(R.string.ai_pill_on) to Tone.PRIMARY
                 s.keySaved -> stringResource(R.string.ai_pill_key) to Tone.SECONDARY
@@ -361,7 +326,7 @@ fun AiSettingsScreen(onBack: () -> Unit, onPlayground: () -> Unit, vm: AiSetting
 
             // Bank messages: on-device providers only.
             ProviderCard(width, "📨", stringResource(R.string.ai_section_messages), null) {
-            val onDeviceReady = (s.ai.nanoEnabled && s.nano == NanoState.AVAILABLE) || (s.ai.localEnabled && localReady)
+            val onDeviceReady = s.ai.localEnabled && localReady
             ListItem(
                 modifier = width.toggleable(s.ai.messagesFallback, enabled = onDeviceReady, role = Role.Switch, onValueChange = vm::setMessages).testTag("ai_messages"),
                 headlineContent = { Text(stringResource(R.string.ai_messages)) },
@@ -414,17 +379,23 @@ private fun TestRow(s: AiSettingsUi, id: AiProviderId, width: Modifier, vm: AiSe
 
 @Composable
 private fun CloudSection(s: AiSettingsUi, width: Modifier, vm: AiSettingsViewModel) {
-    var vendor by rememberSaveable(s.ai.cloudVendor) { mutableStateOf(CloudVendor.of(s.ai.cloudVendor)) }
+    var vendor by rememberSaveable(s.ai.cloudVendor) { mutableStateOf(CloudVendor.of(s.ai.cloudVendor, s.ai.cloudBaseUrl)) }
     var model by rememberSaveable(s.ai.cloudModel) { mutableStateOf(s.ai.cloudModel) }
     var url by rememberSaveable(s.ai.cloudBaseUrl) { mutableStateOf(s.ai.cloudBaseUrl) }
     var key by rememberSaveable { mutableStateOf("") }
     var confirm by rememberSaveable { mutableStateOf(false) }
+    var help by rememberSaveable { mutableStateOf(false) }
     val vendorName = stringResource(vendorLabel(vendor))
 
     Text(stringResource(R.string.ai_cloud_hint), width.padding(horizontal = 16.dp), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
     FlowRow(width.padding(horizontal = 16.dp, vertical = 8.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
         CloudVendor.entries.forEach { v -> FilterChip(selected = v == vendor, onClick = { vendor = v }, label = { Text(stringResource(vendorLabel(v))) }) }
     }
+    TextButton(onClick = { help = true }, modifier = Modifier.padding(horizontal = 8.dp).testTag("ai_key_help")) {
+        Icon(Icons.Outlined.Info, null, Modifier.size(18.dp))
+        Text(stringResource(R.string.ai_key_help, vendorName), Modifier.padding(start = 8.dp))
+    }
+    if (help) KeyHelpDialog(vendor, vendorName) { help = false }
     Column(width.padding(horizontal = 16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
         OutlinedTextField(model, { model = it }, Modifier.fillMaxWidth(), label = { Text(stringResource(R.string.ai_cloud_model)) }, placeholder = { Text(vendor.defaultModel) }, singleLine = true)
         if (vendor == CloudVendor.OPENAI_COMPATIBLE) OutlinedTextField(url, { url = it }, Modifier.fillMaxWidth(), label = { Text(stringResource(R.string.ai_cloud_url)) }, placeholder = { Text(vendor.defaultUrl) }, singleLine = true)
@@ -444,7 +415,7 @@ private fun CloudSection(s: AiSettingsUi, width: Modifier, vm: AiSettingsViewMod
         ListItem(
             colors = rowColors(),
             modifier = width.toggleable(s.ai.cloudEnabled, role = Role.Switch, onValueChange = { on -> if (on) confirm = true else vm.setCloudEnabled(false) }).testTag("ai_cloud"),
-            headlineContent = { Text(stringResource(R.string.ai_cloud_use, stringResource(vendorLabel(CloudVendor.of(s.ai.cloudVendor))))) },
+            headlineContent = { Text(stringResource(R.string.ai_cloud_use, stringResource(vendorLabel(CloudVendor.of(s.ai.cloudVendor, s.ai.cloudBaseUrl))))) },
             trailingContent = { Switch(s.ai.cloudEnabled, null) },
         )
         if (s.ai.cloudEnabled) TestRow(s, AiProviderId.CLOUD, width, vm)
@@ -464,7 +435,39 @@ private fun CloudSection(s: AiSettingsUi, width: Modifier, vm: AiSettingsViewMod
     )
 }
 
+/** Where the key comes from, in a few steps, with a link to the page. */
+@Composable
+private fun KeyHelpDialog(vendor: CloudVendor, name: String, onDismiss: () -> Unit) {
+    val context = LocalContext.current
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        icon = { Icon(Icons.Outlined.Info, null) },
+        title = { Text(stringResource(R.string.ai_key_help, name)) },
+        text = {
+            Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Text(stringResource(when (vendor) {
+                    CloudVendor.OPENROUTER -> R.string.ai_help_openrouter
+                    CloudVendor.OPENAI_COMPATIBLE -> R.string.ai_help_compatible
+                    CloudVendor.GEMINI -> R.string.ai_help_gemini
+                    CloudVendor.OPENAI, CloudVendor.ANTHROPIC -> R.string.ai_help_paid
+                }))
+                Text(stringResource(R.string.ai_help_safe), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            }
+        },
+        confirmButton = {
+            vendor.keyPage?.let { page ->
+                TextButton(onClick = {
+                    runCatching { context.startActivity(android.content.Intent(android.content.Intent.ACTION_VIEW, page.toUri())) }
+                    onDismiss()
+                }) { Text(stringResource(R.string.ai_help_open)) }
+            }
+        },
+        dismissButton = { TextButton(onClick = onDismiss) { Text(stringResource(R.string.action_ok)) } },
+    )
+}
+
 private fun vendorLabel(v: CloudVendor) = when (v) {
+    CloudVendor.OPENROUTER -> R.string.ai_vendor_openrouter
     CloudVendor.GEMINI -> R.string.ai_vendor_gemini
     CloudVendor.OPENAI -> R.string.ai_vendor_openai
     CloudVendor.ANTHROPIC -> R.string.ai_vendor_anthropic

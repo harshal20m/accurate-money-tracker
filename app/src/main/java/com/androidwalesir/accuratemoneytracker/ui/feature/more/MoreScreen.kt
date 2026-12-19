@@ -1,5 +1,7 @@
 package com.androidwalesir.accuratemoneytracker.ui.feature.more
 
+import com.androidwalesir.accuratemoneytracker.ui.tour.tourTarget
+import com.androidwalesir.accuratemoneytracker.ui.tour.TourTarget
 import com.androidwalesir.accuratemoneytracker.ui.navigation.LocalNavBarSpace
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -80,13 +82,13 @@ fun MoreScreen(
                     maxWidth >= 560.dp -> 3
                     else -> 2
                 }
-                Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                Column(Modifier.tourTarget(TourTarget.TOOLS), verticalArrangement = Arrangement.spacedBy(12.dp)) {
                     tiles.chunked(columns).forEach { row ->
                         Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                             row.forEach { t ->
                                 FeatureTile(
                                     t.icon, stringResource(t.title), t.onClick,
-                                    Modifier.weight(1f).testTag(t.tag),
+                                    Modifier.weight(1f).testTag(t.tag).then(if (t.tag == "more_review") Modifier.tourTarget(TourTarget.REVIEW) else Modifier),
                                     subtitle = stringResource(t.subtitle), tone = t.tone, badge = t.badge,
                                 )
                             }
@@ -99,7 +101,7 @@ fun MoreScreen(
             GroupCard {
                 NavRow("🏷️", stringResource(R.string.categories_title), onCategories, subtitle = stringResource(R.string.settings_categories_hint))
                 GroupDivider()
-                NavRow("⚙️", stringResource(R.string.settings_title), onSettings, Modifier.testTag("more_settings"), tone = Tone.NEUTRAL)
+                NavRow("⚙️", stringResource(R.string.settings_title), onSettings, Modifier.testTag("more_settings").tourTarget(TourTarget.SETTINGS), tone = Tone.NEUTRAL)
             }
             Spacer(Modifier.height(24.dp + LocalNavBarSpace.current))
         }

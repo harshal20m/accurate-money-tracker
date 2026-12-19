@@ -128,7 +128,6 @@ dependencies {
     // Phase 6: statement import (PDF) and the optional on-device AI engine.
     implementation(libs.pdfbox.android)
     implementation(libs.litertlm.android)
-    "playImplementation"(libs.mlkit.genai.prompt)
     "playImplementation"(libs.play.services.auth)
 
     testImplementation(libs.junit)

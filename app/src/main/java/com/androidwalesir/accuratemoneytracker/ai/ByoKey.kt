@@ -24,15 +24,21 @@ import javax.inject.Inject
 import javax.inject.Singleton
 
 /** Cloud vendors for the user's own API key. */
-enum class CloudVendor(val defaultModel: String, val defaultUrl: String) {
-    GEMINI("gemini-flash-latest", "https://generativelanguage.googleapis.com/v1beta"),
-    OPENAI("gpt-5-mini", "https://api.openai.com/v1"),
-    ANTHROPIC("claude-opus-5-5", "https://api.anthropic.com/v1"),
-    /** OpenRouter or any server with an OpenAI-style /chat/completions endpoint. */
-    OPENAI_COMPATIBLE("openai/gpt-5-mini", "https://openrouter.ai/api/v1");
+enum class CloudVendor(val defaultModel: String, val defaultUrl: String, val keyPage: String?) {
+    /** One key for many companies' models. "openrouter/free" picks a working free model by itself. */
+    OPENROUTER("openrouter/free", "https://openrouter.ai/api/v1", "https://openrouter.ai/keys"),
+    GEMINI("gemini-flash-latest", "https://generativelanguage.googleapis.com/v1beta", "https://aistudio.google.com/apikey"),
+    OPENAI("gpt-5-mini", "https://api.openai.com/v1", "https://platform.openai.com/api-keys"),
+    ANTHROPIC("claude-opus-5-5", "https://api.anthropic.com/v1", "https://platform.claude.com/settings/keys"),
+    /** Any other server with an OpenAI-style /chat/completions endpoint; the user types its address. */
+    OPENAI_COMPATIBLE("openai/gpt-5-mini", "https://openrouter.ai/api/v1", null);
 
     companion object {
-        fun of(name: String?) = entries.firstOrNull { it.name == name } ?: GEMINI
+        fun of(name: String?) = entries.firstOrNull { it.name == name } ?: OPENROUTER
+
+        /** The saved choice. OpenRouter used to be set up as a compatible server. */
+        fun of(name: String?, baseUrl: String) =
+            of(name).let { if (it == OPENAI_COMPATIBLE && (baseUrl.isBlank() || "openrouter.ai" in baseUrl)) OPENROUTER else it }
     }
 }
 
@@ -66,15 +72,15 @@ class ByoKeyProvider @Inject constructor(
 
     override suspend fun complete(request: AiRequest): String {
         val ai = prefs.prefs.first().ai
-        val vendor = CloudVendor.of(ai.cloudVendor)
+        val vendor = CloudVendor.of(ai.cloudVendor, ai.cloudBaseUrl)
         val key = keys.load() ?: throw IOException("No API key")
-        val model = ai.cloudModel.ifBlank { vendor.defaultModel }
+        val model = ai.cloudModel.ifBlank { if (ai.cloudVendor == CloudVendor.OPENAI_COMPATIBLE.name) CloudVendor.OPENAI_COMPATIBLE.defaultModel else vendor.defaultModel }
         val base = ai.cloudBaseUrl.ifBlank { vendor.defaultUrl }.trimEnd('/')
         return withContext(Dispatchers.IO) {
             when (vendor) {
                 CloudVendor.GEMINI -> gemini(base, model, key, request)
                 CloudVendor.ANTHROPIC -> anthropic(base, model, key, request)
-                CloudVendor.OPENAI, CloudVendor.OPENAI_COMPATIBLE -> openAi(base, model, key, request)
+                CloudVendor.OPENAI, CloudVendor.OPENROUTER, CloudVendor.OPENAI_COMPATIBLE -> openAi(base, model, key, request)
             }
         }
     }

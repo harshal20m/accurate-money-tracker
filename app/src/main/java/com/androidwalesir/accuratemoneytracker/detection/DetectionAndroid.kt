@@ -230,7 +230,7 @@ abstract class DetectionModule {
 }
 
 /**
- * Bank messages go only to on-device providers (Gemini Nano or the downloaded model), only when the user
+ * Bank messages go only to on-device providers (the downloaded model), only when the user
  * turned this on, and with a time limit: an SMS broadcast has about ten seconds.
  */
 class OnDeviceMessageAi @javax.inject.Inject constructor(

@@ -1,5 +1,10 @@
 package com.androidwalesir.accuratemoneytracker.ui.feature.smartadd
 
+import com.androidwalesir.accuratemoneytracker.ui.feature.ai.AiDownloadCard
+import com.androidwalesir.accuratemoneytracker.ai.SmallChat
+import com.androidwalesir.accuratemoneytracker.ai.LiteRtProvider
+import kotlinx.coroutines.withContext
+import kotlinx.coroutines.Dispatchers
 import com.androidwalesir.accuratemoneytracker.ui.components.ToastKind
 import com.androidwalesir.accuratemoneytracker.ui.components.ToastCenter
 import com.androidwalesir.accuratemoneytracker.data.db.dao.TransactionRow
@@ -242,16 +247,21 @@ class SmartAddViewModel @Inject constructor(
     private val clock: Clock,
     private val commands: ChatCommandRunner,
     private val toasts: ToastCenter,
+    private val memory: ChatMemory,
+    private val local: LiteRtProvider,
 ) : ViewModel() {
     private val detectionId = savedState.toRoute<SmartAddRoute>().detectionId
-    private var nextKey = 1L
+    private var nextKey = (memory.turns.maxOfOrNull { it.id } ?: 0L) + 1
     private var job: Job? = null
 
     val refs: StateFlow<SmartRefs> = combine(accountRepo.observeActive(), categoryRepo.observeAll(), prefs.prefs) { a, c, p ->
         SmartRefs(a, c.filterNot { it.isArchived }, p.baseCurrency, p.lastUsedAccountId, p.reminder.enabled)
     }.stateIn(viewModelScope, SharingStarted.Eagerly, SmartRefs())
 
-    private val _ui = MutableStateFlow(SmartUi())
+    private val _ui = MutableStateFlow(
+        // A question left open on the last visit is closed: the entry may have changed since.
+        SmartUi(chat = if (detectionId > 0) emptyList() else memory.turns.map { if (it.reply is Reply.Confirm) it.copy(reply = Reply.Note(NoteKind.KEPT)) else it }),
+    )
     val ui = _ui.asStateFlow()
 
     /** The decimal separator the user sees ("349,50"); amounts are written with it, so the screen supplies it first. */
@@ -261,8 +271,15 @@ class SmartAddViewModel @Inject constructor(
     /** Also after coming back from the AI settings. */
     fun refreshAi() = viewModelScope.launch { _ui.update { it.copy(aiAvailable = ai.isAvailable()) } }
 
+    /** Forgets the conversation. */
+    fun newChat() {
+        job?.cancel()
+        _ui.update { it.copy(chat = emptyList(), text = "", working = false, drafts = emptyList(), understood = false) }
+    }
+
     init {
         refreshAi()
+        if (detectionId == 0L) viewModelScope.launch { _ui.collect { memory.turns = it.chat } }
         if (detectionId > 0) viewModelScope.launch {
             val d = detections.get(detectionId) ?: return@launch
             val r = refs.first { it.accounts.isNotEmpty() || it.categories.isNotEmpty() }
@@ -338,7 +355,13 @@ class SmartAddViewModel @Inject constructor(
         }
     }
 
-    fun setText(t: String) = _ui.update { it.copy(text = t) }
+    private var warmed = false
+
+    fun setText(t: String) {
+        _ui.update { it.copy(text = t) }
+        // The model takes a moment to load: start while the user is still typing.
+        if (!warmed && t.isNotBlank()) { warmed = true; viewModelScope.launch { local.warmUp() } }
+    }
 
     /** [names]: display names by category id (default categories are string resources). */
     fun understand(names: Map<Long, String>, decimalSeparator: Char) {
@@ -374,7 +397,10 @@ class SmartAddViewModel @Inject constructor(
         }
         val talk = SmallTalk.read(text)
         if (talk == SmallTalk.Talk.Say(SmallTalk.Kind.DISTRESS)) return say(text, Reply.Said(SmallTalk.Kind.DISTRESS, 0))
-        ChatCommands.read(text, LocalDate.now(clock))?.let { return run(it, text, names) }
+        val command = ChatCommands.read(text, LocalDate.now(clock))
+        // "make it vegetarian" reads like "make it food", but vegetarian is no category: that's talk, not an edit.
+        val onlyTalk = aiOn && command is ChatCommands.Command.Change && command.category != null && topicOf(listOf(command.category), names) == null
+        if (command != null && !onlyTalk) return run(command, text, names)
         _ui.value.chat.lastOrNull()?.question?.let { SmallTalk.followUp(text, it) }?.let { return say(text, total(it, names), it) }
         when {
             talk is SmallTalk.Talk.HowMuch -> say(text, total(talk, names), talk)
@@ -399,8 +425,16 @@ class SmartAddViewModel @Inject constructor(
 
     private suspend fun assist(text: String, names: Map<Long, String>, sep: Char) {
         val catNames = refs.value.categories.map { names[it.id] ?: it.name }.distinct()
-        val history = _ui.value.chat.map { AiTasks.Exchange(it.said, forAi(it.reply)) }
-        when (val a = ai.run(AiTasks.assistant(text, history, LocalDate.now(clock), catNames))?.value) {
+        val today = LocalDate.now(clock)
+        val talker = ai.talker()
+        val answer = if (talker == null) null else if (talker.small) {
+            val history = _ui.value.chat.map { AiTasks.Exchange(it.said, forAi(it.reply, names, onDevice = true)) }
+            SmallChat { withContext(Dispatchers.Default) { talker.complete(it) } }.answer(text, history, today) { topicOf(listOf(it), names) != null }
+        } else {
+            val history = _ui.value.chat.map { AiTasks.Exchange(it.said, forAi(it.reply, names, onDevice = false)) }
+            ai.runWith(talker, AiTasks.assistant(text, history, today, catNames))
+        }
+        when (val a = answer) {
             is AiTasks.Answer.Say -> say(text, Reply.FromAi(a.text))
             is AiTasks.Answer.Do -> run(a.command, text, names)
             is AiTasks.Answer.Total -> say(text, total(a.question, names), a.question)
@@ -410,7 +444,35 @@ class SmartAddViewModel @Inject constructor(
         }
     }
 
-    /** Earlier answers as the assistant may see them: its own words, but no figures or entries of the user. */
+    /**
+     * Earlier answers as the assistant may see them. The model on this phone gets the figures the app showed, so it
+     * can talk about them; an online one gets its own words only, no figures or entries.
+     */
+    private fun forAi(r: Reply, names: Map<Long, String>, onDevice: Boolean): String = when {
+        onDevice && r is Reply.Total -> {
+            val about = r.category?.let { names[it.id] ?: it.name } ?: r.word
+            "You ${if (r.income) "received" else "spent"} ${figure(r.money)}${about?.let { " on $it" }.orEmpty()} ${r.period.words()} (${r.count} entries)." +
+                if (r.top != null && r.topMoney != null) " Most went to ${names[r.top.id] ?: r.top.name}: ${figure(r.topMoney)}." else ""
+        }
+        onDevice && r is Reply.Balances -> "You have ${r.totals.joinToString(" and ") { figure(it) }} in ${r.accounts} accounts."
+        onDevice && r is Reply.Entries -> "Your entries: " + r.rows.take(5).joinToString(", ") { row ->
+            (row.tx.merchant ?: row.tx.note ?: row.tx.categoryId?.let { names[it] } ?: "entry") + " " + figure(Money(row.tx.amountMinor, CurrencyCode(row.tx.currency)))
+        } + "."
+        else -> forAi(r)
+    }
+
+    private fun figure(m: Money) = m.toMajor().stripTrailingZeros().toPlainString() + " " + m.currency.code
+
+    private fun SmallTalk.Period.words() = when (this) {
+        SmallTalk.Period.Today -> "today"
+        SmallTalk.Period.Yesterday -> "yesterday"
+        SmallTalk.Period.ThisWeek -> "this week"
+        SmallTalk.Period.LastWeek -> "last week"
+        SmallTalk.Period.ThisMonth -> "this month"
+        SmallTalk.Period.LastMonth -> "last month"
+        is SmallTalk.Period.LastDays -> "in the last $days days"
+    }
+
     private fun forAi(r: Reply): String = when (r) {
         is Reply.FromAi -> r.text
         is Reply.Total, is Reply.Balances -> "(The app showed them the total.)"
@@ -646,7 +708,7 @@ class SmartAddViewModel @Inject constructor(
     }
 
     private companion object {
-        const val MAX_TURNS = 12
+        const val MAX_TURNS = 30
 val YES = Regex("(?i)(yes|yeah|yep|yup|ok|okay|sure|do it|confirm|haan?|ha|ji)[.! ]*(please|delete( it)?|change( it)?|do it)?[.!]*")
         val NO = Regex("(?i)(no|nope|nah|don'?t|cancel|stop|keep( it)?|nahi)[.! ]*(thanks?|thank you)?[.!]*")
         val BOUGHT = Regex("(?i)\\b(had|bought|ate|got|took|paid|ordered|spent|booked|went|filled|recharged)\\b")
@@ -809,6 +871,9 @@ fun SmartAddScreen(onBack: () -> Unit, onAiSettings: () -> Unit, onReminder: () 
             TopAppBar(
                 title = { Text(stringResource(if (fixing) R.string.smart_fix_title else R.string.smart_title)) },
                 navigationIcon = { IconButton(onClick = onBack) { Icon(Icons.AutoMirrored.Filled.ArrowBack, stringResource(R.string.action_back)) } },
+                actions = {
+                    if (!fixing && s.chat.isNotEmpty()) TextButton(onClick = vm::newChat, modifier = Modifier.testTag("chat_new")) { Text(stringResource(R.string.chat_new)) }
+                },
             )
         },
         bottomBar = {
@@ -832,9 +897,9 @@ fun SmartAddScreen(onBack: () -> Unit, onAiSettings: () -> Unit, onReminder: () 
     ) { padding ->
         val list = androidx.compose.foundation.lazy.rememberLazyListState()
         // Keep the newest answer in view, right above the text field.
-        LaunchedEffect(s.chat.lastOrNull()?.id) { if (s.chat.isNotEmpty()) list.animateScrollToItem(s.chat.lastIndex) }
+        LaunchedEffect(s.chat.lastOrNull()?.id) { if (s.chat.isNotEmpty()) list.animateScrollToItem(s.chat.size) }
         // New entries were read: bring them up (they come after the chat and the text field).
-        LaunchedEffect(s.drafts.firstOrNull()?.key) { if (!fixing && s.understood && s.drafts.isNotEmpty()) list.animateScrollToItem(s.chat.size + 1) }
+        LaunchedEffect(s.drafts.firstOrNull()?.key) { if (!fixing && s.understood && s.drafts.isNotEmpty()) list.animateScrollToItem(s.chat.size + 2) }
         LazyColumn(
             state = list,
             modifier = Modifier.padding(padding).fillMaxSize().semantics { testTagsAsResourceId = true },
@@ -898,6 +963,7 @@ fun SmartAddScreen(onBack: () -> Unit, onAiSettings: () -> Unit, onReminder: () 
                     }
                 }
             }
+            if (!fixing) item { AiDownloadCard(width.padding(horizontal = 16.dp, vertical = 6.dp)) }
             if (s.savedIds.isEmpty() && !fixing) {
                 items(s.chat, key = { "chat${it.id}" }) { turn ->
                     ChatBubbles(turn, names, last = turn == s.chat.last() && !s.working, onFill = vm::setText, onAsk = { vm.ask(it, names, sep) }, onDecide = vm::decide, onOpenTx = onOpenTx, onAiSettings = onAiSettings, modifier = width.animateItem())
@@ -1139,7 +1205,6 @@ private fun ConfirmDialog(
 }
 
 private fun AiProviderId.labelRes() = when (this) {
-    AiProviderId.NANO -> R.string.ai_nano
     AiProviderId.LOCAL -> R.string.ai_local
     AiProviderId.CLOUD -> R.string.ai_cloud
 }

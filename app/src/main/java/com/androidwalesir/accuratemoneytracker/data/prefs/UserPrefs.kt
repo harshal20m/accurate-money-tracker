@@ -58,6 +58,8 @@ data class UserPrefs(
     val lastIncomeCategoryId: Long? = null,
     val lastPaymentMode: String? = null,
     val reminder: DailyReminder = DailyReminder(),
+    /** The guided tour was finished or skipped. */
+    val tourDone: Boolean = false,
     /** The user has found out that the category chips scroll sideways. */
     val categorySwipeSeen: Boolean = false,
     /** Opt-in: fetch ECB reference rates (only for showing converted values and suggesting rates). */
@@ -97,13 +99,12 @@ data class CloudBackupPrefs(
 
 /** Optional AI providers. The rules engine is always on and needs no setting. */
 data class AiPrefs(
-    val nanoEnabled: Boolean = false,
     val localEnabled: Boolean = false,
     /** Id of the downloaded model (see ai.LocalModels) or "file" for one the user picked. */
     val localModel: String? = null,
     val cloudEnabled: Boolean = false,
     /** GEMINI, OPENAI, ANTHROPIC or OPENAI_COMPATIBLE (OpenRouter and the like). */
-    val cloudVendor: String = "GEMINI",
+    val cloudVendor: String = "OPENROUTER",
     val cloudModel: String = "",
     val cloudBaseUrl: String = "",
     /** Let an on-device model read bank messages the rules couldn't (never a cloud provider). */
@@ -133,6 +134,7 @@ class UserPrefsRepository @Inject constructor(private val store: DataStore<Prefe
             lastIncomeCategoryId = p[LAST_INCOME_CATEGORY],
             lastPaymentMode = p[LAST_PAYMENT_MODE],
             reminder = reminderOf(p),
+            tourDone = p[TOUR_DONE] ?: false,
             categorySwipeSeen = p[CATEGORY_SWIPE_SEEN] ?: false,
             fxOnlineEnabled = p[FX_ONLINE] ?: false,
             reportSummaryEnabled = p[REPORT_SUMMARY] ?: false,
@@ -143,11 +145,10 @@ class UserPrefsRepository @Inject constructor(private val store: DataStore<Prefe
             detectionEnabled = p[DETECTION] ?: false,
             smsEnabled = p[SMS] ?: false,
             ai = AiPrefs(
-                nanoEnabled = p[AI_NANO] ?: false,
                 localEnabled = p[AI_LOCAL] ?: false,
                 localModel = p[AI_LOCAL_MODEL],
                 cloudEnabled = p[AI_CLOUD] ?: false,
-                cloudVendor = p[AI_CLOUD_VENDOR] ?: "GEMINI",
+                cloudVendor = p[AI_CLOUD_VENDOR] ?: "OPENROUTER",
                 cloudModel = p[AI_CLOUD_MODEL] ?: "",
                 cloudBaseUrl = p[AI_CLOUD_URL] ?: "",
                 messagesFallback = p[AI_MESSAGES] ?: false,
@@ -208,6 +209,7 @@ class UserPrefsRepository @Inject constructor(private val store: DataStore<Prefe
             it[REMINDER_MESSAGE] = r.message.take(120)
         }
     }
+    suspend fun setTourDone() = store.edit { it[TOUR_DONE] = true }
     suspend fun setCategorySwipeSeen() = store.edit { it[CATEGORY_SWIPE_SEEN] = true }
 
     suspend fun setFxOnline(on: Boolean) = store.edit { it[FX_ONLINE] = on }
@@ -219,7 +221,6 @@ class UserPrefsRepository @Inject constructor(private val store: DataStore<Prefe
     suspend fun setLastBackup(at: Long) = store.edit { it[LAST_BACKUP] = at }
     suspend fun setDetectionEnabled(on: Boolean) = store.edit { it[DETECTION] = on }
     suspend fun setSmsEnabled(on: Boolean) = store.edit { it[SMS] = on }
-    suspend fun setAiNano(on: Boolean) = store.edit { it[AI_NANO] = on }
     suspend fun setAiLocal(on: Boolean, model: String? = null) = store.edit {
         it[AI_LOCAL] = on
         if (model != null) it[AI_LOCAL_MODEL] = model
@@ -281,7 +282,6 @@ class UserPrefsRepository @Inject constructor(private val store: DataStore<Prefe
         private val CLOUD_LAST_AT = longPreferencesKey("cloud_last_at")
         private val CLOUD_ERROR = stringPreferencesKey("cloud_last_error")
         private val CLOUD_ACCOUNT = stringPreferencesKey("cloud_account")
-        private val AI_NANO = booleanPreferencesKey("ai_nano")
         private val AI_LOCAL = booleanPreferencesKey("ai_local")
         private val AI_LOCAL_MODEL = stringPreferencesKey("ai_local_model")
         private val AI_CLOUD = booleanPreferencesKey("ai_cloud")
@@ -306,6 +306,7 @@ class UserPrefsRepository @Inject constructor(private val store: DataStore<Prefe
         private val LAST_EXPENSE_CATEGORY = longPreferencesKey("last_expense_category")
         private val LAST_INCOME_CATEGORY = longPreferencesKey("last_income_category")
         private val LAST_PAYMENT_MODE = stringPreferencesKey("last_payment_mode")
+        private val TOUR_DONE = booleanPreferencesKey("tour_done")
         private val CATEGORY_SWIPE_SEEN = booleanPreferencesKey("category_swipe_seen")
         private val REMINDER = booleanPreferencesKey("daily_reminder")
         private val REMINDER_MINUTE = intPreferencesKey("daily_reminder_minute")

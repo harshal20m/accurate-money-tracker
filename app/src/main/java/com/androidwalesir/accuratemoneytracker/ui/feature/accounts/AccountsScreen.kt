@@ -1,5 +1,7 @@
 package com.androidwalesir.accuratemoneytracker.ui.feature.accounts
 
+import com.androidwalesir.accuratemoneytracker.ui.tour.tourTarget
+import com.androidwalesir.accuratemoneytracker.ui.tour.TourTarget
 import com.androidwalesir.accuratemoneytracker.ui.navigation.LocalNavBarSpace
 import com.androidwalesir.accuratemoneytracker.ui.components.GroupCard
 import com.androidwalesir.accuratemoneytracker.ui.components.GroupDivider
@@ -61,7 +63,7 @@ fun AccountsScreen(onOpen: (Long) -> Unit, onAdd: () -> Unit, selectedId: Long =
     ) { padding ->
         LazyColumn(Modifier.padding(padding).fillMaxSize()) {
             item {
-                HeroCard(Modifier.fillMaxWidth().padding(16.dp), Tone.PRIMARY) {
+                HeroCard(Modifier.fillMaxWidth().padding(16.dp).tourTarget(TourTarget.ACCOUNTS), Tone.PRIMARY) {
                     Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
                         Text("🏦  " + stringResource(R.string.accounts_net_worth), style = MaterialTheme.typography.labelLarge)
                         s.netWorthBase?.let { MoneyText(it, style = MaterialTheme.typography.displaySmall.copy(fontWeight = FontWeight.SemiBold)) }

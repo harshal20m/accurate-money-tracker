@@ -1,5 +1,7 @@
 package com.androidwalesir.accuratemoneytracker.ui
 
+import androidx.compose.ui.test.waitUntilAtLeastOneExists
+import androidx.compose.ui.test.waitUntilDoesNotExist
 import android.content.Context
 import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.hasTestTag
@@ -50,6 +52,10 @@ class AddTransactionFlowTest {
             compose.onNodeWithTag("onboarding_continue").performClick()
             compose.onNodeWithTag("onboarding_continue").performClick()
             compose.onNodeWithTag("onboarding_use_default").performClick()
+            compose.onNodeWithTag("onboarding_ai_later").performClick()          // no model download in tests
+            compose.waitUntilAtLeastOneExists(hasTestTag("tour_skip"), 15_000)
+            compose.onNodeWithTag("tour_skip").performClick()
+            compose.waitUntilDoesNotExist(hasTestTag("tour"), 5_000)
             compose.waitUntilAtLeastOneExists(hasTestTag("fab_add"), 10_000)
 
             compose.onNodeWithTag("fab_add").performClick()

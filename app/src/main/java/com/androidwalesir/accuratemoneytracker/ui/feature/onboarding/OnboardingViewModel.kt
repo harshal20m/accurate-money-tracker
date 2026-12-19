@@ -1,5 +1,7 @@
 package com.androidwalesir.accuratemoneytracker.ui.feature.onboarding
 
+import com.androidwalesir.accuratemoneytracker.ai.LocalModelStore
+import com.androidwalesir.accuratemoneytracker.ai.LocalModel
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.androidwalesir.accuratemoneytracker.core.locale.RegionDefaults
@@ -31,8 +33,13 @@ data class OnboardingUiState(
     val existingAccounts: Int = 0,
     val errors: AccountFormErrors = AccountFormErrors(),
     val saving: Boolean = false,
+    /** Set on the account step: false = keep the accounts that exist (setup run again). */
+    val createAccount: Boolean = true,
+    val aiInstalled: Boolean = false,
+    val aiProblem: LocalModelStore.Problem? = null,
+    val mobileData: Boolean = false,
 ) {
-    companion object { const val STEPS = 3 }
+    companion object { const val STEPS = 4; const val AI_STEP = 3 }
 }
 
 @HiltViewModel
@@ -40,6 +47,7 @@ class OnboardingViewModel @Inject constructor(
     private val prefs: UserPrefsRepository,
     private val accounts: AccountRepository,
     private val categories: CategoryRepository,
+    private val models: LocalModelStore,
 ) : ViewModel() {
     private val _state = MutableStateFlow(OnboardingUiState())
     val state = _state.asStateFlow()
@@ -57,6 +65,8 @@ class OnboardingViewModel @Inject constructor(
                 currencyTouched = p.baseCurrency != null,
                 draft = AccountDraft(currency = currency),
                 existingAccounts = accounts.count(),
+                aiInstalled = models.isInstalled(p.ai.localModel),
+                aiProblem = models.problem(LocalModel.RECOMMENDED),
             )
         }
     }
@@ -75,17 +85,33 @@ class OnboardingViewModel @Inject constructor(
     fun next() = _state.update { it.copy(step = (it.step + 1).coerceAtMost(OnboardingUiState.STEPS - 1)) }
     fun back() = _state.update { it.copy(step = (it.step - 1).coerceAtLeast(0)) }
 
-    /**
-     * Finishes setup. [createAccount] = false keeps existing accounts (re-run setup).
-     * [fallbackName] is the localized default account name ("Cash").
-     */
-    fun finish(createAccount: Boolean, decimalSeparator: Char, fallbackName: String) {
+    /** Account step done: checks the account and goes on to the AI step. Nothing is saved yet. */
+    fun accountChosen(createAccount: Boolean, decimalSeparator: Char, fallbackName: String) {
+        val v = _state.value.draft.validate(decimalSeparator, fallbackName)
+        if (createAccount && v is AccountDraft.Validation.Error) {
+            _state.update { it.copy(errors = AccountFormErrors(v.nameError, v.openingError, v.limitError), editingAccount = true) }
+            return
+        }
+        _state.update { it.copy(createAccount = createAccount, step = OnboardingUiState.AI_STEP) }
+    }
+
+    fun setMobileData(on: Boolean) = _state.update { it.copy(mobileData = on) }
+
+    /** Starts the model's download, which goes on in the background, and finishes setup. */
+    fun downloadAi(decimalSeparator: Char, fallbackName: String) {
+        if (_state.value.saving) return
+        models.download(LocalModel.RECOMMENDED, anyNetwork = _state.value.mobileData)
+        finish(decimalSeparator, fallbackName)
+    }
+
+    /** Saves everything. [fallbackName] is the localized default account name ("Cash"). */
+    fun finish(decimalSeparator: Char, fallbackName: String) {
         val s = _state.value
         if (s.saving) return
-        val entity = if (createAccount) {
+        val entity = if (s.createAccount) {
             when (val v = s.draft.validate(decimalSeparator, fallbackName)) {
                 is AccountDraft.Validation.Error -> {
-                    _state.update { it.copy(errors = AccountFormErrors(v.nameError, v.openingError, v.limitError), editingAccount = true) }
+                    _state.update { it.copy(errors = AccountFormErrors(v.nameError, v.openingError, v.limitError), editingAccount = true, step = OnboardingUiState.AI_STEP - 1) }
                     return
                 }
                 is AccountDraft.Validation.Ok -> v.entity

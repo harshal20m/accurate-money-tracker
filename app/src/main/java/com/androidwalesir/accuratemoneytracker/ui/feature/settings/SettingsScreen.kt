@@ -59,7 +59,7 @@ import java.time.format.TextStyle
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun SettingsScreen(onBack: () -> Unit, onCategories: () -> Unit, onProjects: () -> Unit, onDetection: () -> Unit, onAi: () -> Unit, onAnimations: () -> Unit, onReminder: () -> Unit, vm: SettingsViewModel = hiltViewModel()) {
+fun SettingsScreen(onBack: () -> Unit, onCategories: () -> Unit, onProjects: () -> Unit, onDetection: () -> Unit, onAi: () -> Unit, onAnimations: () -> Unit, onReminder: () -> Unit, onTour: () -> Unit, vm: SettingsViewModel = hiltViewModel()) {
     val p by vm.state.collectAsStateWithLifecycle()
     val locale = uiLocale()
     var dialog by rememberSaveable { mutableStateOf<String?>(null) }
@@ -168,7 +168,7 @@ fun SettingsScreen(onBack: () -> Unit, onCategories: () -> Unit, onProjects: () 
                 GroupDivider()
                 NavRow(
                     "✨", stringResource(R.string.ai_title), onAi, Modifier.testTag("setting_ai"),
-                    subtitle = stringResource(if (p.ai.nanoEnabled || p.ai.localEnabled || p.ai.cloudEnabled) R.string.ai_state_on else R.string.ai_state_off),
+                    subtitle = stringResource(if (p.ai.localEnabled || p.ai.cloudEnabled) R.string.ai_state_on else R.string.ai_state_off),
                     tone = Tone.TERTIARY,
                 )
             }
@@ -182,6 +182,8 @@ fun SettingsScreen(onBack: () -> Unit, onCategories: () -> Unit, onProjects: () 
                 NavRow("🏷️", stringResource(R.string.categories_title), onCategories, subtitle = stringResource(R.string.settings_categories_hint))
                 GroupDivider()
                 NavRow("🧳", stringResource(R.string.projects_title), onProjects, subtitle = stringResource(R.string.settings_projects_hint))
+                GroupDivider()
+                NavRow("🧭", stringResource(R.string.tour_setting), onTour, Modifier.testTag("setting_tour"), subtitle = stringResource(R.string.tour_setting_hint))
                 GroupDivider()
                 NavRow("🔁", stringResource(R.string.settings_rerun_setup), { dialog = "rerun" }, subtitle = stringResource(R.string.settings_rerun_setup_hint))
             }

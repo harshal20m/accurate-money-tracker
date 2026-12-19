@@ -11,12 +11,14 @@ import javax.inject.Inject
 import javax.inject.Singleton
 
 /** The optional providers, in the order the engine tries them. Rules are not a provider: they always run first. */
-enum class AiProviderId { NANO, LOCAL, CLOUD }
+enum class AiProviderId { LOCAL, CLOUD }
 
 interface AiProvider {
     val id: AiProviderId
     /** True when nothing leaves the device. */
     val onDevice: Boolean
+    /** A small model: talks and classifies well, but loses the thread in long instructions (see [SmallChat]). */
+    val small: Boolean get() = false
     /** Turned on by the user and usable right now. */
     suspend fun isReady(): Boolean
     /** The model's raw reply. Throws on failure; the engine then tries the next provider. */
@@ -28,16 +30,19 @@ data class AiAnswer<T>(val value: T, val provider: AiProviderId)
 /**
  * One entry point for every AI job. The callers always run their rules first (MappingGuess, MerchantCleaner,
  * MessageParser, QuickEntryParser, [RulesProvider]) and ask here only to fill gaps; the user confirms
- * every result. Providers are tried in order: Gemini Nano, the downloaded model, then the user's own key.
+ * every result. Providers are tried in order: the downloaded model, then the user's own key.
  */
 @Singleton
 class AiEngine(private val providers: List<AiProvider>) {
-    @Inject constructor(nano: NanoProvider, local: LiteRtProvider, cloud: ByoKeyProvider) : this(listOf(nano, local, cloud))
+    @Inject constructor(local: LiteRtProvider, cloud: ByoKeyProvider) : this(listOf(local, cloud))
 
     suspend fun ready(onDeviceOnly: Boolean = false): List<AiProvider> =
         providers.filter { (!onDeviceOnly || it.onDevice) && runCatching { it.isReady() }.getOrDefault(false) }
 
     suspend fun isAvailable(onDeviceOnly: Boolean = false): Boolean = ready(onDeviceOnly).isNotEmpty()
+
+    /** Who talks in the chat: the user's own API key when it is on (a much larger model), else the downloaded one. */
+    suspend fun talker(): AiProvider? = ready().let { r -> r.firstOrNull { !it.small } ?: r.firstOrNull() }
 
     fun provider(id: AiProviderId): AiProvider = providers.first { it.id == id }
 

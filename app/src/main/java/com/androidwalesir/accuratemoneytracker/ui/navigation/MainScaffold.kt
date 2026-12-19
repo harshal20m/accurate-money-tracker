@@ -1,5 +1,13 @@
 package com.androidwalesir.accuratemoneytracker.ui.navigation
 
+import com.androidwalesir.accuratemoneytracker.ui.tour.tourTarget
+import com.androidwalesir.accuratemoneytracker.ui.tour.TourTarget
+import com.androidwalesir.accuratemoneytracker.ui.tour.TourTab
+import com.androidwalesir.accuratemoneytracker.ui.tour.TourState
+import com.androidwalesir.accuratemoneytracker.ui.tour.TourOverlay
+import com.androidwalesir.accuratemoneytracker.ui.tour.LocalTour
+import com.androidwalesir.accuratemoneytracker.ui.feature.settings.SettingsViewModel
+import kotlinx.coroutines.delay
 import com.androidwalesir.accuratemoneytracker.ui.feature.settings.ReminderSettingsScreen
 import com.androidwalesir.accuratemoneytracker.ui.feature.settings.AnimationSettingsScreen
 import com.androidwalesir.accuratemoneytracker.ui.components.LocalToastAnimations
@@ -179,6 +187,25 @@ fun MainScaffold(prefs: UserPrefs, launch: LaunchEvent? = null) {
     }
     val toasts = hiltViewModel<ToastViewModel>().center
 
+    // The guided tour: once after setup, and again from Settings. Not when a notification or shortcut opened the app.
+    val tour = remember { TourState() }
+    val settingsVm: SettingsViewModel = hiltViewModel()
+    LaunchedEffect(prefs.tourDone) { if (!prefs.tourDone && launch == null) { delay(700); tour.start() } }
+    LaunchedEffect(tour.step?.tab) {
+        val tab = tour.step?.tab ?: return@LaunchedEffect
+        val (route, cls) = when (tab) {
+            TourTab.HOME -> CalendarRoute to CalendarRoute::class
+            TourTab.ACCOUNTS -> AccountsRoute to AccountsRoute::class
+            TourTab.INSIGHTS -> InsightsRoute to InsightsRoute::class
+            TourTab.MORE -> MoreRoute to MoreRoute::class
+        }
+        if (nav.currentDestination?.hasRoute(cls) != true) {
+            goTop(route)
+            // The tab may come back with an inner screen on top.
+            if (nav.currentDestination?.hasRoute(cls) != true) nav.popBackStack(route, inclusive = false)
+        }
+    }
+
     // Phones get the floating pill (top-level screens only, so forms keep the full height); bigger windows keep the rail.
     val suite = NavigationSuiteScaffoldDefaults.navigationSuiteType(currentWindowAdaptiveInfo())
     val pill = suite == NavigationSuiteType.ShortNavigationBarCompact || suite == NavigationSuiteType.ShortNavigationBarMedium ||
@@ -196,7 +223,7 @@ fun MainScaffold(prefs: UserPrefs, launch: LaunchEvent? = null) {
     }
 
     CompositionLocalProvider(
-        LocalSnackbar provides snackbar, LocalToasts provides toasts, LocalToastAnimations provides prefs.toastAnimations, LocalNavBarSpace provides barSpace,
+        LocalSnackbar provides snackbar, LocalToasts provides toasts, LocalToastAnimations provides prefs.toastAnimations, LocalNavBarSpace provides barSpace, LocalTour provides tour,
     ) {
         Box(Modifier.fillMaxSize()) {
             NavigationSuiteScaffold(
@@ -407,6 +434,7 @@ fun MainScaffold(prefs: UserPrefs, launch: LaunchEvent? = null) {
                             onAi = { nav.navigate(AiSettingsRoute) },
                             onAnimations = { nav.navigate(AnimationSettingsRoute) },
                             onReminder = { nav.navigate(ReminderSettingsRoute) },
+                            onTour = { nav.popBackStack(MoreRoute, inclusive = false); tour.start() },
                         )
                     }
                     composable<ReminderSettingsRoute> { ReminderSettingsScreen(onBack = { nav.popBackStack() }) }
@@ -423,7 +451,7 @@ fun MainScaffold(prefs: UserPrefs, launch: LaunchEvent? = null) {
                         NavPillItem(stringResource(t.label), t.icon(), if (t.route == MoreRoute) reviewCount else 0) { goTop(t.route) }
                     },
                     selected = tabs.indexOfFirst { dest?.hasRoute(it.cls) == true },
-                    modifier = Modifier.navigationBarsPadding(),
+                    modifier = Modifier.navigationBarsPadding().tourTarget(TourTarget.NAV),
                 )
             }
             SnackbarHost(
@@ -431,6 +459,11 @@ fun MainScaffold(prefs: UserPrefs, launch: LaunchEvent? = null) {
                 Modifier.align(Alignment.BottomCenter).navigationBarsPadding().padding(bottom = if (pillShown) barSpace + 8.dp else 16.dp),
             )
             ToastHost(Modifier.align(Alignment.TopCenter).statusBarsPadding())
+            TourOverlay(tour) {
+                tour.step = null
+                settingsVm.endTour()
+                goTop(CalendarRoute)
+            }
         }
         AddTransactionSheet(addVm)
     }

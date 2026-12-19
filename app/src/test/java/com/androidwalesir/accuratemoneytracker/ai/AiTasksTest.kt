@@ -130,7 +130,7 @@ class AiTasksTest {
     }
 
     @Test fun engineTriesProvidersInOrderAndHonoursOnDeviceOnly() = runBlocking {
-        val off = Fake(AiProviderId.NANO, true, ready = false, reply = ::perfect)
+        val off = Fake(AiProviderId.LOCAL, true, ready = false, reply = ::perfect)
         val broken = Fake(AiProviderId.LOCAL, true) { throw IOException("model crashed") }
         val cloud = Fake(AiProviderId.CLOUD, false, reply = ::perfect)
         val engine = AiEngine(listOf(off, broken, cloud))

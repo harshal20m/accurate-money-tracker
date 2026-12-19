@@ -1,5 +1,7 @@
 package com.androidwalesir.accuratemoneytracker.ui.feature.insights
 
+import com.androidwalesir.accuratemoneytracker.ui.tour.tourTarget
+import com.androidwalesir.accuratemoneytracker.ui.tour.TourTarget
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
@@ -32,7 +34,7 @@ fun InsightsScreen(
 ) {
     Scaffold(topBar = { TopAppBar(title = { Text(stringResource(R.string.nav_insights)) }) }) { padding ->
         Column(Modifier.padding(padding).fillMaxSize()) {
-            PrimaryTabRow(selectedTabIndex = tab.ordinal) {
+            PrimaryTabRow(selectedTabIndex = tab.ordinal, modifier = Modifier.tourTarget(TourTarget.INSIGHTS)) {
                 InsightsTab.entries.forEach { t ->
                     Tab(
                         selected = t == tab,

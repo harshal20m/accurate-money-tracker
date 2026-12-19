@@ -1,5 +1,8 @@
 package com.androidwalesir.accuratemoneytracker.ai
 
+import com.google.ai.edge.litertlm.RepetitionPenaltyConfig
+import com.google.ai.edge.litertlm.NoRepeatNgramConfig
+import com.google.ai.edge.litertlm.Message
 import android.app.ActivityManager
 import android.content.Context
 import android.net.Uri
@@ -65,6 +68,7 @@ enum class LocalModel(
     val minRamBytes: Long,
     val licence: String,
 ) {
+    /** Kept for phones with little memory; much weaker in conversation. */
     LIGHT(
         "qwen3-0.6b", "Qwen3 0.6B (light)",
         "https://huggingface.co/litert-community/Qwen3-0.6B/resolve/main/Qwen3-0.6B_dynamic_wi4b32_afp32.litertlm",
@@ -72,7 +76,7 @@ enum class LocalModel(
         3_000_000_000L, "Qwen3 by Alibaba Cloud (Qwen team), Apache License 2.0. Converted to LiteRT-LM by Google's litert-community.",
     ),
     BETTER(
-        "qwen3.5-0.8b", "Qwen3.5 0.8B (better)",
+        "qwen3.5-0.8b", "Qwen3.5 0.8B",
         "https://huggingface.co/litert-community/Qwen3.5-0.8B/resolve/main/Qwen3.5-0.8B_mixed48_h1024.litertlm",
         486_539_264L, "61c65dbcaa86461184df1b60a82941c5d3e65fb535411d1b2192ccf222e98b35",
         4_000_000_000L, "Qwen3.5 by Alibaba Cloud (Qwen team), Apache License 2.0. Converted to LiteRT-LM by Google's litert-community.",
@@ -81,6 +85,8 @@ enum class LocalModel(
     companion object {
         fun byId(id: String?): LocalModel? = entries.firstOrNull { it.id == id }
         const val FILE_ID = "file"
+        /** What the app suggests everywhere. */
+        val RECOMMENDED get() = BETTER
     }
 }
 
@@ -108,12 +114,13 @@ class LocalModelStore @Inject constructor(@ApplicationContext private val contex
 
     enum class Problem { RAM, STORAGE }
 
-    fun download(m: LocalModel) {
+    /** [anyNetwork] = the user agreed to use mobile data. */
+    fun download(m: LocalModel, anyNetwork: Boolean = false) {
         val request = OneTimeWorkRequestBuilder<ModelDownloadWorker>()
             .setInputData(workDataOf(ModelDownloadWorker.KEY_MODEL to m.id))
-            .setConstraints(Constraints.Builder().setRequiredNetworkType(NetworkType.UNMETERED).setRequiresStorageNotLow(true).build())
+            .setConstraints(Constraints.Builder().setRequiredNetworkType(if (anyNetwork) NetworkType.CONNECTED else NetworkType.UNMETERED).setRequiresStorageNotLow(true).build())
             .build()
-        WorkManager.getInstance(context).enqueueUniqueWork(WORK, ExistingWorkPolicy.KEEP, request)
+        WorkManager.getInstance(context).enqueueUniqueWork(WORK, if (anyNetwork) ExistingWorkPolicy.REPLACE else ExistingWorkPolicy.KEEP, request)
     }
 
     fun cancelDownload() {
@@ -182,6 +189,7 @@ class ModelDownloadWorker @AssistedInject constructor(
             target.delete()
             if (!part.renameTo(target)) return@withContext Result.retry()
             prefs.setAiLocal(true, model.id)
+            prefs.markSetupDone(com.androidwalesir.accuratemoneytracker.data.prefs.SetupItem.AI_ASSISTANT)
             Result.success()
         } catch (e: IOException) {
             // Network dropped or the system stopped the job: the partial file stays and the next run resumes.
@@ -258,7 +266,7 @@ class ModelDownloadWorker @AssistedInject constructor(
 
 /**
  * Runs the downloaded model with LiteRT-LM on the CPU (works on every device; GPU support varies).
- * The engine loads on first use and is released after a minute idle, since it holds the model in RAM.
+ * The engine loads on first use and is released after three minutes idle, since it holds the model in RAM.
  */
 @Singleton
 class LiteRtProvider @Inject constructor(
@@ -267,6 +275,7 @@ class LiteRtProvider @Inject constructor(
 ) : AiProvider {
     override val id = AiProviderId.LOCAL
     override val onDevice = true
+    override val small = true
 
     private val mutex = Mutex()
     private var engine: Engine? = null
@@ -284,8 +293,9 @@ class LiteRtProvider @Inject constructor(
             ConversationConfig(
                 systemInstruction = Contents.of(request.system),
                 // Extraction always takes the likeliest word; conversation needs variety or it repeats itself.
-                samplerConfig = if (request.creative) SamplerConfig(40, 0.95, 0.7, kotlin.random.Random.nextInt()) else SamplerConfig(1, 1.0, 0.1, 0),
-                maxOutputToken = request.maxTokens + 64,
+                samplerConfig = if (request.creative) SamplerConfig(40, 0.9, if (request.noRepeat) 0.8 else 0.6, kotlin.random.Random.nextInt(1, Int.MAX_VALUE)) else SamplerConfig(1, 1.0, 0.1, 0),
+                initialMessages = request.history.flatMap { listOf(Message.user(it.said), Message.model(it.reply)) },
+                maxOutputToken = request.maxTokens + if (request.conversation) 0 else 64,
                 thinkingConfig = ThinkingConfig(false),
             ),
         )
@@ -295,16 +305,34 @@ class LiteRtProvider @Inject constructor(
                 cont.invokeOnCancellation { runCatching { conversation.cancelProcess() } }
                 thread(name = "litertlm") {
                     runCatching {
-                        val message = conversation.sendMessage(request.plainPrompt() + "\n/no_think")
+                        val message = when {
+                            !request.conversation -> conversation.sendMessage(request.plainPrompt() + "\n/no_think")
+                            // Only on a second try: these limits also make ordinary answers worse.
+                            request.noRepeat -> conversation.sendMessage(request.prompt, emptyMap(), RepetitionPenaltyConfig(1.05f, null, null, 64), NoRepeatNgramConfig(5, 400))
+                            else -> conversation.sendMessage(request.prompt)
+                        }
                         message.contents.contents.filterIsInstance<Content.Text>().joinToString("") { it.text }
                     }.onSuccess { if (cont.isActive) cont.resume(it) }.onFailure { if (cont.isActive) cont.resumeWithException(it) }
                 }
             }
         } finally {
             runCatching { conversation.close() }
-            idleClose = scope.launch { delay(60_000); release() }
+            idleClose = scope.launch { delay(IDLE_MS); release() }
         }
     }
+
+    /** Loads the model ahead of the first answer, which otherwise waits for it. */
+    suspend fun warmUp() {
+        if (!isReady()) return
+        mutex.withLock {
+            idleClose?.cancel()
+            val file = store.file(prefs.prefs.first().ai.localModel)?.takeIf { it.isFile } ?: return
+            runCatching { withContext(Dispatchers.IO) { engineFor(file) } }
+            idleClose = scope.launch { delay(IDLE_MS); release() }
+        }
+    }
+
+    private companion object { const val IDLE_MS = 180_000L }
 
     private fun engineFor(file: File): Engine {
         engine?.takeIf { loadedPath == file.absolutePath }?.let { return it }

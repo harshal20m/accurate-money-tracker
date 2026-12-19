@@ -1,5 +1,8 @@
 package com.androidwalesir.accuratemoneytracker.ui.feature.home
 
+import com.androidwalesir.accuratemoneytracker.ui.feature.ai.AiDownloadCard
+import com.androidwalesir.accuratemoneytracker.ui.tour.tourTarget
+import com.androidwalesir.accuratemoneytracker.ui.tour.TourTarget
 import com.androidwalesir.accuratemoneytracker.ui.navigation.LocalNavBarSpace
 import com.androidwalesir.accuratemoneytracker.ui.components.GroupDivider
 import com.androidwalesir.accuratemoneytracker.ui.components.HeroCard
@@ -178,13 +181,13 @@ fun HomeScreen(
                 text = { Text(stringResource(R.string.smart_fab)) },
                 containerColor = MaterialTheme.colorScheme.tertiaryContainer,
                 contentColor = MaterialTheme.colorScheme.onTertiaryContainer,
-                modifier = Modifier.testTag("fab_ai"),
+                modifier = Modifier.testTag("fab_ai").tourTarget(TourTarget.TELL_AI),
             )
             ExtendedFloatingActionButton(
                 onClick = { onAdd(if (settings.weekMode || YearMonth.from(selected) == shownMonth) selected else if (onCurrent) today else shownMonth.atDay(1)) },
                 icon = { Icon(Icons.Filled.Add, null) },
                 text = { Text(stringResource(R.string.tx_add)) },
-                modifier = Modifier.testTag("fab_add"),
+                modifier = Modifier.testTag("fab_add").tourTarget(TourTarget.ADD),
             )
           }
         },
@@ -214,6 +217,7 @@ fun HomeScreen(
                         onDismiss = { vm.dismissChecklist() },
                     )
                 }
+                AiDownloadCard()
                 if (reviewCount > 0) {
                     HeroCard(Modifier.fillMaxWidth().testTag("review_banner"), Tone.TERTIARY, onClick = onOpenReview) {
                         Row(verticalAlignment = Alignment.CenterVertically) {
@@ -231,11 +235,11 @@ fun HomeScreen(
                 val budget by vm.budget.collectAsStateWithLifecycle()
                 val today = LocalDate.now()
                 val showsToday = !today.isBefore(headerFrom) && !today.isAfter(headerTo)
-                settings.baseCurrency?.let { SummaryHeader(header, it, budget?.takeIf { showsToday }) { kind -> totalsSheet = kind } }
+                settings.baseCurrency?.let { Box(Modifier.tourTarget(TourTarget.TOTALS)) { SummaryHeader(header, it, budget?.takeIf { showsToday }) { kind -> totalsSheet = kind } } }
                 WeekdayHeader(settings.firstDayOfWeek)
 
                 if (!settings.weekMode) {
-                    HorizontalPager(monthPager, beyondViewportPageCount = 1, verticalAlignment = Alignment.Top) { page ->
+                    HorizontalPager(monthPager, Modifier.tourTarget(TourTarget.CALENDAR), beyondViewportPageCount = 1, verticalAlignment = Alignment.Top) { page ->
                         val month = thisMonth.plusMonths((page - CENTER).toLong())
                         val totals by remember(month) { vm.monthTotals(month) }.collectAsState(RangeTotals())
                         MonthGrid(
