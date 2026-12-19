@@ -107,6 +107,7 @@ fun HomeScreen(
     /** Detected transactions waiting in the review inbox. */
     reviewCount: Int = 0,
     onOpenReview: () -> Unit = {},
+    onTellAi: () -> Unit = {},
     vm: CalendarViewModel = hiltViewModel(),
 ) {
     val settings by vm.settings.collectAsStateWithLifecycle()
@@ -168,12 +169,23 @@ fun HomeScreen(
             )
         },
         floatingActionButton = {
+          Column(horizontalAlignment = Alignment.End, verticalArrangement = Arrangement.spacedBy(12.dp)) {
+            // Describe one or many entries in words; nothing is saved before the user checks them.
+            androidx.compose.material3.SmallExtendedFloatingActionButton(
+                onClick = onTellAi,
+                icon = { Text("✨") },
+                text = { Text(stringResource(R.string.smart_fab)) },
+                containerColor = MaterialTheme.colorScheme.tertiaryContainer,
+                contentColor = MaterialTheme.colorScheme.onTertiaryContainer,
+                modifier = Modifier.testTag("fab_ai"),
+            )
             ExtendedFloatingActionButton(
                 onClick = { onAdd(if (settings.weekMode || YearMonth.from(selected) == shownMonth) selected else if (onCurrent) today else shownMonth.atDay(1)) },
                 icon = { Icon(Icons.Filled.Add, null) },
                 text = { Text(stringResource(R.string.tx_add)) },
                 modifier = Modifier.testTag("fab_add"),
             )
+          }
         },
     ) { padding ->
         Column(

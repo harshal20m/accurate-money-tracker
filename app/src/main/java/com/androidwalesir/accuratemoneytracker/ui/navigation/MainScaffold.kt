@@ -1,5 +1,6 @@
 package com.androidwalesir.accuratemoneytracker.ui.navigation
 
+import com.androidwalesir.accuratemoneytracker.ui.feature.smartadd.SmartAddScreen
 import com.androidwalesir.accuratemoneytracker.ui.feature.ai.AiSettingsScreen
 import com.androidwalesir.accuratemoneytracker.ui.feature.ai.AiPlaygroundScreen
 import com.androidwalesir.accuratemoneytracker.ui.feature.importer.ImportScreen
@@ -212,6 +213,7 @@ fun MainScaffold(prefs: UserPrefs, launch: LaunchEvent? = null) {
                             onOpenAi = { goTop(MoreRoute); nav.navigate(AiSettingsRoute) },
                             reviewCount = reviewCount,
                             onOpenReview = { goTop(MoreRoute); nav.navigate(ReviewRoute) },
+                            onTellAi = { nav.navigate(SmartAddRoute()) },
                         )
                     }
                     composable<AccountsRoute> {
@@ -294,7 +296,11 @@ fun MainScaffold(prefs: UserPrefs, launch: LaunchEvent? = null) {
                             onBack = { nav.popBackStack() },
                             onEdit = { addVm.open(AddRequest(detectionId = it)) },
                             onSettings = { nav.navigate(DetectionSettingsRoute) },
+                            onFixWithAi = { nav.navigate(SmartAddRoute(detectionId = it)) },
                         )
+                    }
+                    composable<SmartAddRoute> {
+                        SmartAddScreen(onBack = { nav.popBackStack() }, onAiSettings = { goTop(MoreRoute); nav.navigate(AiSettingsRoute) })
                     }
                     composable<ImportRoute> { ImportScreen(onBack = { nav.popBackStack() }) }
                     composable<AiSettingsRoute> { AiSettingsScreen(onBack = { nav.popBackStack() }, onPlayground = { nav.navigate(AiPlaygroundRoute) }) }

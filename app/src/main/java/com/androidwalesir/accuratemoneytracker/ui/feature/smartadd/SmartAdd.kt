@@ -1,0 +1,689 @@
+package com.androidwalesir.accuratemoneytracker.ui.feature.smartadd
+
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.imePadding
+import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.ArrowBack
+import androidx.compose.material.icons.filled.Close
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.AssistChip
+import androidx.compose.material3.Button
+import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.FilterChip
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.Scaffold
+import androidx.compose.material3.SegmentedButton
+import androidx.compose.material3.SegmentedButtonDefaults
+import androidx.compose.material3.SingleChoiceSegmentedButtonRow
+import androidx.compose.material3.Surface
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.material3.TopAppBar
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalResources
+import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.res.pluralStringResource
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.testTagsAsResourceId
+import androidx.compose.ui.text.font.FontStyle
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.dp
+import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
+import androidx.lifecycle.SavedStateHandle
+import androidx.lifecycle.ViewModel
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.lifecycle.viewModelScope
+import androidx.navigation.toRoute
+import com.androidwalesir.accuratemoneytracker.R
+import com.androidwalesir.accuratemoneytracker.ai.AiEngine
+import com.androidwalesir.accuratemoneytracker.ai.AiProviderId
+import com.androidwalesir.accuratemoneytracker.ai.AiTasks
+import com.androidwalesir.accuratemoneytracker.core.money.AmountParser
+import com.androidwalesir.accuratemoneytracker.core.money.CurrencyCode
+import com.androidwalesir.accuratemoneytracker.core.money.Money
+import com.androidwalesir.accuratemoneytracker.data.db.entity.AccountEntity
+import com.androidwalesir.accuratemoneytracker.data.db.entity.CategoryEntity
+import com.androidwalesir.accuratemoneytracker.data.db.entity.CategoryType
+import com.androidwalesir.accuratemoneytracker.data.db.entity.DetectedTransactionEntity
+import com.androidwalesir.accuratemoneytracker.data.db.entity.TransactionSource
+import com.androidwalesir.accuratemoneytracker.data.db.entity.TransactionType
+import com.androidwalesir.accuratemoneytracker.data.prefs.UserPrefsRepository
+import com.androidwalesir.accuratemoneytracker.data.repo.AccountRepository
+import com.androidwalesir.accuratemoneytracker.data.repo.CategoryRepository
+import com.androidwalesir.accuratemoneytracker.data.repo.TransactionRepository
+import com.androidwalesir.accuratemoneytracker.detection.DetectionRepository
+import com.androidwalesir.accuratemoneytracker.domain.BuildResult
+import com.androidwalesir.accuratemoneytracker.domain.CategoryKeywords
+import com.androidwalesir.accuratemoneytracker.domain.DayEntryParser
+import com.androidwalesir.accuratemoneytracker.domain.QuickEntryParser
+import com.androidwalesir.accuratemoneytracker.domain.TransactionBuilder
+import com.androidwalesir.accuratemoneytracker.domain.TransactionInput
+import com.androidwalesir.accuratemoneytracker.ui.LocalFormatting
+import com.androidwalesir.accuratemoneytracker.ui.components.AppCard
+import com.androidwalesir.accuratemoneytracker.ui.components.DatePickDialog
+import com.androidwalesir.accuratemoneytracker.ui.components.GroupCard
+import com.androidwalesir.accuratemoneytracker.ui.components.HeroCard
+import com.androidwalesir.accuratemoneytracker.ui.components.LabeledDivider
+import com.androidwalesir.accuratemoneytracker.ui.components.SearchablePickerDialog
+import com.androidwalesir.accuratemoneytracker.ui.components.StatusPill
+import com.androidwalesir.accuratemoneytracker.ui.components.Tone
+import com.androidwalesir.accuratemoneytracker.ui.components.mediumDate
+import com.androidwalesir.accuratemoneytracker.ui.feature.categories.categoryName
+import com.androidwalesir.accuratemoneytracker.ui.navigation.SmartAddRoute
+import com.androidwalesir.accuratemoneytracker.ui.theme.expenseColor
+import com.androidwalesir.accuratemoneytracker.ui.theme.incomeColor
+import com.androidwalesir.accuratemoneytracker.work.WorkScheduler
+import dagger.hilt.android.lifecycle.HiltViewModel
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.SharingStarted
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.stateIn
+import kotlinx.coroutines.flow.update
+import kotlinx.coroutines.launch
+import java.math.BigDecimal
+import java.time.Clock
+import java.time.Instant
+import java.time.LocalDate
+import java.time.ZoneId
+import java.time.ZonedDateTime
+import javax.inject.Inject
+
+/** One entry waiting for the user's check. "Assumed" fields were not in the text and are shown as questions. */
+data class EntryDraft(
+    val key: Long,
+    val type: TransactionType,
+    val amountText: String,
+    val date: LocalDate,
+    val dateAssumed: Boolean,
+    val categoryId: Long?,
+    val accountId: Long?,
+    val accountAssumed: Boolean,
+    val note: String?,
+    /** The words it came from. */
+    val source: String,
+)
+
+data class SmartRefs(
+    val accounts: List<AccountEntity> = emptyList(),
+    val categories: List<CategoryEntity> = emptyList(),
+    val base: CurrencyCode? = null,
+    val lastAccountId: Long? = null,
+)
+
+data class SmartUi(
+    val text: String = "",
+    val working: Boolean = false,
+    /** Who read the text: null = the built-in rules. */
+    val readBy: AiProviderId? = null,
+    val understood: Boolean = false,
+    val aiAvailable: Boolean = false,
+    val drafts: List<EntryDraft> = emptyList(),
+    val savedIds: List<Long> = emptyList(),
+    val detection: DetectedTransactionEntity? = null,
+)
+
+/**
+ * "Tell AI": the user describes one or many entries in words; the rules (then the AI engine, if set up) turn them
+ * into drafts; anything missing is asked on each draft; nothing is written until the user confirms the summary.
+ * With a detection id it corrects one detected transaction from the user's description of what's wrong.
+ */
+@HiltViewModel
+class SmartAddViewModel @Inject constructor(
+    savedState: SavedStateHandle,
+    private val txRepo: TransactionRepository,
+    accountRepo: AccountRepository,
+    categoryRepo: CategoryRepository,
+    private val prefs: UserPrefsRepository,
+    private val detections: DetectionRepository,
+    private val ai: AiEngine,
+    private val scheduler: WorkScheduler,
+    private val clock: Clock,
+) : ViewModel() {
+    private val detectionId = savedState.toRoute<SmartAddRoute>().detectionId
+    private var nextKey = 1L
+    private var job: Job? = null
+
+    val refs: StateFlow<SmartRefs> = combine(accountRepo.observeActive(), categoryRepo.observeAll(), prefs.prefs) { a, c, p ->
+        SmartRefs(a, c.filterNot { it.isArchived }, p.baseCurrency, p.lastUsedAccountId)
+    }.stateIn(viewModelScope, SharingStarted.Eagerly, SmartRefs())
+
+    private val _ui = MutableStateFlow(SmartUi())
+    val ui = _ui.asStateFlow()
+
+    init {
+        viewModelScope.launch { _ui.update { it.copy(aiAvailable = ai.isAvailable()) } }
+        if (detectionId > 0) viewModelScope.launch {
+            val d = detections.get(detectionId) ?: return@launch
+            val r = refs.first { it.accounts.isNotEmpty() || it.categories.isNotEmpty() }
+            val currency = CurrencyCode(d.currency)
+            val zone = ZoneId.systemDefault()
+            val draft = EntryDraft(
+                key = nextKey++,
+                type = if (d.type == TransactionType.INCOME) TransactionType.INCOME else TransactionType.EXPENSE,
+                amountText = Money(d.amountMinor, currency).toMajor().stripTrailingZeros().toPlainString(),
+                date = Instant.ofEpochMilli(d.receivedAt).atZone(zone).toLocalDate(),
+                dateAssumed = false,
+                categoryId = d.categoryId,
+                accountId = d.accountId ?: r.accounts.singleOrNull { it.currency == d.currency }?.id,
+                accountAssumed = d.accountId == null,
+                note = null,
+                source = d.merchant.orEmpty(),
+            )
+            _ui.update { it.copy(detection = d, drafts = listOf(draft)) }
+        }
+    }
+
+    fun setText(t: String) = _ui.update { it.copy(text = t) }
+
+    /** [names]: display names by category id (default categories are string resources). */
+    fun understand(names: Map<Long, String>, decimalSeparator: Char) {
+        val text = _ui.value.text.trim()
+        if (text.isEmpty()) return
+        job?.cancel()
+        job = viewModelScope.launch {
+            _ui.update { it.copy(working = true, savedIds = emptyList()) }
+            if (_ui.value.detection != null) correct(text, names, decimalSeparator) else readEntries(text, names, decimalSeparator)
+        }
+    }
+
+    fun cancel() { job?.cancel(); _ui.update { it.copy(working = false) } }
+
+    private fun catItems(names: Map<Long, String>) = refs.value.categories.map { c ->
+        QuickEntryParser.NamedItem(c.id, listOfNotNull(names[c.id], c.name) + (c.nameResKey?.let { CategoryKeywords.byKey[it] } ?: emptyList()))
+    }
+
+    private fun acctItems() = refs.value.accounts.map { QuickEntryParser.AccountItem(it.id, it.name, it.type) }
+
+    private fun typeOf(categoryId: Long?) = refs.value.categories.firstOrNull { it.id == categoryId }?.type
+
+    /** A category is kept only if it is of the entry's kind. */
+    private fun fits(categoryId: Long?, type: TransactionType): Long? = categoryId?.takeIf {
+        typeOf(it) == if (type == TransactionType.INCOME) CategoryType.INCOME else CategoryType.EXPENSE
+    }
+
+    private fun amountText(a: BigDecimal?, sep: Char) = a?.stripTrailingZeros()?.toPlainString()?.replace('.', sep).orEmpty()
+
+    private suspend fun readEntries(text: String, names: Map<Long, String>, sep: Char) {
+        val r = refs.value
+        val today = LocalDate.now(clock)
+        val incomeIds = r.categories.filter { it.type == CategoryType.INCOME }.map { it.id }.toSet()
+        val rules = DayEntryParser.parse(text, today, catItems(names), acctItems(), incomeIds)
+        var readBy: AiProviderId? = null
+        var entries: List<DayEntryParser.Draft> = rules
+        if (ai.isAvailable()) {
+            val catName = { c: CategoryEntity -> names[c.id] ?: c.name }
+            val answer = ai.run(AiTasks.dayEntries(text, today, r.categories.map(catName).distinct(), r.accounts.map { it.name }.distinct()))
+            if (answer != null) {
+                readBy = answer.provider
+                val used = mutableSetOf<Int>()
+                entries = answer.value.map { g ->
+                    // The rules' reading of the same amount fills what the model left out.
+                    val i = rules.indices.firstOrNull { it !in used && rules[it].amount?.compareTo(g.amount) == 0 }
+                    val m = i?.let { used += it; rules[it] }
+                    val type = if (g.income) TransactionType.INCOME else TransactionType.EXPENSE
+                    DayEntryParser.Draft(
+                        type = type,
+                        amount = g.amount,
+                        date = g.date ?: m?.date,
+                        categoryId = fits(g.category?.let { n -> r.categories.firstOrNull { catName(it) == n }?.id }, type) ?: fits(m?.categoryId, type),
+                        accountId = g.account?.let { n -> r.accounts.firstOrNull { it.name == n }?.id } ?: m?.accountId,
+                        note = g.note ?: m?.note,
+                        source = m?.source ?: g.note.orEmpty(),
+                    )
+                } + rules.filterIndexed { i, d -> i !in used && d.amount != null && answer.value.none { it.amount.compareTo(d.amount) == 0 } }
+            }
+        }
+        val fallbackAccount = r.accounts.firstOrNull { it.id == r.lastAccountId }?.id ?: r.accounts.firstOrNull()?.id
+        val drafts = entries.map { d ->
+            EntryDraft(
+                key = nextKey++, type = d.type, amountText = amountText(d.amount, sep),
+                date = d.date ?: today, dateAssumed = d.date == null,
+                categoryId = fits(d.categoryId, d.type),
+                accountId = d.accountId ?: fallbackAccount, accountAssumed = d.accountId == null,
+                note = d.note, source = d.source,
+            )
+        }
+        _ui.update { it.copy(working = false, understood = true, readBy = readBy, drafts = drafts) }
+    }
+
+    private val incomeWords = setOf("income", "refund", "refunded", "credit", "credited", "received", "cashback", "salary")
+    private val expenseWords = setOf("expense", "spent", "paid", "debit", "debited", "purchase", "bought")
+
+    private suspend fun correct(text: String, names: Map<Long, String>, sep: Char) {
+        val current = _ui.value.drafts.firstOrNull() ?: return run { _ui.update { it.copy(working = false) } }
+        val r = refs.value
+        val today = LocalDate.now(clock)
+        val q = QuickEntryParser.parse(text, today, catItems(names), acctItems())
+        val words = text.lowercase().split(Regex("\\W+")).toSet()
+        var type = when {
+            words.any { it in incomeWords } -> TransactionType.INCOME
+            words.any { it in expenseWords } -> TransactionType.EXPENSE
+            else -> current.type
+        }
+        var amount = q.amount
+        var categoryId = q.categoryId
+        var accountId = q.accountId
+        var date = q.date
+        var note: String? = null
+        var readBy: AiProviderId? = null
+        if (ai.isAvailable()) {
+            val catName = { c: CategoryEntity -> names[c.id] ?: c.name }
+            val describe = buildString {
+                append("type=").append(current.type.name.lowercase())
+                append(", amount=").append(current.amountText.replace(sep, '.'))
+                r.categories.firstOrNull { it.id == current.categoryId }?.let { append(", category=").append(catName(it)) }
+                r.accounts.firstOrNull { it.id == current.accountId }?.let { append(", account=").append(it.name) }
+                append(", date=").append(current.date)
+            }
+            val answer = ai.run(AiTasks.correction(describe, text, today, r.categories.map(catName).distinct(), r.accounts.map { it.name }.distinct()))
+            answer?.value?.let { c ->
+                readBy = answer.provider
+                c.income?.let { type = if (it) TransactionType.INCOME else TransactionType.EXPENSE }
+                c.amount?.let { amount = it }
+                c.category?.let { n -> categoryId = r.categories.firstOrNull { catName(it) == n }?.id ?: categoryId }
+                c.account?.let { n -> accountId = r.accounts.firstOrNull { it.name == n }?.id ?: accountId }
+                c.date?.let { date = it }
+                note = c.note
+            }
+        }
+        val fixed = current.copy(
+            type = type,
+            amountText = amount?.let { amountText(it, sep) } ?: current.amountText,
+            categoryId = fits(categoryId, type) ?: fits(current.categoryId, type),
+            accountId = accountId ?: current.accountId,
+            accountAssumed = if (accountId != null) false else current.accountAssumed,
+            date = date ?: current.date,
+            note = note ?: current.note,
+        )
+        _ui.update { it.copy(working = false, understood = true, readBy = readBy, drafts = listOf(fixed)) }
+    }
+
+    fun edit(key: Long, change: (EntryDraft) -> EntryDraft) =
+        _ui.update { s -> s.copy(drafts = s.drafts.map { if (it.key == key) change(it) else it }) }
+
+    fun remove(key: Long) = _ui.update { s -> s.copy(drafts = s.drafts.filterNot { it.key == key }) }
+
+    fun addBlank() = _ui.update { s ->
+        val r = refs.value
+        s.copy(drafts = s.drafts + EntryDraft(
+            nextKey++, TransactionType.EXPENSE, "", LocalDate.now(clock), false, null,
+            r.accounts.firstOrNull { it.id == r.lastAccountId }?.id ?: r.accounts.firstOrNull()?.id, false, null, "",
+        ))
+    }
+
+    fun currencyOf(accountId: Long?) = refs.value.accounts.firstOrNull { it.id == accountId }?.let { CurrencyCode(it.currency) }
+
+    fun amountOf(d: EntryDraft, sep: Char): Money? {
+        val c = currencyOf(d.accountId) ?: return null
+        return (AmountParser.parse(d.amountText, c, sep) as? AmountParser.Result.Ok)?.money?.takeIf { it.minor > 0 }
+    }
+
+    /** What still has to be answered before saving: amount, category and account. */
+    fun missing(d: EntryDraft, sep: Char): Int =
+        listOf(amountOf(d, sep) == null && d.accountId != null || d.amountText.isBlank(), d.categoryId == null, d.accountId == null).count { it }
+
+    fun save(sep: Char) {
+        val s = _ui.value
+        val r = refs.value
+        val zone = ZoneId.systemDefault()
+        val now = ZonedDateTime.now(clock.withZone(zone))
+        val det = s.detection
+        val entities = s.drafts.map { d ->
+            val amount = amountOf(d, sep) ?: return
+            val input = TransactionInput(
+                type = d.type, amount = amount, accountId = d.accountId ?: return,
+                categoryId = d.categoryId, note = d.note?.ifBlank { null },
+                merchant = det?.merchant, paymentMode = det?.paymentMode,
+                date = d.date, source = det?.source ?: TransactionSource.MANUAL,
+            )
+            when (val b = TransactionBuilder.build(input, r.base ?: amount.currency, zone, now)) {
+                is BuildResult.Ok -> b.entity
+                is BuildResult.Error -> return
+            }
+        }
+        viewModelScope.launch {
+            val ids = entities.map { txRepo.save(it) }
+            if (det != null) ids.firstOrNull()?.let { detections.markAccepted(det.id, it) }
+            s.drafts.lastOrNull()?.accountId?.let { prefs.setLastUsedAccount(it) }
+            scheduler.checkBudgetsSoon()
+            _ui.update { it.copy(savedIds = ids) }
+        }
+    }
+
+    /** Takes the saved entries back out (soft delete) and keeps the drafts for another try. */
+    fun undo() {
+        val ids = _ui.value.savedIds
+        viewModelScope.launch {
+            ids.forEach { txRepo.delete(it) }
+            _ui.value.detection?.let { detections.reopen(it.id) }
+            scheduler.checkBudgetsSoon()
+            _ui.update { it.copy(savedIds = emptyList()) }
+        }
+    }
+}
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+fun SmartAddScreen(onBack: () -> Unit, onAiSettings: () -> Unit, vm: SmartAddViewModel = hiltViewModel()) {
+    val s by vm.ui.collectAsStateWithLifecycle()
+    val refs by vm.refs.collectAsStateWithLifecycle()
+    val res = LocalResources.current
+    val f = LocalFormatting.current
+    val sep = f.money.decimalSeparator
+    val names = remember(refs.categories) { refs.categories.associate { it.id to categoryName(it, res) } }
+    val fixing = s.detection != null
+    var confirm by rememberSaveable { mutableStateOf(false) }
+    val questions = s.drafts.sumOf { vm.missing(it, sep) }
+
+    Scaffold(
+        topBar = {
+            TopAppBar(
+                title = { Text(stringResource(if (fixing) R.string.smart_fix_title else R.string.smart_title)) },
+                navigationIcon = { IconButton(onClick = onBack) { Icon(Icons.AutoMirrored.Filled.ArrowBack, stringResource(R.string.action_back)) } },
+            )
+        },
+        bottomBar = {
+            if (s.drafts.isNotEmpty() && s.savedIds.isEmpty()) {
+                Surface(tonalElevation = 3.dp, modifier = Modifier.navigationBarsPadding().imePadding()) {
+                    Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 12.dp), verticalAlignment = Alignment.CenterVertically) {
+                        Text(
+                            if (questions > 0) pluralStringResource(R.plurals.smart_questions_left, questions, questions)
+                            else stringResource(R.string.smart_all_answered),
+                            Modifier.weight(1f),
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = if (questions > 0) MaterialTheme.colorScheme.tertiary else MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                        Button(onClick = { confirm = true }, enabled = questions == 0 && !s.working, modifier = Modifier.testTag("smart_save")) {
+                            Text(pluralStringResource(R.plurals.smart_save, s.drafts.size, s.drafts.size))
+                        }
+                    }
+                }
+            }
+        },
+    ) { padding ->
+        LazyColumn(
+            Modifier.padding(padding).fillMaxSize().semantics { testTagsAsResourceId = true },
+            horizontalAlignment = Alignment.CenterHorizontally,
+        ) {
+            val width = Modifier.widthIn(max = 720.dp).fillMaxWidth()
+            if (s.savedIds.isNotEmpty()) item {
+                HeroCard(width.padding(16.dp).testTag("smart_saved"), Tone.PRIMARY) {
+                    Text("✅  " + pluralStringResource(R.plurals.smart_saved, s.savedIds.size, s.savedIds.size), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
+                    Row(Modifier.padding(top = 12.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        Button(onClick = onBack) { Text(stringResource(R.string.action_done)) }
+                        TextButton(onClick = vm::undo, modifier = Modifier.testTag("smart_undo")) { Text(stringResource(R.string.action_undo)) }
+                    }
+                }
+            }
+            if (s.savedIds.isEmpty()) item {
+                GroupCard(width.padding(top = 8.dp)) {
+                    Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                        Text(
+                            stringResource(if (fixing) R.string.smart_fix_intro else R.string.smart_intro),
+                            style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                        OutlinedTextField(
+                            value = s.text, onValueChange = vm::setText,
+                            placeholder = { Text(stringResource(if (fixing) R.string.smart_fix_hint else R.string.smart_hint)) },
+                            minLines = if (fixing) 2 else 4,
+                            modifier = Modifier.fillMaxWidth().testTag("smart_input"),
+                        )
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            if (s.working) {
+                                CircularProgressIndicator(Modifier.size(20.dp), strokeWidth = 2.dp)
+                                Text(stringResource(R.string.smart_reading), Modifier.weight(1f).padding(start = 12.dp))
+                                TextButton(onClick = vm::cancel) { Text(stringResource(R.string.action_cancel)) }
+                            } else {
+                                Text(
+                                    when {
+                                        !s.understood -> stringResource(if (s.aiAvailable) R.string.smart_ai_ready else R.string.smart_rules_only)
+                                        s.readBy != null -> stringResource(R.string.smart_read_by, stringResource(s.readBy!!.labelRes()))
+                                        else -> stringResource(R.string.smart_read_by_rules)
+                                    },
+                                    Modifier.weight(1f), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                )
+                                Button(onClick = { vm.understand(names, sep) }, enabled = s.text.isNotBlank(), modifier = Modifier.testTag("smart_understand")) {
+                                    Text("✨ " + stringResource(if (fixing) R.string.smart_fix_apply else R.string.smart_understand))
+                                }
+                            }
+                        }
+                        if (!s.aiAvailable && !s.working) {
+                            TextButton(onClick = onAiSettings, contentPadding = androidx.compose.foundation.layout.PaddingValues(0.dp)) {
+                                Text(stringResource(R.string.smart_setup_ai))
+                            }
+                        }
+                    }
+                }
+            }
+            if (s.savedIds.isEmpty() && s.drafts.isNotEmpty()) item {
+                LabeledDivider(
+                    if (fixing) stringResource(R.string.smart_fix_entry) else pluralStringResource(R.plurals.smart_entries, s.drafts.size, s.drafts.size),
+                    width.padding(top = 8.dp),
+                )
+            }
+            if (s.savedIds.isEmpty()) items(s.drafts, key = { it.key }) { d ->
+                DraftCard(d, refs, names, vm, sep, canRemove = !fixing, modifier = width.animateItem())
+            }
+            if (s.savedIds.isEmpty() && s.understood && !fixing) item {
+                TextButton(onClick = vm::addBlank, modifier = width.padding(horizontal = 16.dp)) { Text("＋ " + stringResource(R.string.smart_add_blank)) }
+            }
+            item { Spacer(Modifier.height(24.dp)) }
+        }
+    }
+
+    if (confirm) {
+        ConfirmDialog(s.drafts, refs, names, vm, sep, onSave = { confirm = false; vm.save(sep) }, onDismiss = { confirm = false })
+    }
+}
+
+@OptIn(ExperimentalLayoutApi::class, ExperimentalMaterial3Api::class)
+@Composable
+private fun DraftCard(
+    d: EntryDraft, refs: SmartRefs, names: Map<Long, String>, vm: SmartAddViewModel, sep: Char,
+    canRemove: Boolean, modifier: Modifier,
+) {
+    var pickCategory by remember { mutableStateOf(false) }
+    var pickDate by remember { mutableStateOf(false) }
+    val currency = vm.currencyOf(d.accountId)
+    val amountBad = d.amountText.isBlank() || (currency != null && vm.amountOf(d, sep) == null)
+    val wanted = if (d.type == TransactionType.INCOME) CategoryType.INCOME else CategoryType.EXPENSE
+    val cats = refs.categories.filter { it.type == wanted }
+    val today = LocalDate.now()
+
+    AppCard(modifier.padding(horizontal = 16.dp, vertical = 6.dp).testTag("smart_draft")) {
+        Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                SingleChoiceSegmentedButtonRow(Modifier.weight(1f)) {
+                    listOf(TransactionType.EXPENSE, TransactionType.INCOME).forEachIndexed { i, t ->
+                        SegmentedButton(
+                            selected = d.type == t,
+                            onClick = { vm.edit(d.key) { it.copy(type = t, categoryId = if (t == it.type) it.categoryId else null) } },
+                            shape = SegmentedButtonDefaults.itemShape(i, 2),
+                        ) { Text(stringResource(if (t == TransactionType.EXPENSE) R.string.type_expense else R.string.type_income)) }
+                    }
+                }
+                if (canRemove) IconButton(onClick = { vm.remove(d.key) }, modifier = Modifier.testTag("smart_remove")) {
+                    Icon(Icons.Filled.Close, stringResource(R.string.action_delete))
+                }
+            }
+            if (d.source.isNotBlank()) Text(
+                "“${d.source}”", style = MaterialTheme.typography.bodySmall, fontStyle = FontStyle.Italic,
+                color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 2, overflow = TextOverflow.Ellipsis,
+            )
+            OutlinedTextField(
+                value = d.amountText,
+                onValueChange = { v -> vm.edit(d.key) { it.copy(amountText = v.filter { c -> c.isDigit() || c == sep || c == '.' || c == ',' }) } },
+                label = { Text(stringResource(R.string.smart_amount)) },
+                suffix = currency?.let { { Text(it.code) } },
+                isError = amountBad,
+                supportingText = if (amountBad) { { Text(stringResource(R.string.smart_q_amount)) } } else null,
+                singleLine = true,
+                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
+                modifier = Modifier.fillMaxWidth().testTag("smart_amount"),
+                textStyle = MaterialTheme.typography.titleMedium.copy(color = if (d.type == TransactionType.INCOME) incomeColor() else expenseColor()),
+            )
+
+            Question(if (d.categoryId == null) stringResource(R.string.smart_q_category) else stringResource(R.string.smart_category), d.categoryId == null)
+            FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                val shown = (listOfNotNull(cats.firstOrNull { it.id == d.categoryId }) + cats.filter { it.parentId == null }.take(5)).distinctBy { it.id }
+                shown.forEach { c ->
+                    FilterChip(
+                        selected = c.id == d.categoryId,
+                        onClick = { vm.edit(d.key) { it.copy(categoryId = c.id) } },
+                        label = { Text("${c.icon} ${names[c.id] ?: c.name}") },
+                        modifier = Modifier.testTag("smart_cat_${c.id}"),
+                    )
+                }
+                AssistChip(onClick = { pickCategory = true }, label = { Text(stringResource(R.string.smart_more)) }, modifier = Modifier.testTag("smart_cat_more"))
+            }
+
+            val accountQuestion = d.accountId == null || d.accountAssumed
+            Question(
+                when {
+                    d.accountId == null -> stringResource(R.string.smart_q_account)
+                    d.accountAssumed -> stringResource(R.string.smart_q_account_assumed)
+                    else -> stringResource(R.string.smart_account)
+                },
+                d.accountId == null, soft = accountQuestion && d.accountId != null,
+            )
+            FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                refs.accounts.forEach { a ->
+                    FilterChip(
+                        selected = a.id == d.accountId,
+                        onClick = { vm.edit(d.key) { it.copy(accountId = a.id, accountAssumed = false) } },
+                        label = { Text("${a.icon} ${a.name}") },
+                        modifier = Modifier.testTag("smart_acct_${a.id}"),
+                    )
+                }
+            }
+
+            Question(stringResource(if (d.dateAssumed) R.string.smart_q_date_assumed else R.string.smart_date), false, soft = d.dateAssumed)
+            FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                FilterChip(d.date == today, onClick = { vm.edit(d.key) { it.copy(date = today, dateAssumed = false) } }, label = { Text(stringResource(R.string.date_today)) })
+                FilterChip(d.date == today.minusDays(1), onClick = { vm.edit(d.key) { it.copy(date = today.minusDays(1), dateAssumed = false) } }, label = { Text(stringResource(R.string.date_yesterday)) })
+                val other = d.date != today && d.date != today.minusDays(1)
+                FilterChip(other, onClick = { pickDate = true }, label = { Text(if (other) mediumDate(d.date) else "📅 " + stringResource(R.string.smart_pick_date)) })
+            }
+
+            OutlinedTextField(
+                value = d.note.orEmpty(), onValueChange = { v -> vm.edit(d.key) { it.copy(note = v) } },
+                label = { Text(stringResource(R.string.tx_note)) }, singleLine = true, modifier = Modifier.fillMaxWidth(),
+            )
+        }
+    }
+
+    if (pickCategory) {
+        SearchablePickerDialog(
+            title = stringResource(R.string.smart_category),
+            items = cats,
+            selected = cats.firstOrNull { it.id == d.categoryId },
+            headline = { "${it.icon} ${names[it.id] ?: it.name}" },
+            searchText = { names[it.id] ?: it.name },
+            onPick = { c -> vm.edit(d.key) { it.copy(categoryId = c.id) }; pickCategory = false },
+            onDismiss = { pickCategory = false },
+        )
+    }
+    if (pickDate) {
+        DatePickDialog(d.date, onPick = { date -> vm.edit(d.key) { it.copy(date = date, dateAssumed = false) }; pickDate = false }, onDismiss = { pickDate = false })
+    }
+}
+
+/** A field label; a needed answer is shown as a highlighted question, an assumed value as a softer one. */
+@Composable
+private fun Question(text: String, needed: Boolean, soft: Boolean = false) {
+    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        Text(
+            text,
+            style = MaterialTheme.typography.labelLarge,
+            fontWeight = if (needed || soft) FontWeight.SemiBold else FontWeight.Normal,
+            color = when {
+                needed -> MaterialTheme.colorScheme.error
+                soft -> MaterialTheme.colorScheme.tertiary
+                else -> MaterialTheme.colorScheme.onSurfaceVariant
+            },
+        )
+        if (needed) StatusPill(stringResource(R.string.smart_needed), Tone.ERROR)
+        else if (soft) StatusPill(stringResource(R.string.smart_check), Tone.TERTIARY)
+    }
+}
+
+@Composable
+private fun ConfirmDialog(
+    drafts: List<EntryDraft>, refs: SmartRefs, names: Map<Long, String>, vm: SmartAddViewModel, sep: Char,
+    onSave: () -> Unit, onDismiss: () -> Unit,
+) {
+    val f = LocalFormatting.current.money
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text(pluralStringResource(R.plurals.smart_confirm_title, drafts.size, drafts.size)) },
+        text = {
+            Column(Modifier.semantics { testTagsAsResourceId = true }, verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Text(stringResource(R.string.smart_confirm_body), style = MaterialTheme.typography.bodyMedium)
+                LazyColumn(Modifier.heightIn(max = 360.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                    items(drafts, key = { it.key }) { d ->
+                        val c = refs.categories.firstOrNull { it.id == d.categoryId }
+                        val a = refs.accounts.firstOrNull { it.id == d.accountId }
+                        val m = vm.amountOf(d, sep)
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            Column(Modifier.weight(1f)) {
+                                Text("${c?.icon.orEmpty()} ${c?.let { names[it.id] ?: it.name }.orEmpty()}".trim(), fontWeight = FontWeight.Medium)
+                                Text(
+                                    listOfNotNull(mediumDate(d.date), a?.name, d.note?.ifBlank { null }).joinToString(" · "),
+                                    style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    maxLines = 1, overflow = TextOverflow.Ellipsis,
+                                )
+                            }
+                            if (m != null) Text(
+                                (if (d.type == TransactionType.INCOME) "+" else "−") + f.format(m),
+                                color = if (d.type == TransactionType.INCOME) incomeColor() else expenseColor(),
+                                style = MaterialTheme.typography.titleSmall,
+                            )
+                        }
+                    }
+                }
+            }
+        },
+        confirmButton = { Button(onClick = onSave, modifier = Modifier.testTag("smart_confirm")) { Text(stringResource(R.string.smart_confirm_save)) } },
+        dismissButton = { TextButton(onClick = onDismiss) { Text(stringResource(R.string.smart_confirm_back)) } },
+    )
+}
+
+private fun AiProviderId.labelRes() = when (this) {
+    AiProviderId.NANO -> R.string.ai_nano
+    AiProviderId.LOCAL -> R.string.ai_local
+    AiProviderId.CLOUD -> R.string.ai_cloud
+}

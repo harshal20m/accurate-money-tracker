@@ -300,6 +300,108 @@ Give amount (as written), date (yyyy-MM-dd, or null for today), category and acc
         }
     }
 
+    // ---- Several entries described in words ----
+
+    data class EntryGuess(
+        val amount: BigDecimal,
+        val income: Boolean,
+        val date: LocalDate?,
+        val category: String?,
+        val account: String?,
+        val note: String?,
+    )
+
+    /**
+     * "coffee 120, lunch 350 on card, got salary 50000" -> one entry per amount. Every amount must appear in
+     * the text; categories and accounts must come from the lists; dates within the last 400 days.
+     */
+    fun dayEntries(text: String, today: LocalDate, categories: List<String>, accounts: List<String>): AiTask<List<EntryGuess>> {
+        val prompt = """Today is $today (${today.dayOfWeek.name.lowercase().replaceFirstChar { it.uppercase() }}). Yesterday was ${today.minusDays(1)}.
+Categories: ${categories.joinToString(", ")}
+Accounts: ${accounts.joinToString(", ")}
+
+The user described their spending and income in their own words:
+"${text.take(1200)}"
+
+List every separate payment or income in it, one item per amount. For each give: amount (number as written), type (expense or income), date (yyyy-MM-dd, or null if no day is mentioned), category and account (from the lists, or null if unsure), note (what it was for, a few words from the text, or null).
+Do not invent entries or amounts that are not in the text."""
+        val schema = AiJson.obj(
+            listOf("items"),
+            mapOf("items" to AiJson.arrayOf(AiJson.obj(listOf("amount", "type", "date", "category", "account", "note"), mapOf(
+                "amount" to AiJson.type("string"), "type" to AiJson.enumOf(listOf("expense", "income")),
+                "date" to AiJson.type("string", "null"),
+                "category" to AiJson.enumOf(categories, nullable = true), "account" to AiJson.enumOf(accounts, nullable = true),
+                "note" to AiJson.type("string", "null"),
+            )))),
+        )
+        val example = """{"items": [{"amount": "<number>", "type": "expense" or "income", "date": "yyyy-MM-dd" or null, "category": "<from the list>" or null, "account": "<from the list>" or null, "note": "<few words>" or null}]}"""
+        return AiTask("day_entries", AiRequest(SYSTEM, prompt, schema, 500, example)) { o ->
+            val items = (o["items"] as? JsonArray) ?: return@AiTask null
+            val out = mutableListOf<EntryGuess>()
+            for (e in items.take(MAX_ENTRIES)) {
+                val item = e as? JsonObject ?: continue
+                with(AiJson) {
+                    val amount = item.str("amount")?.let { Amounts.parse(it) }?.abs()
+                        ?.takeIf { it.signum() > 0 && AiChecks.amountInText(it, text) } ?: return@with
+                    val income = when (item.str("type")?.lowercase()) { "income" -> true; "expense" -> false; else -> return@with }
+                    val date = item.str("date")?.let { runCatching { LocalDate.parse(it) }.getOrNull() }
+                        ?.takeIf { !it.isBefore(today.minusDays(400)) && !it.isAfter(today.plusDays(31)) }
+                    val note = item.str("note")?.take(60)?.takeIf { AiChecks.nameFromText(it, text) }
+                    out += EntryGuess(amount, income, date, AiChecks.pick(item.str("category"), categories), AiChecks.pick(item.str("account"), accounts), note)
+                }
+            }
+            out.takeIf { it.isNotEmpty() }
+        }
+    }
+
+    data class Correction(
+        val amount: BigDecimal?,
+        val income: Boolean?,
+        val date: LocalDate?,
+        val category: String?,
+        val account: String?,
+        val note: String?,
+    )
+
+    /**
+     * The user says in words what's wrong with an entry ("it was a refund", "category is travel, 450 not 540").
+     * Only fields the user changed come back; [current] holds the app's own values (type, amount, category,
+     * account, date), never the bank message or the merchant read from it.
+     */
+    fun correction(current: String, text: String, today: LocalDate, categories: List<String>, accounts: List<String>): AiTask<Correction> {
+        val prompt = """Today is $today. Categories: ${categories.joinToString(", ")}
+Accounts: ${accounts.joinToString(", ")}
+
+An entry in the app: $current
+The user says what is wrong with it: "${text.take(300)}"
+
+Give only what the user wants changed, null for everything else: amount (number as written by the user), type (expense or income), date (yyyy-MM-dd), category and account (from the lists), note."""
+        val schema = AiJson.obj(
+            listOf("amount", "type", "date", "category", "account", "note"),
+            mapOf(
+                "amount" to AiJson.type("string", "null"), "type" to AiJson.enumOf(listOf("expense", "income"), nullable = true),
+                "date" to AiJson.type("string", "null"),
+                "category" to AiJson.enumOf(categories, nullable = true), "account" to AiJson.enumOf(accounts, nullable = true),
+                "note" to AiJson.type("string", "null"),
+            ),
+        )
+        val example = """{"amount": "<number>" or null, "type": "expense" or "income" or null, "date": "yyyy-MM-dd" or null, "category": "<from the list>" or null, "account": "<from the list>" or null, "note": "<few words>" or null}"""
+        return AiTask("correction", AiRequest(SYSTEM, prompt, schema, 120, example)) { o ->
+            with(AiJson) {
+                val amount = o.str("amount")?.let { Amounts.parse(it) }?.abs()?.takeIf { it.signum() > 0 && AiChecks.amountInText(it, text) }
+                val income = when (o.str("type")?.lowercase()) { "income" -> true; "expense" -> false; else -> null }
+                val date = o.str("date")?.let { runCatching { LocalDate.parse(it) }.getOrNull() }
+                    ?.takeIf { !it.isBefore(today.minusDays(400)) && !it.isAfter(today.plusDays(31)) }
+                val note = o.str("note")?.take(60)?.takeIf { AiChecks.nameFromText(it, text) }
+                val c = Correction(amount, income, date, AiChecks.pick(o.str("category"), categories), AiChecks.pick(o.str("account"), accounts), note)
+                c.takeIf { listOf(it.amount, it.income, it.date, it.category, it.account, it.note).any { v -> v != null } }
+            }
+        }
+    }
+
+    /** At most this many entries from one description. */
+    const val MAX_ENTRIES = 30
+
     // ---- Monthly summary ----
 
     /**

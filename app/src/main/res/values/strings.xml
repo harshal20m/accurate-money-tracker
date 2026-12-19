@@ -658,6 +658,48 @@
     <string name="totals_net_explained">Income minus spending in this period</string>
     <string name="totals_accounts">Accounts and balances</string>
     <string name="totals_open_accounts">Open accounts</string>
+    <string name="play_task_day">Whole day</string>
+    <string name="play_hint_day">Describe several payments and income in your own words. Each amount becomes one entry. Tell AI on the calendar saves them after you check each one.</string>
+    <string name="smart_title">Tell AI</string>
+    <string name="smart_fix_title">Fix with AI</string>
+    <string name="smart_intro">Write what you spent or received, as many entries as you like. Nothing is saved until you check every entry and confirm.</string>
+    <string name="smart_fix_intro">Say what\'s wrong with this entry in your own words. You check the result before anything is saved.</string>
+    <string name="smart_hint">e.g. coffee 120, lunch 350 with Raj on card, uber 240 yesterday, got salary 50000</string>
+    <string name="smart_fix_hint">e.g. it was a refund, category is travel, 450 not 540</string>
+    <string name="smart_understand">Understand</string>
+    <string name="smart_fix_apply">Apply</string>
+    <string name="smart_reading">Reading…</string>
+    <string name="smart_ai_ready">The built-in rules read it first, then your AI assistant.</string>
+    <string name="smart_rules_only">No AI assistant is set up, so the built-in rules read it.</string>
+    <string name="smart_setup_ai">Set up an AI assistant</string>
+    <string name="smart_read_by">Read by %1$s. Please check each entry.</string>
+    <string name="smart_read_by_rules">Read by the built-in rules. Please check each entry.</string>
+    <string name="smart_fix_entry">Entry</string>
+    <plurals name="smart_entries"><item quantity="one">%d entry found</item><item quantity="other">%d entries found</item></plurals>
+    <string name="smart_add_blank">Add an entry</string>
+    <string name="smart_amount">Amount</string>
+    <string name="smart_q_amount">How much was it?</string>
+    <string name="smart_category">Category</string>
+    <string name="smart_q_category">What was this for?</string>
+    <string name="smart_account">Account</string>
+    <string name="smart_q_account">Which account?</string>
+    <string name="smart_q_account_assumed">Account not mentioned. Is this right?</string>
+    <string name="smart_date">Date</string>
+    <string name="smart_q_date_assumed">Day not mentioned. Today?</string>
+    <string name="smart_pick_date">Pick</string>
+    <string name="smart_more">More…</string>
+    <string name="smart_needed">Needed</string>
+    <string name="smart_check">Check</string>
+    <plurals name="smart_questions_left"><item quantity="one">%d question left</item><item quantity="other">%d questions left</item></plurals>
+    <string name="smart_all_answered">All set. Review and save.</string>
+    <plurals name="smart_save"><item quantity="one">Save %d entry</item><item quantity="other">Save %d entries</item></plurals>
+    <plurals name="smart_confirm_title"><item quantity="one">Save this entry?</item><item quantity="other">Save these %d entries?</item></plurals>
+    <string name="smart_confirm_body">Please check them one last time.</string>
+    <string name="smart_confirm_save">Yes, save</string>
+    <string name="smart_confirm_back">Go back</string>
+    <plurals name="smart_saved"><item quantity="one">%d entry added</item><item quantity="other">%d entries added</item></plurals>
+    <string name="smart_fab">Tell AI</string>
+    <string name="review_fix_ai">Fix with AI</string>
     <plurals name="backup_transactions"><item quantity="one">%d entry</item><item quantity="other">%d entries</item></plurals>
     <plurals name="backup_accounts"><item quantity="one">%d account</item><item quantity="other">%d accounts</item></plurals>
 

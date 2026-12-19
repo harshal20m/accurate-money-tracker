@@ -143,7 +143,7 @@ class ReviewViewModel @Inject constructor(
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun ReviewScreen(onBack: () -> Unit, onEdit: (Long) -> Unit, onSettings: () -> Unit, vm: ReviewViewModel = hiltViewModel()) {
+fun ReviewScreen(onBack: () -> Unit, onEdit: (Long) -> Unit, onSettings: () -> Unit, onFixWithAi: (Long) -> Unit = {}, vm: ReviewViewModel = hiltViewModel()) {
     val s by vm.state.collectAsStateWithLifecycle()
     LaunchedEffect(Unit) { vm.needsEditFlow.collect(onEdit) }
     Scaffold(
@@ -168,7 +168,7 @@ fun ReviewScreen(onBack: () -> Unit, onEdit: (Long) -> Unit, onSettings: () -> U
                 }
             }
             items(s.open, key = { it.id }) { d ->
-                ReviewCard(d, s, width, canAdd = vm.canQuickAdd(d), onAdd = { vm.add(d.id) }, onEdit = { onEdit(d.id) }, onIgnore = { vm.ignore(d.id) })
+                ReviewCard(d, s, width, canAdd = vm.canQuickAdd(d), onAdd = { vm.add(d.id) }, onEdit = { onEdit(d.id) }, onIgnore = { vm.ignore(d.id) }, onFixWithAi = { onFixWithAi(d.id) })
             }
             if (s.handled.isNotEmpty()) item { LabeledDivider(stringResource(R.string.review_handled), width) }
             items(s.handled, key = { "h${it.id}" }) { d ->
@@ -191,7 +191,7 @@ fun ReviewScreen(onBack: () -> Unit, onEdit: (Long) -> Unit, onSettings: () -> U
 @Composable
 private fun ReviewCard(
     d: DetectedTransactionEntity, s: ReviewUi, modifier: Modifier, canAdd: Boolean,
-    onAdd: () -> Unit, onEdit: () -> Unit, onIgnore: () -> Unit,
+    onAdd: () -> Unit, onEdit: () -> Unit, onIgnore: () -> Unit, onFixWithAi: () -> Unit,
 ) {
     val res = LocalResources.current
     val locale = LocalFormatting.current.locale
@@ -232,6 +232,7 @@ private fun ReviewCard(
                     Text(stringResource(if (canAdd) R.string.detect_add else R.string.review_complete))
                 }
                 OutlinedButton(onClick = onEdit, modifier = Modifier.testTag("review_edit")) { Text(stringResource(R.string.detect_edit)) }
+                OutlinedButton(onClick = onFixWithAi, modifier = Modifier.testTag("review_ai")) { Text("✨ " + stringResource(R.string.review_fix_ai)) }
                 TextButton(onClick = onIgnore, modifier = Modifier.testTag("review_ignore")) { Text(stringResource(R.string.detect_ignore)) }
             }
         }

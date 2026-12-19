@@ -1,5 +1,7 @@
 package com.androidwalesir.accuratemoneytracker.ui.feature.ai
 
+import com.androidwalesir.accuratemoneytracker.domain.CategoryKeywords
+import com.androidwalesir.accuratemoneytracker.domain.DayEntryParser
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.animateContentSize
 import androidx.compose.foundation.horizontalScroll
@@ -80,6 +82,7 @@ import javax.inject.Inject
 enum class PlayTask(val icon: String, val title: Int, val hint: Int, val sample: String) {
     MESSAGE("📨", R.string.play_task_message, R.string.play_hint_message, "Your a/c no. XXXXX4321 is debited for Rs.1,250.00 on 03-12-26 at BLUE TOKAI COFFEE. Not you? Call 1800"),
     QUICK_ENTRY("⚡", R.string.play_task_quick, R.string.play_hint_quick, "spent 240 on lunch with team yesterday on credit card"),
+    DAY("🗓️", R.string.play_task_day, R.string.play_hint_day, "coffee 120, lunch 350 with Raj on credit card and uber 240 yesterday. Got salary 50,000 in HDFC"),
     MERCHANTS("🏪", R.string.play_task_merchants, R.string.play_hint_merchants, "UPI/DR/634512345678/SWIGGY/YESB/swiggy@ybl\nUBER TRIP HELP.UBER.COM\nNEFT CR ACME CORP SALARY DEC"),
     SUMMARY("📝", R.string.play_task_summary, R.string.play_hint_summary, "Month: December 2026\nSpent: ₹42,300\nIncome: ₹85,000\nLast month spent: ₹38,900 (+9%)\nTop: Food & dining ₹12,400; Rent ₹15,000; Transport ₹4,100"),
 }
@@ -165,6 +168,13 @@ class AiPlaygroundViewModel @Inject constructor(private val engine: AiEngine) : 
                             g.note?.let { Field(R.string.play_field_note, it) },
                         )
                     }
+                    PlayTask.DAY -> engine.trace(engine.provider(id), AiTasks.dayEntries(s.input, LocalDate.now(), AiEval.categories, AiEval.accounts)).toResult(id) { list ->
+                        list.mapIndexed { i, g ->
+                            Field(R.string.play_field_line, "${i + 1}. " + listOfNotNull(
+                                (if (g.income) "+" else "−") + g.amount.toPlainString(), g.category, g.account, g.date?.toString(), g.note,
+                            ).joinToString(" · "))
+                        }
+                    }
                     PlayTask.MERCHANTS -> {
                         val lines = lines(s.input)
                         engine.trace(engine.provider(id), AiTasks.merchants(lines, AiEval.categories)).toResult(id) { m ->
@@ -217,6 +227,20 @@ class AiPlaygroundViewModel @Inject constructor(private val engine: AiEngine) : 
                 r.accountId?.let { Field(R.string.play_field_account, AiEval.accounts[it.toInt() - 1]) },
                 r.note?.let { Field(R.string.play_field_note, it) },
             ).ifEmpty { listOf(Field(R.string.play_field_verdict, "—")) }
+        }
+        PlayTask.DAY -> {
+            val keys = mapOf("Food & dining" to "restaurants", "Groceries" to "groceries", "Transport" to "taxi", "Shopping" to "shopping",
+                "Bills & utilities" to "utilities", "Salary" to "salary", "Entertainment" to "entertainment")
+            val cats = AiEval.categories.mapIndexed { i, n -> QuickEntryParser.NamedItem(i.toLong() + 1, listOf(n) + (keys[n]?.let { CategoryKeywords.byKey[it] } ?: emptyList())) }
+            val accts = AiEval.accounts.mapIndexed { i, n -> QuickEntryParser.AccountItem(i.toLong() + 1, n, if (i == 0) AccountType.CASH else if (i == 2) AccountType.CREDIT_CARD else AccountType.BANK) }
+            val income = setOf(AiEval.categories.indexOf("Salary").toLong() + 1)
+            DayEntryParser.parse(input, LocalDate.now(), cats, accts, income).mapIndexed { i, d ->
+                Field(R.string.play_field_line, "${i + 1}. " + listOfNotNull(
+                    (if (d.type == TransactionType.INCOME) "+" else "−") + (d.amount?.toPlainString() ?: "?"),
+                    d.categoryId?.let { AiEval.categories[it.toInt() - 1] }, d.accountId?.let { AiEval.accounts[it.toInt() - 1] },
+                    d.date?.toString(), d.note,
+                ).joinToString(" · "))
+            }.ifEmpty { listOf(Field(R.string.play_field_verdict, "—")) }
         }
         PlayTask.MERCHANTS -> lines(input).mapIndexed { i, l -> Field(R.string.play_field_line, "${i + 1}. " + MerchantCleaner.clean(l)) }
         PlayTask.SUMMARY -> listOf(Field(R.string.play_field_summary, "—"))

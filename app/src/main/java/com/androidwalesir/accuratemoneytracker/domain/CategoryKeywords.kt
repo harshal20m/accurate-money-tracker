@@ -1,0 +1,40 @@
+package com.androidwalesir.accuratemoneytracker.domain
+
+/**
+ * Everyday English words for the default categories (by `nameResKey`), so the rules can file
+ * "lunch 350" or "uber 240" without an AI model. Renamed categories lose their key and these words.
+ */
+object CategoryKeywords {
+    val byKey: Map<String, List<String>> = mapOf(
+        "groceries" to listOf("grocery", "groceries", "vegetables", "veggies", "milk", "fruits", "supermarket", "kirana", "bigbasket", "blinkit", "zepto"),
+        "restaurants" to listOf("lunch", "dinner", "breakfast", "brunch", "restaurant", "meal", "dosa", "pizza", "burger", "biryani", "thali"),
+        "coffee" to listOf("coffee", "tea", "chai", "cafe", "starbucks", "latte", "cappuccino"),
+        "food_delivery" to listOf("swiggy", "zomato", "doordash", "ubereats", "delivery"),
+        "food" to listOf("food", "snacks", "snack", "sweets", "icecream"),
+        "fuel" to listOf("fuel", "petrol", "diesel", "gas", "cng"),
+        "taxi" to listOf("uber", "ola", "lyft", "taxi", "cab", "rapido", "auto", "rickshaw"),
+        "public_transport" to listOf("metro", "bus", "train", "subway", "tram"),
+        "transport" to listOf("parking", "toll", "transport"),
+        "clothing" to listOf("clothes", "shirt", "jeans", "shoes", "dress", "tshirt"),
+        "electronics" to listOf("phone", "laptop", "headphones", "charger", "electronics"),
+        "shopping" to listOf("shopping", "amazon", "flipkart", "mall", "myntra"),
+        "rent" to listOf("rent", "pg", "hostel"),
+        "utilities" to listOf("electricity", "water", "gasbill", "utilities"),
+        "phone_internet" to listOf("recharge", "internet", "wifi", "broadband", "mobile"),
+        "subscriptions" to listOf("netflix", "spotify", "prime", "hotstar", "youtube", "subscription"),
+        "health" to listOf("medicine", "medicines", "doctor", "pharmacy", "hospital", "gym", "chemist", "clinic"),
+        "entertainment" to listOf("movie", "movies", "cinema", "concert", "party"),
+        "education" to listOf("books", "book", "course", "tuition", "fees", "school", "college"),
+        "travel" to listOf("hotel", "flight", "trip", "airbnb", "travel", "holiday"),
+        "gifts" to listOf("gift", "gifts", "present", "donation"),
+        "personal_care" to listOf("haircut", "salon", "spa", "barber", "cosmetics"),
+        "bills" to listOf("bill", "bills"),
+        "emi_loans" to listOf("emi", "loan"),
+        "insurance" to listOf("insurance", "premium"),
+        "salary" to listOf("salary", "paycheck", "wages", "stipend"),
+        "business" to listOf("freelance", "client", "invoice", "business"),
+        "interest" to listOf("interest", "dividend"),
+        "refunds" to listOf("refund", "refunded", "cashback", "reimbursed", "reimbursement"),
+        "gifts_received" to listOf("gifted"),
+    )
+}
