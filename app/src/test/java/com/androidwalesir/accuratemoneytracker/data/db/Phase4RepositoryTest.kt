@@ -167,6 +167,7 @@ class Phase4RepositoryTest {
         lending.createLoan("Asha", LendDirection.LENT, Money(9_900, inr), LocalDate.of(2026, 12, 2), null, null, bank)
         prefs.setMonthStartDay(25)
         prefs.setAppLock(true)
+        prefs.setCloudBackup(true, "someone@example.com")
         val file = tmp.newFile("b.amtbackup")
         val uri = Uri.fromFile(file)
         backup.create(uri, "secret-pass".toCharArray())
@@ -178,6 +179,7 @@ class Phase4RepositoryTest {
         db.accountDao().insert(AccountEntity(name = "New", type = AccountType.CASH, currency = "INR", color = 0, icon = "", createdAt = 0, updatedAt = 0))
         prefs.setMonthStartDay(1)
         prefs.setAppLock(false)
+        prefs.setCloudBackup(false, null)
 
         try {
             backup.restore(uri, "wrong-pass".toCharArray()); fail()
@@ -200,6 +202,9 @@ class Phase4RepositoryTest {
         assertEquals(inr, p.baseCurrency)
         // Device security choices are not part of a backup.
         assertEquals(false, p.appLock)
+        // Nor is the Drive backup setting (it belongs to this device's account and keystore).
+        assertEquals(false, p.cloud.enabled)
+        assertNull(p.cloud.account)
     }
 
 }

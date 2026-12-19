@@ -569,6 +569,32 @@
     <string name="backup_error_newer">This backup is from a newer version of the app. Update the app first.</string>
     <string name="backup_error_corrupt">The backup is damaged; nothing was changed</string>
     <string name="backup_error_io">Couldn\'t read or write the file</string>
+    <string name="cloud_title">Back up to Google Drive</string>
+    <string name="cloud_off_hint">An encrypted copy, on a schedule, in a hidden app folder of your Google Drive</string>
+    <string name="cloud_on_summary">%1$s · %2$s</string>
+    <string name="cloud_daily">Daily</string>
+    <string name="cloud_weekly">Weekly</string>
+    <string name="cloud_any_network">Any network</string>
+    <string name="cloud_wifi">Wi-Fi only</string>
+    <string name="cloud_wifi_hint">Wait for Wi-Fi (or another unmetered network) before uploading</string>
+    <string name="cloud_frequency">How often</string>
+    <string name="cloud_now">Back up now</string>
+    <string name="cloud_last">Last Drive backup: %1$s</string>
+    <string name="cloud_never">No Drive backup yet</string>
+    <string name="cloud_restore">Restore from Google Drive</string>
+    <string name="cloud_restore_hint">Pick one of your Drive backups; replaces everything in the app</string>
+    <string name="cloud_restore_pick">Choose a backup</string>
+    <string name="cloud_restore_none">No backups in Google Drive for this account yet.</string>
+    <string name="cloud_password_hint">Choose a password of at least 8 characters. This device remembers it (sealed by Android\'s keystore) so backups can run on their own. Write it down: you\'ll need it to restore on a new phone, and a forgotten password can\'t be recovered.</string>
+    <string name="cloud_explainer">Only this app can see its Drive folder; it doesn\'t appear in your Drive file list and doesn\'t touch your other files. Each backup is encrypted on this phone with your password before upload. The 5 newest are kept.</string>
+    <string name="cloud_done">Backed up to Google Drive</string>
+    <string name="cloud_turned_off">Drive backup turned off. Backups already in Drive stay there until you remove the app\'s access in your Google account.</string>
+    <string name="cloud_error_sign_in">Couldn\'t sign in to Google. Check your account and try again.</string>
+    <string name="cloud_error_sign_in_again">Google access was removed. Turn Drive backup off and on again to reconnect.</string>
+    <string name="cloud_error_password">The backup password isn\'t on this device. Turn Drive backup off and on again to set it.</string>
+    <string name="cloud_error_network">Couldn\'t reach Google Drive. It will try again later.</string>
+    <string name="cloud_error_drive">Google Drive refused the backup: %1$s</string>
+    <string name="cloud_error_drive_generic">Google Drive refused the backup. It will try again later.</string>
     <plurals name="backup_transactions"><item quantity="one">%d entry</item><item quantity="other">%d entries</item></plurals>
     <plurals name="backup_accounts"><item quantity="one">%d account</item><item quantity="other">%d accounts</item></plurals>
 

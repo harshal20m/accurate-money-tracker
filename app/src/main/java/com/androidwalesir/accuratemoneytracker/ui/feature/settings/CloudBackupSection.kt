@@ -1,0 +1,372 @@
+package com.androidwalesir.accuratemoneytracker.ui.feature.settings
+
+import android.content.Intent
+import android.text.format.Formatter
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.IntentSenderRequest
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.selection.toggleable
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.LinearProgressIndicator
+import androidx.compose.material3.ListItem
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Switch
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalResources
+import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.res.pluralStringResource
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.unit.dp
+import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
+import androidx.lifecycle.ViewModel
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.lifecycle.viewModelScope
+import com.androidwalesir.accuratemoneytracker.R
+import com.androidwalesir.accuratemoneytracker.backup.BackupException
+import com.androidwalesir.accuratemoneytracker.backup.BackupInfo
+import com.androidwalesir.accuratemoneytracker.backup.BackupManager
+import com.androidwalesir.accuratemoneytracker.backup.CloudBackupRepository
+import com.androidwalesir.accuratemoneytracker.backup.CloudError
+import com.androidwalesir.accuratemoneytracker.backup.CloudFailure
+import com.androidwalesir.accuratemoneytracker.backup.DriveException
+import com.androidwalesir.accuratemoneytracker.backup.DriveToken
+import com.androidwalesir.accuratemoneytracker.backup.RemoteBackup
+import com.androidwalesir.accuratemoneytracker.data.prefs.CloudBackupPrefs
+import com.androidwalesir.accuratemoneytracker.data.prefs.UserPrefsRepository
+import com.androidwalesir.accuratemoneytracker.ui.LocalFormatting
+import com.androidwalesir.accuratemoneytracker.ui.components.LocalSnackbar
+import com.androidwalesir.accuratemoneytracker.ui.components.OptionDialog
+import com.androidwalesir.accuratemoneytracker.ui.components.ValueRow
+import dagger.hilt.android.lifecycle.HiltViewModel
+import kotlinx.coroutines.channels.Channel
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.SharingStarted
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.receiveAsFlow
+import kotlinx.coroutines.flow.stateIn
+import kotlinx.coroutines.flow.update
+import kotlinx.coroutines.launch
+import java.io.IOException
+import java.time.Instant
+import java.time.ZoneId
+import java.time.format.DateTimeFormatter
+import java.time.format.FormatStyle
+import javax.inject.Inject
+
+data class CloudUi(
+    val busy: Boolean = false,
+    /** Non-null while the restore picker is open. */
+    val backups: List<RemoteBackup>? = null,
+    /** The backup chosen in the picker, waiting for its password. */
+    val choosing: RemoteBackup? = null,
+    /** Decrypted and checked, waiting for "Replace". */
+    val pending: Pair<RemoteBackup, BackupInfo>? = null,
+)
+
+sealed interface CloudEvent {
+    data class Consent(val request: IntentSenderRequest) : CloudEvent
+    data class Message(val res: Int, val arg: String? = null) : CloudEvent
+}
+
+@HiltViewModel
+class CloudBackupViewModel @Inject constructor(
+    private val repo: CloudBackupRepository,
+    private val backup: BackupManager,
+    prefs: UserPrefsRepository,
+) : ViewModel() {
+    private enum class Action { ENABLE, BACKUP_NOW, LIST }
+
+    val available = repo.available
+    val prefs: StateFlow<CloudBackupPrefs> = prefs.prefs.map { it.cloud }.stateIn(viewModelScope, SharingStarted.Eagerly, CloudBackupPrefs())
+    private val _state = MutableStateFlow(CloudUi())
+    val state: StateFlow<CloudUi> = _state
+    private val events = Channel<CloudEvent>(Channel.BUFFERED)
+    val eventFlow = events.receiveAsFlow()
+
+    /** Waiting for the Google consent screen to come back. */
+    private var waiting: Action? = null
+    private var enablePassword: CharArray? = null
+    private var restorePassword: CharArray? = null
+    private var restoreBytes: ByteArray? = null
+    private var token: DriveToken.Ok? = null
+
+    fun enable(password: String) {
+        enablePassword = password.toCharArray()
+        authorize(Action.ENABLE)
+    }
+
+    fun backupNow() = authorize(Action.BACKUP_NOW)
+    fun openRestore() = authorize(Action.LIST)
+
+    fun disable() = work {
+        repo.disable()
+        events.send(CloudEvent.Message(R.string.cloud_turned_off))
+    }
+
+    fun setSchedule(weekly: Boolean, wifiOnly: Boolean) {
+        viewModelScope.launch { repo.setSchedule(weekly, wifiOnly) }
+    }
+
+    private fun authorize(action: Action) = work { handle(action, repo.token()) }
+
+    fun onConsent(data: Intent?) {
+        val action = waiting ?: return
+        waiting = null
+        work { handle(action, repo.fromIntent(data)) }
+    }
+
+    private suspend fun handle(action: Action, t: DriveToken) {
+        when (t) {
+            is DriveToken.NeedsConsent -> {
+                waiting = action
+                events.send(CloudEvent.Consent(IntentSenderRequest.Builder(t.intent).build()))
+            }
+            is DriveToken.Failed -> {
+                clearSecrets()
+                events.send(CloudEvent.Message(R.string.cloud_error_sign_in))
+            }
+            is DriveToken.Ok -> {
+                token = t
+                when (action) {
+                    Action.ENABLE -> {
+                        val pw = enablePassword ?: return
+                        repo.enable(t, pw)
+                        clearSecrets()
+                        events.send(CloudEvent.Message(R.string.cloud_done))
+                    }
+                    Action.BACKUP_NOW -> {
+                        repo.backupNow(t)
+                        events.send(CloudEvent.Message(R.string.cloud_done))
+                    }
+                    Action.LIST -> _state.update { it.copy(backups = repo.list(t)) }
+                }
+            }
+        }
+    }
+
+    fun choose(b: RemoteBackup) = _state.update { it.copy(backups = null, choosing = b) }
+
+    fun closePicker() = _state.update { it.copy(backups = null, choosing = null) }
+
+    /** Downloads the chosen backup and checks the password without changing anything. */
+    fun unlock(password: String) {
+        val b = _state.value.choosing ?: return
+        val t = token ?: return
+        _state.update { it.copy(choosing = null) }
+        restorePassword = password.toCharArray()
+        work {
+            val bytes = repo.download(t, b.id)
+            val info = backup.inspectBytes(bytes, restorePassword!!)
+            restoreBytes = bytes
+            _state.update { it.copy(pending = b to info) }
+        }
+    }
+
+    fun confirmRestore() {
+        val bytes = restoreBytes ?: return
+        val pw = restorePassword ?: return
+        _state.update { it.copy(pending = null) }
+        work {
+            backup.restoreBytes(bytes, pw)
+            clearSecrets()
+            events.send(CloudEvent.Message(R.string.backup_restored))
+        }
+    }
+
+    fun cancelRestore() {
+        _state.update { it.copy(pending = null) }
+        clearSecrets()
+    }
+
+    private fun work(block: suspend () -> Unit) {
+        _state.update { it.copy(busy = true) }
+        viewModelScope.launch {
+            try {
+                block()
+            } catch (e: BackupException) {
+                clearSecrets()
+                events.send(CloudEvent.Message(e.error.messageRes()))
+            } catch (e: CloudFailure) {
+                clearSecrets()
+                events.send(CloudEvent.Message(e.error.messageRes()))
+            } catch (e: DriveException) {
+                clearSecrets()
+                events.send(
+                    if (e.code == 401 || e.code == 403) CloudEvent.Message(R.string.cloud_error_sign_in)
+                    else CloudEvent.Message(R.string.cloud_error_drive, e.message),
+                )
+            } catch (_: IOException) {
+                clearSecrets()
+                events.send(CloudEvent.Message(R.string.cloud_error_network))
+            } finally {
+                _state.update { it.copy(busy = false) }
+            }
+        }
+    }
+
+    private fun clearSecrets() {
+        enablePassword?.fill(' '); enablePassword = null
+        restorePassword?.fill(' '); restorePassword = null
+        restoreBytes = null
+    }
+
+    override fun onCleared() = clearSecrets()
+}
+
+internal fun CloudError.messageRes() = when (this) {
+    CloudError.NO_PASSWORD -> R.string.cloud_error_password
+    CloudError.SIGN_IN -> R.string.cloud_error_sign_in_again
+    CloudError.NETWORK -> R.string.cloud_error_network
+    CloudError.DRIVE -> R.string.cloud_error_drive_generic
+}
+
+/** Settings → Backup → Google Drive (play only; the caller skips it when [CloudBackupViewModel.available] is false). */
+@Composable
+fun CloudBackupSection(vm: CloudBackupViewModel = hiltViewModel()) {
+    if (!vm.available) return
+    val c by vm.prefs.collectAsStateWithLifecycle()
+    val s by vm.state.collectAsStateWithLifecycle()
+    val snackbar = LocalSnackbar.current
+    val res = LocalResources.current
+    val context = LocalContext.current
+    var dialog by remember { mutableStateOf<String?>(null) }
+    val consent = rememberLauncherForActivityResult(ActivityResultContracts.StartIntentSenderForResult()) { vm.onConsent(it.data) }
+
+    LaunchedEffect(Unit) {
+        vm.eventFlow.collect { e ->
+            when (e) {
+                is CloudEvent.Consent -> consent.launch(e.request)
+                is CloudEvent.Message -> snackbar.showSnackbar(if (e.arg != null) res.getString(e.res, e.arg) else res.getString(e.res))
+            }
+        }
+    }
+
+    val locale = LocalFormatting.current.locale
+    val fmt = DateTimeFormatter.ofLocalizedDateTime(FormatStyle.MEDIUM, FormatStyle.SHORT).withLocale(locale)
+    fun date(ms: Long) = fmt.format(Instant.ofEpochMilli(ms).atZone(ZoneId.systemDefault()))
+
+    val frequency = stringResource(if (c.weekly) R.string.cloud_weekly else R.string.cloud_daily)
+    val network = stringResource(if (c.wifiOnly) R.string.cloud_wifi else R.string.cloud_any_network)
+    ListItem(
+        headlineContent = { Text(stringResource(R.string.cloud_title)) },
+        supportingContent = {
+            if (!c.enabled) Text(stringResource(R.string.cloud_off_hint))
+            else {
+                val lines = listOfNotNull(
+                    stringResource(R.string.cloud_on_summary, frequency, network),
+                    c.account,
+                    if (c.lastAt > 0) stringResource(R.string.cloud_last, date(c.lastAt)) else stringResource(R.string.cloud_never),
+                )
+                Text(lines.joinToString("\n"))
+            }
+        },
+        trailingContent = { Switch(checked = c.enabled, onCheckedChange = null) },
+        modifier = Modifier.testTag("cloud_toggle").toggleable(c.enabled, enabled = !s.busy, role = Role.Switch) { on ->
+            if (on) dialog = "enable" else vm.disable()
+        },
+    )
+    val error = c.lastError?.let { n -> runCatching { CloudError.valueOf(n) }.getOrNull() }
+    if (c.enabled && error != null) {
+        Text(
+            stringResource(error.messageRes()),
+            color = MaterialTheme.colorScheme.error,
+            style = MaterialTheme.typography.bodyMedium,
+            modifier = Modifier.padding(horizontal = 16.dp, vertical = 4.dp).testTag("cloud_error"),
+        )
+    }
+    if (c.enabled) {
+        ValueRow(stringResource(R.string.cloud_frequency), frequency, { dialog = "frequency" }, Modifier.testTag("cloud_frequency"))
+        ListItem(
+            headlineContent = { Text(stringResource(R.string.cloud_wifi)) },
+            supportingContent = { Text(stringResource(R.string.cloud_wifi_hint)) },
+            trailingContent = { Switch(checked = c.wifiOnly, onCheckedChange = null) },
+            modifier = Modifier.testTag("cloud_wifi").toggleable(c.wifiOnly, role = Role.Switch) { vm.setSchedule(c.weekly, it) },
+        )
+        ValueRow(stringResource(R.string.cloud_now), "", vm::backupNow, Modifier.testTag("cloud_now"), enabled = !s.busy)
+    }
+    ValueRow(stringResource(R.string.cloud_restore), stringResource(R.string.cloud_restore_hint), vm::openRestore, Modifier.testTag("cloud_restore"), enabled = !s.busy)
+    if (s.busy) LinearProgressIndicator(Modifier.fillMaxWidth().padding(horizontal = 16.dp))
+    Text(
+        stringResource(R.string.cloud_explainer),
+        style = MaterialTheme.typography.bodySmall,
+        color = MaterialTheme.colorScheme.onSurfaceVariant,
+        modifier = Modifier.padding(horizontal = 16.dp, vertical = 4.dp),
+    )
+
+    when (dialog) {
+        "enable" -> PasswordDialog(
+            confirm = true,
+            onDismiss = { dialog = null },
+            title = stringResource(R.string.cloud_title),
+            hint = stringResource(R.string.cloud_password_hint),
+        ) { pw -> dialog = null; vm.enable(pw) }
+        "frequency" -> OptionDialog(
+            title = stringResource(R.string.cloud_frequency),
+            options = listOf(false, true),
+            selected = c.weekly,
+            label = { stringResource(if (it) R.string.cloud_weekly else R.string.cloud_daily) },
+            onSelect = { vm.setSchedule(it, c.wifiOnly) },
+            onDismiss = { dialog = null },
+        )
+    }
+
+    s.backups?.let { list ->
+        AlertDialog(
+            onDismissRequest = vm::closePicker,
+            title = { Text(stringResource(R.string.cloud_restore_pick)) },
+            text = {
+                if (list.isEmpty()) Text(stringResource(R.string.cloud_restore_none))
+                else LazyColumn {
+                    items(list, key = { it.id }) { b ->
+                        ListItem(
+                            headlineContent = { Text(date(b.createdAt)) },
+                            supportingContent = {
+                                Text(listOfNotNull(b.device, Formatter.formatShortFileSize(context, b.size)).joinToString(" · "))
+                            },
+                            modifier = Modifier.heightIn(min = 48.dp).testTag("cloud_backup_item").clickable { vm.choose(b) },
+                        )
+                    }
+                }
+            },
+            confirmButton = { TextButton(onClick = vm::closePicker) { Text(stringResource(R.string.action_cancel)) } },
+        )
+    }
+    if (s.choosing != null) {
+        PasswordDialog(confirm = false, onDismiss = vm::closePicker, title = stringResource(R.string.cloud_restore)) { vm.unlock(it) }
+    }
+    s.pending?.let { (_, info) ->
+        AlertDialog(
+            onDismissRequest = vm::cancelRestore,
+            title = { Text(stringResource(R.string.backup_restore_confirm_title)) },
+            text = {
+                Text(
+                    stringResource(
+                        R.string.backup_restore_confirm_text,
+                        date(info.createdAt),
+                        pluralStringResource(R.plurals.backup_transactions, info.transactions, info.transactions),
+                        pluralStringResource(R.plurals.backup_accounts, info.accounts, info.accounts),
+                    )
+                )
+            },
+            confirmButton = { TextButton(onClick = vm::confirmRestore, modifier = Modifier.testTag("restore_confirm")) { Text(stringResource(R.string.backup_restore_replace)) } },
+            dismissButton = { TextButton(onClick = vm::cancelRestore) { Text(stringResource(R.string.action_cancel)) } },
+        )
+    }
+}

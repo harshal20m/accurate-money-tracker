@@ -52,6 +52,21 @@ data class UserPrefs(
     val smsEnabled: Boolean = false,
     /** Phase 6 AI engine: each provider is off until the user turns it on. */
     val ai: AiPrefs = AiPrefs(),
+    /** Phase 7 (play): scheduled backup to Google Drive's app data folder. */
+    val cloud: CloudBackupPrefs = CloudBackupPrefs(),
+)
+
+data class CloudBackupPrefs(
+    val enabled: Boolean = false,
+    /** false = daily. */
+    val weekly: Boolean = false,
+    val wifiOnly: Boolean = true,
+    /** Epoch millis of the last successful upload, 0 = never. */
+    val lastAt: Long = 0,
+    /** A CloudError name from the last scheduled run, or null when it worked. */
+    val lastError: String? = null,
+    /** The Google account's email, shown in Settings and used to revoke access. */
+    val account: String? = null,
 )
 
 /** Optional AI providers. The rules engine is always on and needs no setting. */
@@ -103,6 +118,14 @@ class UserPrefsRepository @Inject constructor(private val store: DataStore<Prefe
                 cloudBaseUrl = p[AI_CLOUD_URL] ?: "",
                 messagesFallback = p[AI_MESSAGES] ?: false,
             ),
+            cloud = CloudBackupPrefs(
+                enabled = p[CLOUD] ?: false,
+                weekly = p[CLOUD_WEEKLY] ?: false,
+                wifiOnly = p[CLOUD_WIFI] ?: true,
+                lastAt = p[CLOUD_LAST_AT] ?: 0,
+                lastError = p[CLOUD_ERROR],
+                account = p[CLOUD_ACCOUNT],
+            ),
         )
     }
 
@@ -151,6 +174,20 @@ class UserPrefsRepository @Inject constructor(private val store: DataStore<Prefe
     suspend fun setAiCloudEnabled(on: Boolean) = store.edit { it[AI_CLOUD] = on }
     suspend fun setAiMessagesFallback(on: Boolean) = store.edit { it[AI_MESSAGES] = on }
 
+    suspend fun setCloudBackup(on: Boolean, account: String?) = store.edit {
+        it[CLOUD] = on
+        if (account != null) it[CLOUD_ACCOUNT] = account else it.remove(CLOUD_ACCOUNT)
+        it.remove(CLOUD_ERROR)
+    }
+    suspend fun setCloudSchedule(weekly: Boolean, wifiOnly: Boolean) = store.edit {
+        it[CLOUD_WEEKLY] = weekly
+        it[CLOUD_WIFI] = wifiOnly
+    }
+    suspend fun setCloudResult(at: Long?, error: String?) = store.edit {
+        if (at != null) it[CLOUD_LAST_AT] = at
+        if (error != null) it[CLOUD_ERROR] = error else it.remove(CLOUD_ERROR)
+    }
+
     /** Loan reminder keys ("loanId:dueDate") already notified. */
     suspend fun sentLoanReminders(): Set<String> = store.data.first()[LOAN_REMINDERS_SENT].orEmpty()
     suspend fun setSentLoanReminders(keys: Set<String>) = store.edit { it[LOAN_REMINDERS_SENT] = keys }
@@ -175,7 +212,15 @@ class UserPrefsRepository @Inject constructor(private val store: DataStore<Prefe
             "detection_enabled", "sms_enabled",
             // AI providers depend on this device (model files, hardware) and the key never leaves it.
             "ai_nano", "ai_local", "ai_local_model", "ai_cloud", "ai_cloud_vendor", "ai_cloud_model", "ai_cloud_url", "ai_messages",
+            // Cloud backup is tied to this device's Google account and Keystore-held password.
+            "cloud_backup", "cloud_weekly", "cloud_wifi_only", "cloud_last_at", "cloud_last_error", "cloud_account",
         )
+        private val CLOUD = booleanPreferencesKey("cloud_backup")
+        private val CLOUD_WEEKLY = booleanPreferencesKey("cloud_weekly")
+        private val CLOUD_WIFI = booleanPreferencesKey("cloud_wifi_only")
+        private val CLOUD_LAST_AT = longPreferencesKey("cloud_last_at")
+        private val CLOUD_ERROR = stringPreferencesKey("cloud_last_error")
+        private val CLOUD_ACCOUNT = stringPreferencesKey("cloud_account")
         private val AI_NANO = booleanPreferencesKey("ai_nano")
         private val AI_LOCAL = booleanPreferencesKey("ai_local")
         private val AI_LOCAL_MODEL = stringPreferencesKey("ai_local_model")

@@ -23,6 +23,8 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.testTagsAsResourceId
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.input.KeyboardType
@@ -188,16 +190,23 @@ fun BackupSection(lastBackupAt: Long, vm: BackupViewModel = hiltViewModel()) {
 }
 
 @Composable
-private fun PasswordDialog(confirm: Boolean, onDismiss: () -> Unit, onOk: (String) -> Unit) {
+internal fun PasswordDialog(
+    confirm: Boolean,
+    onDismiss: () -> Unit,
+    title: String? = null,
+    hint: String? = null,
+    onOk: (String) -> Unit,
+) {
     var pw by remember { mutableStateOf("") }
     var again by remember { mutableStateOf("") }
     var error by remember { mutableStateOf<Int?>(null) }
     AlertDialog(
         onDismissRequest = onDismiss,
-        title = { Text(stringResource(if (confirm) R.string.backup_create else R.string.backup_restore)) },
+        title = { Text(title ?: stringResource(if (confirm) R.string.backup_create else R.string.backup_restore)) },
         text = {
-            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                Text(stringResource(if (confirm) R.string.backup_password_hint else R.string.backup_password_restore_hint), style = MaterialTheme.typography.bodyMedium)
+            // Dialogs are separate windows: expose test tags to UI Automator here too.
+            Column(Modifier.semantics { testTagsAsResourceId = true }, verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Text(hint ?: stringResource(if (confirm) R.string.backup_password_hint else R.string.backup_password_restore_hint), style = MaterialTheme.typography.bodyMedium)
                 OutlinedTextField(
                     pw, { pw = it; error = null },
                     label = { Text(stringResource(R.string.backup_password)) },
@@ -234,7 +243,7 @@ private fun PasswordDialog(confirm: Boolean, onDismiss: () -> Unit, onOk: (Strin
 
 private const val MIN_PASSWORD = 8
 
-private fun BackupError.messageRes() = when (this) {
+internal fun BackupError.messageRes() = when (this) {
     BackupError.WRONG_PASSWORD -> R.string.backup_error_password
     BackupError.NOT_A_BACKUP -> R.string.backup_error_not_backup
     BackupError.NEWER_VERSION -> R.string.backup_error_newer

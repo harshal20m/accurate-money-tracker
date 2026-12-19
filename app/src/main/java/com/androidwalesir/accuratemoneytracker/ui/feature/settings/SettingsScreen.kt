@@ -160,6 +160,7 @@ fun SettingsScreen(onBack: () -> Unit, onCategories: () -> Unit, onProjects: () 
 
             SectionHeader(stringResource(R.string.settings_section_backup))
             BackupSection(p.lastBackupAt)
+            CloudBackupSection()
 
             SectionHeader(stringResource(R.string.settings_section_data))
             ValueRow(stringResource(R.string.categories_title), stringResource(R.string.settings_categories_hint), onCategories)

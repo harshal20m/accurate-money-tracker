@@ -12,6 +12,7 @@ import androidx.work.OneTimeWorkRequestBuilder
 import androidx.work.PeriodicWorkRequestBuilder
 import androidx.work.WorkManager
 import androidx.work.WorkerParameters
+import com.androidwalesir.accuratemoneytracker.backup.CloudBackupWorker
 import com.androidwalesir.accuratemoneytracker.data.repo.FxRepository
 import dagger.assisted.Assisted
 import dagger.assisted.AssistedInject
@@ -143,6 +144,25 @@ class WorkScheduler @Inject constructor(@ApplicationContext private val context:
             // request runs right away, so turning the setting on fetches rates once.
             PeriodicWorkRequestBuilder<FxRatesWorker>(1, TimeUnit.DAYS).setConstraints(network)
                 .setBackoffCriteria(BackoffPolicy.EXPONENTIAL, 15, TimeUnit.MINUTES).build(),
+        )
+    }
+
+    /**
+     * Google Drive backup. UPDATE keeps the schedule's phase when only the settings change; the first
+     * run waits one period because turning it on already uploaded once.
+     */
+    fun setCloudBackup(on: Boolean, weekly: Boolean, wifiOnly: Boolean) {
+        if (!on) { wm.cancelUniqueWork("cloud-backup"); return }
+        val days = if (weekly) 7L else 1L
+        val constraints = Constraints.Builder()
+            .setRequiredNetworkType(if (wifiOnly) NetworkType.UNMETERED else NetworkType.CONNECTED)
+            .setRequiresBatteryNotLow(true)
+            .build()
+        wm.enqueueUniquePeriodicWork(
+            "cloud-backup", ExistingPeriodicWorkPolicy.UPDATE,
+            PeriodicWorkRequestBuilder<CloudBackupWorker>(days, TimeUnit.DAYS).setConstraints(constraints)
+                .setInitialDelay(days, TimeUnit.DAYS)
+                .setBackoffCriteria(BackoffPolicy.EXPONENTIAL, 30, TimeUnit.MINUTES).build(),
         )
     }
 

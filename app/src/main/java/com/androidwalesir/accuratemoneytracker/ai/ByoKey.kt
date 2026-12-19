@@ -1,9 +1,7 @@
 package com.androidwalesir.accuratemoneytracker.ai
 
 import android.content.Context
-import android.security.keystore.KeyGenParameterSpec
-import android.security.keystore.KeyProperties
-import android.util.Base64
+import com.androidwalesir.accuratemoneytracker.core.security.SecretBox
 import com.androidwalesir.accuratemoneytracker.data.prefs.UserPrefsRepository
 import dagger.hilt.android.qualifiers.ApplicationContext
 import kotlinx.coroutines.Dispatchers
@@ -22,11 +20,6 @@ import kotlinx.serialization.json.putJsonObject
 import java.io.IOException
 import java.net.HttpURLConnection
 import java.net.URL
-import java.security.KeyStore
-import javax.crypto.Cipher
-import javax.crypto.KeyGenerator
-import javax.crypto.SecretKey
-import javax.crypto.spec.GCMParameterSpec
 import javax.inject.Inject
 import javax.inject.Singleton
 
@@ -49,44 +42,11 @@ enum class CloudVendor(val defaultModel: String, val defaultUrl: String) {
  */
 @Singleton
 class AiKeyStore @Inject constructor(@ApplicationContext context: Context) {
-    private val prefs = context.getSharedPreferences("ai_secret", Context.MODE_PRIVATE)
-
-    private fun key(): SecretKey {
-        val ks = KeyStore.getInstance("AndroidKeyStore").apply { load(null) }
-        (ks.getKey(ALIAS, null) as? SecretKey)?.let { return it }
-        return KeyGenerator.getInstance(KeyProperties.KEY_ALGORITHM_AES, "AndroidKeyStore").apply {
-            init(
-                KeyGenParameterSpec.Builder(ALIAS, KeyProperties.PURPOSE_ENCRYPT or KeyProperties.PURPOSE_DECRYPT)
-                    .setBlockModes(KeyProperties.BLOCK_MODE_GCM)
-                    .setEncryptionPaddings(KeyProperties.ENCRYPTION_PADDING_NONE)
-                    .setKeySize(256)
-                    .build(),
-            )
-        }.generateKey()
-    }
-
-    fun save(apiKey: String) {
-        val cipher = Cipher.getInstance("AES/GCM/NoPadding").apply { init(Cipher.ENCRYPT_MODE, key()) }
-        val sealed = cipher.iv + cipher.doFinal(apiKey.trim().toByteArray())
-        prefs.edit().putString(ENTRY, Base64.encodeToString(sealed, Base64.NO_WRAP)).apply()
-    }
-
-    fun load(): String? = runCatching {
-        val sealed = Base64.decode(prefs.getString(ENTRY, null) ?: return null, Base64.NO_WRAP)
-        val cipher = Cipher.getInstance("AES/GCM/NoPadding").apply { init(Cipher.DECRYPT_MODE, key(), GCMParameterSpec(128, sealed, 0, 12)) }
-        String(cipher.doFinal(sealed, 12, sealed.size - 12))
-    }.getOrNull()
-
-    fun has(): Boolean = prefs.contains(ENTRY)
-
-    fun clear() {
-        prefs.edit().remove(ENTRY).apply()
-    }
-
-    private companion object {
-        const val ALIAS = "ai_api_key"
-        const val ENTRY = "key"
-    }
+    private val box = SecretBox(context, "ai_secret", "ai_api_key")
+    fun save(apiKey: String) = box.save(apiKey.trim())
+    fun load(): String? = box.load()
+    fun has(): Boolean = box.has()
+    fun clear() = box.clear()
 }
 
 /**

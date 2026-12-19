@@ -105,6 +105,7 @@ dependencies {
     implementation(libs.pdfbox.android)
     implementation(libs.litertlm.android)
     "playImplementation"(libs.mlkit.genai.prompt)
+    "playImplementation"(libs.play.services.auth)
 
     testImplementation(libs.junit)
     testImplementation(libs.androidx.work.testing)

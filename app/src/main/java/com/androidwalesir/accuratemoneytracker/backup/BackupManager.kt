@@ -71,10 +71,7 @@ class BackupManager @Inject constructor(
     private val clock: Clock,
 ) {
     suspend fun create(uri: Uri, password: CharArray) = withContext(Dispatchers.IO) {
-        val sdb = db.openHelper.readableDatabase
-        val tables = db.withTransaction { tableNames(sdb).associateWith { dump(sdb, it) } }
-        val archive = BackupArchive(BackupArchive.FORMAT, sdb.version, clock.millis(), tables, exportPrefs())
-        val bytes = BackupCrypto.encrypt(archive.toZip(), password)
+        val bytes = createBytes(password)
         try {
             context.contentResolver.openOutputStream(uri, "wt")?.use { it.write(bytes) } ?: throw IOException("No stream")
         } catch (e: Exception) {
@@ -84,14 +81,26 @@ class BackupManager @Inject constructor(
         prefs.markSetupDone(SetupItem.BACKUP)
     }
 
+    /** The encrypted archive in memory (for Google Drive). */
+    suspend fun createBytes(password: CharArray): ByteArray = withContext(Dispatchers.IO) {
+        val sdb = db.openHelper.readableDatabase
+        val tables = db.withTransaction { tableNames(sdb).associateWith { dump(sdb, it) } }
+        val archive = BackupArchive(BackupArchive.FORMAT, sdb.version, clock.millis(), tables, exportPrefs())
+        BackupCrypto.encrypt(archive.toZip(), password)
+    }
+
     /** Decrypts and validates without changing anything. */
-    suspend fun inspect(uri: Uri, password: CharArray): BackupInfo = withContext(Dispatchers.Default) {
-        val a = open(uri, password)
+    suspend fun inspect(uri: Uri, password: CharArray): BackupInfo = inspectBytes(read(uri), password)
+
+    suspend fun inspectBytes(bytes: ByteArray, password: CharArray): BackupInfo = withContext(Dispatchers.Default) {
+        val a = decode(bytes, password)
         BackupInfo(a.createdAt, a.tables["transactions"]?.rows?.size ?: 0, a.tables["accounts"]?.rows?.size ?: 0)
     }
 
-    suspend fun restore(uri: Uri, password: CharArray) = withContext(Dispatchers.IO) {
-        val archive = BackupMigrations.upgrade(open(uri, password), db.openHelper.readableDatabase.version)
+    suspend fun restore(uri: Uri, password: CharArray) = restoreBytes(read(uri), password)
+
+    suspend fun restoreBytes(bytes: ByteArray, password: CharArray) = withContext(Dispatchers.IO) {
+        val archive = BackupMigrations.upgrade(decode(bytes, password), db.openHelper.readableDatabase.version)
         try {
             db.withTransaction { replaceAll(db.openHelper.writableDatabase, archive) }
         } catch (e: BackupException) {
@@ -104,12 +113,13 @@ class BackupManager @Inject constructor(
         scheduler.refreshWidgets()
     }
 
-    private suspend fun open(uri: Uri, password: CharArray): BackupArchive {
-        val bytes = try {
-            withContext(Dispatchers.IO) { readLimited(uri) }
-        } catch (e: Exception) {
-            throw BackupException(BackupError.IO, e)
-        }
+    private suspend fun read(uri: Uri): ByteArray = try {
+        withContext(Dispatchers.IO) { readLimited(uri) }
+    } catch (e: Exception) {
+        throw BackupException(BackupError.IO, e)
+    }
+
+    private fun decode(bytes: ByteArray, password: CharArray): BackupArchive {
         val zip = try {
             BackupCrypto.decrypt(bytes, password)
         } catch (_: BackupCrypto.WrongPasswordException) {

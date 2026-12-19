@@ -11,7 +11,8 @@ The product spec is `theorder.md` and the approved Phase 0 plan is `PLAN.md`. Wo
 - Phase 4 (life features): done. Covers projects, lending/borrowing, habits, three Glance widgets, Reminders/Lending notification channels, app lock, hide amounts, block screenshots, and encrypted local backup/restore.
 - Phase 5 (auto-detection): done. Covers the message parser (per-bank rules + generic fallback), notification listener (both flavors), SMS receiver (`foss` only), the Review inbox, notification Add/Edit/Ignore, dedupe, and Detection settings. DB is now version 2.
 - Phase 6 (statement import + AI engine): done. Covers CSV/XLSX/PDF import (password PDFs) with bank templates, column mapping saved as templates, reconciliation, dedupe, preview and undoable batches; the AI engine (rules first, then Gemini Nano, a downloadable LiteRT-LM model, BYO key) behind the AI assistant screen. DB is now version 3.
-- Next is Phase 7.
+- Phase 7 (cloud backup, `play` only): done. Covers scheduled encrypted backups to the Google Drive app data folder (daily/weekly, Wi-Fi only option, 5 kept), Back up now, restore from a list of Drive backups, and a foss build without it. No DB change (still version 3).
+- All phases in `theorder.md` are done.
 
 ## Commands (Windows; use Git Bash or PowerShell)
 ```
@@ -116,6 +117,17 @@ The product spec is `theorder.md` and the approved Phase 0 plan is `PLAN.md`. Wo
 - R8: `app/proguard-rules.pro` has `-dontwarn com.gemalto.jp2.JP2Decoder` for PdfBox.
 - Test tags: `more_import`, `import_pick`, `import_password`, `import_column`, `import_mapping_next`, `import_row`, `import_confirm`, `import_undo`, `import_undo_now`, `import_ai`, `import_batch`, `import_done`, `import_reconciliation`, `setting_ai`, `ai_nano`, `ai_local`, `ai_model_<id>`, `ai_download_<id>`, `ai_test_<provider>`, `ai_key`, `ai_cloud_save`, `ai_cloud_accept`, `ai_cloud`, `ai_messages`, `report_summary`, `report_ai_summary`.
 
+## Phase 7 structure
+- `backup/CloudBackup.kt`: `DriveClient` (raw Drive REST v3: resumable upload, list/download/delete in `appDataFolder`, `about` for the email; base URL swappable for tests), `CloudRetention` (keep 5, file names), `CloudPassword` (`core/security/SecretBox`, prefs file `cloud_secret`), `CloudBackupRepository` (enable = one interactive upload first, then schedule; disable = cancel + clear password + revoke; 401 → clear token and retry once), `CloudBackupWorker`.
+- `backup/DriveAuthorizer` per flavor: `src/play` uses Play services `AuthorizationClient` with only the `drive.appdata` scope (no Google Sign-In); `src/foss` is a stub with `AVAILABLE = false`, and `CloudBackupSection` renders nothing.
+- `BackupManager` has byte-array variants (`createBytes`, `inspectBytes`, `restoreBytes`); the Uri versions wrap them.
+- `core/security/SecretBox`: one Keystore AES-GCM sealed string in its own SharedPreferences file. `AiKeyStore` uses it too (same file and alias as before).
+- Scheduling: `WorkScheduler.setCloudBackup` (unique periodic `cloud-backup`, UPDATE policy, initial delay of one period, battery not low, UNMETERED or CONNECTED). A failed run stores a `CloudError` name in `cloud_last_error`, which Settings shows.
+- Prefs `cloud_*` are device-only (`NOT_BACKED_UP`).
+- UI: `ui/feature/settings/CloudBackupSection.kt` under Settings → Backup. Consent uses `StartIntentSenderForResult` with the `PendingIntent` from `DriveToken.NeedsConsent`.
+- Drive only works after a Google Cloud project has the Drive API enabled, an OAuth consent screen, and an Android OAuth client for `com.androidwalesir.accuratemoneytracker` with the signing key's SHA-1 (debug and upload key). Without it, authorization fails and Settings shows "Couldn't sign in to Google".
+- Test tags: `cloud_toggle`, `cloud_error`, `cloud_frequency`, `cloud_wifi`, `cloud_now`, `cloud_restore`, `cloud_backup_item`. The backup password dialog now exposes `backup_password`/`backup_password_again` to UI Automator.
+
 ## Decisions log
 - Phase 1: all Phase 1–4 tables are created in Room v1. Phase 5 and 6 tables will arrive through migrations.
 - Phase 1: the account list-detail pane is deferred to Phase 2, when account detail has content (transactions).
@@ -161,3 +173,9 @@ The product spec is `theorder.md` and the approved Phase 0 plan is `PLAN.md`. Wo
 - Phase 6: LiteRT-LM adds ~10 MB native code per ABI (arm64-v8a, x86_64 only); ML Kit GenAI (play only) brings Google transport/telemetry libraries.
 - Phase 6: the Anthropic provider uses `claude-opus-5-5` by default with structured output and server-side fallback (`fallbacks: "default"`); Gemini defaults to `gemini-flash-latest`, OpenAI to `gpt-5-mini`. Untested against live APIs (no keys).
 - Phase 6: bank messages never go to a cloud provider; the message fallback runs only on-device and only when the rules saw something financial.
+- Phase 7: Drive is called over raw REST instead of the Google API client library (a large dependency); auth is `AuthorizationClient` with `drive.appdata` only.
+- Phase 7: scheduled backups need the password without the user, so it's sealed with a Keystore key on the device. It never leaves the device and isn't in backups; after a device transfer the user turns Drive backup off and on to set it again.
+- Phase 7: the Drive file is the same encrypted archive as a local backup (password-derived key), so Google can't read it and restore uses the same validation.
+- Phase 7: no failure notification; the last error shows in Settings. Access revoked in the Google account stops backups until the user reconnects.
+- Phase 7: restore from Drive is in Settings only, not in onboarding (same as local restore).
+- Phase 7: untested against a real Google account: the emulators have none, and the app has no OAuth client registered yet. Verified on the emulators: the consent screen launches, cancelling shows an error and saves nothing, and the foss build hides the section. The REST calls are tested against a local server.
