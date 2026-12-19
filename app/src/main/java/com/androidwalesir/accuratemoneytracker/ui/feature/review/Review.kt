@@ -1,5 +1,6 @@
 package com.androidwalesir.accuratemoneytracker.ui.feature.review
 
+import androidx.compose.material.icons.filled.Delete
 import androidx.compose.ui.res.pluralStringResource
 import com.androidwalesir.accuratemoneytracker.data.repo.TransactionRepository
 import com.androidwalesir.accuratemoneytracker.detection.AddResult
@@ -169,6 +170,11 @@ class ReviewViewModel @Inject constructor(
         repo.ignore(id)
         toasts.show(ToastKind.DELETED, R.string.toast_ignored, detail = repo.get(id)?.merchant, onUndo = { repo.reopen(id) })
     }
+    /** Removes handled items from the list (null = all); the transactions stay. */
+    fun forget(id: Long?) = viewModelScope.launch {
+        val undo = repo.forget(id?.let { setOf(it) })
+        toasts.show(ToastKind.DELETED, if (id == null) R.string.toast_handled_cleared else R.string.toast_handled_removed, onUndo = undo)
+    }
     fun separate(id: Long) = viewModelScope.launch { repo.separate(id) }
     fun reopen(id: Long) = viewModelScope.launch { repo.reopen(id) }
 }
@@ -202,7 +208,12 @@ fun ReviewScreen(onBack: () -> Unit, onEdit: (Long) -> Unit, onSettings: () -> U
             items(s.open, key = { it.id }) { d ->
                 ReviewCard(d, s, width, canAdd = vm.canQuickAdd(d), onAdd = { vm.add(d.id) }, onEdit = { onEdit(d.id) }, onIgnore = { vm.ignore(d.id) }, onFixWithAi = { onFixWithAi(d.id) }, onSeparate = { vm.separate(d.id) })
             }
-            if (s.handled.isNotEmpty()) item { LabeledDivider(stringResource(R.string.review_handled), width) }
+            if (s.handled.isNotEmpty()) item {
+                Column(width, horizontalAlignment = Alignment.End) {
+                    LabeledDivider(stringResource(R.string.review_handled))
+                    TextButton(onClick = { vm.forget(null) }, modifier = Modifier.padding(end = 16.dp).testTag("handled_clear")) { Text(stringResource(R.string.review_clear_handled)) }
+                }
+            }
             items(s.handled, key = { "h${it.id}" }) { d ->
                 ListItem(
                     modifier = width,
@@ -211,8 +222,13 @@ fun ReviewScreen(onBack: () -> Unit, onEdit: (Long) -> Unit, onSettings: () -> U
                         Text(stringResource(if (d.status == DetectionStatus.ACCEPTED) R.string.review_added else R.string.review_ignored))
                     },
                     trailingContent = {
-                        if (d.status == DetectionStatus.REJECTED) TextButton(onClick = { vm.reopen(d.id) }) { Text(stringResource(R.string.action_undo)) }
-                        else Text(amountOf(d), color = colorOf(d))
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            if (d.status == DetectionStatus.REJECTED) TextButton(onClick = { vm.reopen(d.id) }) { Text(stringResource(R.string.action_undo)) }
+                            else Text(amountOf(d), color = colorOf(d))
+                            IconButton(onClick = { vm.forget(d.id) }, modifier = Modifier.testTag("handled_delete")) {
+                                Icon(Icons.Filled.Delete, stringResource(R.string.review_remove_handled), tint = MaterialTheme.colorScheme.onSurfaceVariant)
+                            }
+                        }
                     },
                 )
             }

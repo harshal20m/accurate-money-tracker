@@ -1,5 +1,10 @@
 package com.androidwalesir.accuratemoneytracker.ui.feature.smartadd
 
+import androidx.compose.runtime.LaunchedEffect
+import kotlinx.coroutines.CompletableDeferred
+import com.androidwalesir.accuratemoneytracker.detection.ParseResult
+import com.androidwalesir.accuratemoneytracker.detection.MessageParser
+import com.androidwalesir.accuratemoneytracker.detection.MerchantNames
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
@@ -135,7 +140,12 @@ data class EntryDraft(
     val note: String?,
     /** The words it came from. */
     val source: String,
+    /** Only when fixing a detection. */
+    val merchant: String? = null,
 )
+
+/** A bank message shown above the entry it was read from. */
+data class SourceMessage(val sender: String?, val text: String)
 
 data class SmartRefs(
     val accounts: List<AccountEntity> = emptyList(),
@@ -156,12 +166,18 @@ data class SmartUi(
     val detection: DetectedTransactionEntity? = null,
     /** Drafts (by key) for which the same amount is already recorded that day. */
     val twins: Set<Long> = emptySet(),
+    /** Fixing: the messages about this payment; empty when they came in before texts were kept. */
+    val messages: List<SourceMessage> = emptyList(),
+    val readingMessage: Boolean = false,
+    /** Who filled the gaps in the message reading: null = the rules alone. */
+    val messageReadBy: AiProviderId? = null,
 )
 
 /**
  * "Tell AI": the user describes one or many entries in words; the rules (then the AI engine, if set up) turn them
  * into drafts; anything missing is asked on each draft; nothing is written until the user confirms the summary.
- * With a detection id it corrects one detected transaction from the user's description of what's wrong.
+ * With a detection id it first reads the bank message again and fills the entry from it, then the user can
+ * say in words what is still wrong.
  */
 @HiltViewModel
 class SmartAddViewModel @Inject constructor(
@@ -186,6 +202,10 @@ class SmartAddViewModel @Inject constructor(
     private val _ui = MutableStateFlow(SmartUi())
     val ui = _ui.asStateFlow()
 
+    /** The decimal separator the user sees ("349,50"); amounts are written with it, so the screen supplies it first. */
+    private val separator = CompletableDeferred<Char>()
+    fun setSeparator(sep: Char) { separator.complete(sep) }
+
     init {
         viewModelScope.launch { _ui.update { it.copy(aiAvailable = ai.isAvailable()) } }
         if (detectionId > 0) viewModelScope.launch {
@@ -196,16 +216,70 @@ class SmartAddViewModel @Inject constructor(
             val draft = EntryDraft(
                 key = nextKey++,
                 type = if (d.type == TransactionType.INCOME) TransactionType.INCOME else TransactionType.EXPENSE,
-                amountText = Money(d.amountMinor, currency).toMajor().stripTrailingZeros().toPlainString(),
+                amountText = amountText(Money(d.amountMinor, currency).toMajor(), separator.await()),
                 date = Instant.ofEpochMilli(d.receivedAt).atZone(zone).toLocalDate(),
                 dateAssumed = false,
                 categoryId = d.categoryId,
                 accountId = d.accountId ?: r.accounts.singleOrNull { it.currency == d.currency }?.id,
                 accountAssumed = d.accountId == null,
                 note = null,
-                source = d.merchant.orEmpty(),
+                source = "",
+                merchant = d.merchant,
             )
             _ui.update { it.copy(detection = d, drafts = listOf(draft)) }
+            readMessages(d, draft)
+        }
+    }
+
+    /**
+     * Reads the message(s) again: the rules first (they may have improved since it came in), then an
+     * on-device model for what they missed. A bank message never goes to a cloud provider.
+     */
+    private suspend fun readMessages(d: DetectedTransactionEntity, draft: EntryDraft) {
+        val messages = detections.messagesOf(d.id)
+        if (messages.isEmpty()) return
+        _ui.update { it.copy(messages = messages.map { m -> SourceMessage(m.sender, m.rawText.orEmpty()) }, readingMessage = true) }
+        val r = refs.value
+        val parsed = messages.mapNotNull { (MessageParser.parse(it.rawText.orEmpty(), it.sender, r.base) as? ParseResult.Transaction)?.parsed }
+            .sortedByDescending { it.confidence }
+        val best = parsed.firstOrNull()
+        var merchant = parsed.firstNotNullOfOrNull { it.merchant }
+        var last4 = parsed.firstNotNullOfOrNull { it.last4 }
+        var income = best?.let { it.type == TransactionType.INCOME }
+        var amount = best?.amount?.toMajor()
+        var currency = best?.amount?.currency?.code
+        var readBy: AiProviderId? = null
+        if ((best == null || merchant == null || last4 == null) && ai.isAvailable(onDeviceOnly = true)) {
+            val answer = ai.run(AiTasks.message(messages.first().rawText.orEmpty()), onDeviceOnly = true)
+            answer?.value?.value?.let { g ->
+                readBy = answer.provider
+                merchant = merchant ?: g.merchant?.let(MerchantNames::tidy)
+                last4 = last4 ?: g.last4
+                if (best == null) { income = !g.debit; amount = g.amount; currency = g.currency ?: d.currency }
+            }
+        }
+        val type = when (income) { true -> TransactionType.INCOME; false -> TransactionType.EXPENSE; null -> draft.type }
+        val account = detections.matchAccount(r.accounts, last4, currency ?: d.currency)?.id
+        val shop = merchant ?: draft.merchant
+        val category = shop?.let { name ->
+            fits(txRepo.suggestCategory(name), type) ?: fits(QuickEntryParser.parse(name, draft.date, catItems(emptyMap()), emptyList()).categoryId, type)
+        }
+        val read = amount?.let { amountText(it, separator.await()) }
+        _ui.update { s ->
+            s.copy(
+                readingMessage = false, messageReadBy = readBy,
+                // Leave alone whatever the user has already changed while the model was reading.
+                drafts = s.drafts.map { cur ->
+                    if (cur.key != draft.key) cur else cur.copy(
+                        type = if (cur.type == draft.type) type else cur.type,
+                        amountText = if (cur.amountText == draft.amountText) read ?: cur.amountText else cur.amountText,
+                        merchant = if (cur.merchant == draft.merchant) shop else cur.merchant,
+                        accountId = if (cur.accountId == draft.accountId) account ?: cur.accountId else cur.accountId,
+                        accountAssumed = if (cur.accountId == draft.accountId && account != null) false else cur.accountAssumed,
+                        categoryId = if (cur.categoryId == draft.categoryId) fits(draft.categoryId, type) ?: category else cur.categoryId,
+                    )
+                },
+            )
         }
     }
 
@@ -285,6 +359,8 @@ class SmartAddViewModel @Inject constructor(
     private val incomeWords = setOf("income", "refund", "refunded", "credit", "credited", "received", "cashback", "salary")
     private val expenseWords = setOf("expense", "spent", "paid", "debit", "debited", "purchase", "bought")
 
+    private val SHOP_IS = Regex("(?i)\\b(?:merchant|shop|store|payee|name)\\s*(?:name\\s*)?(?:is|was|should be|=|:)\\s*([^,;\\n]+)")
+
     private suspend fun correct(text: String, names: Map<Long, String>, sep: Char) {
         val current = _ui.value.drafts.firstOrNull() ?: return run { _ui.update { it.copy(working = false) } }
         val r = refs.value
@@ -322,8 +398,11 @@ class SmartAddViewModel @Inject constructor(
                 note = c.note
             }
         }
+        // "merchant is Sharma Store"
+        val merchant = SHOP_IS.find(text)?.groupValues?.get(1)?.trim()?.takeIf { it.length >= 2 }
         val fixed = current.copy(
             type = type,
+            merchant = merchant ?: current.merchant,
             amountText = amount?.let { amountText(it, sep) } ?: current.amountText,
             categoryId = fits(categoryId, type) ?: fits(current.categoryId, type),
             accountId = accountId ?: current.accountId,
@@ -381,7 +460,7 @@ class SmartAddViewModel @Inject constructor(
             val input = TransactionInput(
                 type = d.type, amount = amount, accountId = d.accountId ?: return,
                 categoryId = d.categoryId, note = d.note?.ifBlank { null },
-                merchant = det?.merchant, paymentMode = det?.paymentMode,
+                merchant = if (det != null) d.merchant?.trim()?.ifEmpty { null } else null, paymentMode = det?.paymentMode,
                 date = d.date, source = det?.source ?: TransactionSource.MANUAL,
             )
             when (val b = TransactionBuilder.build(input, r.base ?: amount.currency, zone, now)) {
@@ -420,6 +499,7 @@ fun SmartAddScreen(onBack: () -> Unit, onAiSettings: () -> Unit, vm: SmartAddVie
     val res = LocalResources.current
     val f = LocalFormatting.current
     val sep = f.money.decimalSeparator
+    LaunchedEffect(sep) { vm.setSeparator(sep) }
     val names = remember(refs.categories) { refs.categories.associate { it.id to categoryName(it, res) } }
     val fixing = s.detection != null
     var confirm by rememberSaveable { mutableStateOf(false) }
@@ -465,9 +545,12 @@ fun SmartAddScreen(onBack: () -> Unit, onAiSettings: () -> Unit, vm: SmartAddVie
                     }
                 }
             }
-            if (s.savedIds.isEmpty()) item {
+            // Fixing starts from the message; the user's own words come after the entry, for what is still wrong.
+            if (s.savedIds.isEmpty() && fixing) item { MessageCard(s, width.padding(top = 8.dp)) }
+            val askInWords: @Composable () -> Unit = {
                 GroupCard(width.padding(top = 8.dp)) {
                     Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                        if (fixing) Text(stringResource(R.string.smart_fix_still_wrong), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
                         Text(
                             stringResource(if (fixing) R.string.smart_fix_intro else R.string.smart_intro),
                             style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant,
@@ -505,6 +588,7 @@ fun SmartAddScreen(onBack: () -> Unit, onAiSettings: () -> Unit, vm: SmartAddVie
                     }
                 }
             }
+            if (s.savedIds.isEmpty() && !fixing) item { askInWords() }
             if (s.savedIds.isEmpty() && s.drafts.isNotEmpty()) item {
                 LabeledDivider(
                     if (fixing) stringResource(R.string.smart_fix_entry) else pluralStringResource(R.plurals.smart_entries, s.drafts.size, s.drafts.size),
@@ -514,6 +598,7 @@ fun SmartAddScreen(onBack: () -> Unit, onAiSettings: () -> Unit, vm: SmartAddVie
             if (s.savedIds.isEmpty()) items(s.drafts, key = { it.key }) { d ->
                 DraftCard(d, refs, names, vm, sep, canRemove = !fixing, modifier = width.animateItem())
             }
+            if (s.savedIds.isEmpty() && fixing) item { askInWords() }
             if (s.savedIds.isEmpty() && s.understood && !fixing) item {
                 TextButton(onClick = vm::addBlank, modifier = width.padding(horizontal = 16.dp)) { Text("＋ " + stringResource(R.string.smart_add_blank)) }
             }
@@ -523,6 +608,37 @@ fun SmartAddScreen(onBack: () -> Unit, onAiSettings: () -> Unit, vm: SmartAddVie
 
     if (confirm) {
         ConfirmDialog(s.drafts, s.twins, refs, names, vm, sep, onSave = { confirm = false; vm.save(sep) }, onDismiss = { confirm = false })
+    }
+}
+
+/** The bank message(s) the entry was read from, word for word. */
+@Composable
+private fun MessageCard(s: SmartUi, modifier: Modifier) {
+    GroupCard(modifier) {
+        Column(Modifier.padding(16.dp).testTag("smart_message"), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            Text("📨  " + stringResource(R.string.smart_message_title), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
+            if (s.messages.isEmpty()) Text(
+                stringResource(R.string.smart_message_missing), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+            s.messages.forEach { m ->
+                Surface(
+                    shape = androidx.compose.foundation.shape.RoundedCornerShape(topStart = 6.dp, topEnd = 20.dp, bottomStart = 20.dp, bottomEnd = 20.dp),
+                    color = MaterialTheme.colorScheme.secondaryContainer, modifier = Modifier.fillMaxWidth(),
+                ) {
+                    Column(Modifier.padding(12.dp)) {
+                        if (!m.sender.isNullOrBlank()) Text(m.sender, style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.SemiBold)
+                        androidx.compose.foundation.text.selection.SelectionContainer { Text(m.text, style = MaterialTheme.typography.bodyMedium) }
+                    }
+                }
+            }
+            if (s.readingMessage) Row(verticalAlignment = Alignment.CenterVertically) {
+                CircularProgressIndicator(Modifier.size(18.dp), strokeWidth = 2.dp)
+                Text(stringResource(R.string.smart_reading), Modifier.padding(start = 12.dp), style = MaterialTheme.typography.bodySmall)
+            } else if (s.messages.isNotEmpty()) Text(
+                s.messageReadBy?.let { stringResource(R.string.smart_message_read_ai, stringResource(it.labelRes())) } ?: stringResource(R.string.smart_message_read_rules),
+                style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+        }
     }
 }
 
@@ -559,6 +675,11 @@ private fun DraftCard(
             if (d.source.isNotBlank()) Text(
                 "“${d.source}”", style = MaterialTheme.typography.bodySmall, fontStyle = FontStyle.Italic,
                 color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 2, overflow = TextOverflow.Ellipsis,
+            )
+            if (d.merchant != null || !canRemove) OutlinedTextField(
+                value = d.merchant.orEmpty(), onValueChange = { v -> vm.edit(d.key) { it.copy(merchant = v) } },
+                label = { Text(stringResource(R.string.tx_merchant)) }, singleLine = true,
+                modifier = Modifier.fillMaxWidth().testTag("smart_merchant"),
             )
             OutlinedTextField(
                 value = d.amountText,

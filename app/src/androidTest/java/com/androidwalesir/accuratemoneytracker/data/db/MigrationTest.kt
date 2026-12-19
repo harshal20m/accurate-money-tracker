@@ -57,17 +57,17 @@ class MigrationTest {
         }
     }
 
-    /** v3 → v4: waiting detections survive, with the new columns empty. */
-    @Test fun migrate3To4KeepsDetections() {
+    /** v3 → v5: waiting detections survive, with the new columns empty. */
+    @Test fun migrate3To5KeepsDetections() {
         helper.createDatabase(NAME, 3).use { db ->
             db.execSQL(
                 "INSERT INTO detected_transactions (source, textHash, type, amountMinor, currency, confidence, status, receivedAt, zoneId, localDate) " +
                     "VALUES ('SMS', 'abc', 'EXPENSE', 100, 'INR', 90, 'PENDING', 0, 'UTC', 20261219)"
             )
         }
-        helper.runMigrationsAndValidate(NAME, 4, true, Migrations.MIGRATION_3_4).use { db ->
-            db.query("SELECT status, refNo, mergedInto FROM detected_transactions").use { c ->
-                check(c.moveToFirst() && c.getString(0) == "PENDING" && c.isNull(1) && c.isNull(2))
+        helper.runMigrationsAndValidate(NAME, 5, true, Migrations.MIGRATION_3_4, Migrations.MIGRATION_4_5).use { db ->
+            db.query("SELECT status, refNo, mergedInto, rawText FROM detected_transactions").use { c ->
+                check(c.moveToFirst() && c.getString(0) == "PENDING" && c.isNull(1) && c.isNull(2) && c.isNull(3))
             }
         }
     }

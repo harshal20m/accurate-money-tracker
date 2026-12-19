@@ -1,5 +1,6 @@
 package com.androidwalesir.accuratemoneytracker.ui.feature.projects
 
+import androidx.compose.foundation.layout.width
 import com.androidwalesir.accuratemoneytracker.ui.navigation.LocalNavBarSpace
 import com.androidwalesir.accuratemoneytracker.ui.components.ToastCenter
 import androidx.activity.compose.rememberLauncherForActivityResult
@@ -329,7 +330,7 @@ fun ProjectEditScreen(onBack: () -> Unit, onSaved: (Long, Boolean) -> Unit, vm: 
             verticalArrangement = Arrangement.spacedBy(8.dp),
         ) {
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
-                EmojiField(s.icon, { v -> vm.update { it.copy(icon = v) } })
+                EmojiField(s.icon, { v -> vm.update { it.copy(icon = v) } }, Modifier.width(88.dp), stringResource(R.string.field_icon_short))
                 OutlinedTextField(
                     value = s.name,
                     onValueChange = { v -> vm.update { it.copy(name = v) } },

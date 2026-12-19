@@ -12,7 +12,7 @@ import com.androidwalesir.accuratemoneytracker.data.db.entity.*
  * [Migrations] and a MigrationTestHelper test. Never use fallbackToDestructiveMigration.
  */
 @Database(
-    version = 4,
+    version = 5,
     exportSchema = true,
     entities = [
         AccountEntity::class, CategoryEntity::class, ProjectEntity::class, RecurringRuleEntity::class,

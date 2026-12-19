@@ -48,7 +48,7 @@ internal object SamePayment {
             val digitsFit = all(item).all { it.last4 == null || new.last4 == null || sameDigits(it.last4, new.last4) }
             // One message may name the debit card and the other the account behind it.
             val cardAndAccount = gap(item) <= CARD_WINDOW_MS && all(item).none { channel(it) == channel(new) } && all(item).all { sameBank(it, new) }
-            item.status != DetectionStatus.REJECTED && (digitsFit || cardAndAccount)
+            item.status != DetectionStatus.REJECTED && item.status != DetectionStatus.REMOVED && (digitsFit || cardAndAccount)
         }
         return if (alike) Match.Maybe else Match.None
     }

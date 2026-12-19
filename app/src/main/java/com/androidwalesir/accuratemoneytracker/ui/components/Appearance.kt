@@ -52,11 +52,11 @@ fun ColorPicker(selected: Int, onSelect: (Int) -> Unit, modifier: Modifier = Mod
 
 /** Text field that keeps only the first emoji/grapheme typed. */
 @Composable
-fun EmojiField(value: String, onValueChange: (String) -> Unit, modifier: Modifier = Modifier) {
+fun EmojiField(value: String, onValueChange: (String) -> Unit, modifier: Modifier = Modifier, label: String = stringResource(R.string.field_icon)) {
     OutlinedTextField(
         value = value,
         onValueChange = { onValueChange(lastGrapheme(it)) },
-        label = { Text(stringResource(R.string.field_icon)) },
+        label = { Text(label, maxLines = 1) },
         singleLine = true,
         textStyle = MaterialTheme.typography.headlineSmall,
         modifier = modifier,

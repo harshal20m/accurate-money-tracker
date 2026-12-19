@@ -1,5 +1,6 @@
 package com.androidwalesir.accuratemoneytracker.importer
 
+import com.androidwalesir.accuratemoneytracker.detection.MerchantNames
 import android.content.Context
 import android.net.Uri
 import android.provider.OpenableColumns
@@ -181,7 +182,7 @@ class ImportRepository @Inject constructor(
         val dupes = ImportDedupe.duplicates(rows.map { it.first.date to it.second }, existing)
         val cats = categories()
         return rows.mapIndexed { i, (r, minor) ->
-            val merchant = MerchantCleaner.clean(r.description)
+            val merchant = MerchantCleaner.clean(r.description).let { MerchantNames.tidy(it) ?: it }
             ImportRow(
                 index = i, date = r.date, description = r.description, merchant = merchant, amountMinor = minor,
                 categoryId = categoryFor(merchant, minor > 0, cats), include = i !in dupes, duplicate = i in dupes,

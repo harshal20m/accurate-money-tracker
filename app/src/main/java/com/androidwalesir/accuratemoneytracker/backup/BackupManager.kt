@@ -162,8 +162,10 @@ class BackupManager @Inject constructor(
     private fun dump(sdb: SupportSQLiteDatabase, table: String): TableDump =
         sdb.query("SELECT * FROM `$table`").use { c ->
             val cols = c.columnNames.toList()
+            // Bank message texts stay on the phone.
+            val private = if (table == "detected_transactions") cols.indexOf("rawText") else -1
             val rows = buildList {
-                while (c.moveToNext()) add(cols.indices.map { i -> value(c, i) })
+                while (c.moveToNext()) add(cols.indices.map { i -> if (i == private) JsonNull else value(c, i) })
             }
             TableDump(cols, rows)
         }
@@ -278,7 +280,7 @@ class BackupManager @Inject constructor(
  */
 object BackupMigrations {
     // 1 → 2 only added detected_transactions, 2 → 3 import_batches and import_templates: an older archive
-    // simply has no rows for them. 3 → 4 only added nullable columns to detected_transactions.
+    // simply has no rows for them. 3 → 5 only added nullable columns to detected_transactions.
     private val steps: Map<Int, (BackupArchive) -> BackupArchive> = emptyMap()
 
     fun upgrade(a: BackupArchive, to: Int): BackupArchive {

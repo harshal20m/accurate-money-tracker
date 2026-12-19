@@ -60,8 +60,18 @@ interface DetectionDao {
     @Query("UPDATE detected_transactions SET status = 'DUPLICATE', duplicateOfTxId = :txId WHERE id = :id")
     suspend fun markDuplicate(id: Long, txId: Long)
 
+    @Query("SELECT * FROM detected_transactions WHERE status IN ('ACCEPTED', 'REJECTED')")
+    suspend fun handled(): List<DetectedTransactionEntity>
+
+    /** Forgets message texts that aren't needed any more: the item (or the one it was merged into) is handled. */
+    @Query(
+        """UPDATE detected_transactions SET rawText = NULL WHERE rawText IS NOT NULL AND handledAt < :before
+           AND (status != 'MERGED' OR mergedInto NOT IN (SELECT id FROM detected_transactions WHERE status IN ('PENDING', 'DUPLICATE')))"""
+    )
+    suspend fun wipeTexts(before: Long)
+
     /** Housekeeping: handled items are kept a while for "Recently handled", then dropped. */
-    @Query("DELETE FROM detected_transactions WHERE status IN ('ACCEPTED', 'REJECTED', 'MERGED') AND handledAt < :before")
+    @Query("DELETE FROM detected_transactions WHERE status IN ('ACCEPTED', 'REJECTED', 'MERGED', 'REMOVED') AND handledAt < :before")
     suspend fun deleteHandledBefore(before: Long)
 
 }

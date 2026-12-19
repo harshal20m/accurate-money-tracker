@@ -663,7 +663,7 @@
     <string name="smart_title">Tell AI</string>
     <string name="smart_fix_title">Fix with AI</string>
     <string name="smart_intro">Write what you spent or received, as many entries as you like. Nothing is saved until you check every entry and confirm.</string>
-    <string name="smart_fix_intro">Say what\'s wrong with this entry in your own words. You check the result before anything is saved.</string>
+    <string name="smart_fix_intro">Say it in your own words and the entry above is corrected. Nothing is saved until you confirm.</string>
     <string name="smart_hint">e.g. coffee 120, lunch 350 with Raj on card, uber 240 yesterday, got salary 50000</string>
     <string name="smart_fix_hint">e.g. it was a refund, category is travel, 450 not 540</string>
     <string name="smart_understand">Understand</string>
@@ -750,6 +750,16 @@
     <string name="anim_system_note">If animations are turned off in your phone\'s accessibility settings, the app follows that.</string>
     <plurals name="review_merged"><item quantity="one">%d more message about this payment</item><item quantity="other">%d more messages about this payment</item></plurals>
     <string name="review_separate">Separate</string>
+    <string name="smart_fix_still_wrong">Still something wrong?</string>
+    <string name="smart_message_title">The message</string>
+    <string name="smart_message_missing">This message came in before the app kept message texts, so only the details below are known.</string>
+    <string name="smart_message_read_rules">Filled in below from this message. Please check it.</string>
+    <string name="smart_message_read_ai">Filled in below from this message, with help from %1$s. Please check it.</string>
+    <string name="field_icon_short">Icon</string>
+    <string name="review_clear_handled">Clear all</string>
+    <string name="review_remove_handled">Remove from this list</string>
+    <string name="toast_handled_removed">Removed from the list</string>
+    <string name="toast_handled_cleared">List cleared</string>
     <plurals name="backup_transactions"><item quantity="one">%d entry</item><item quantity="other">%d entries</item></plurals>
     <plurals name="backup_accounts"><item quantity="one">%d account</item><item quantity="other">%d accounts</item></plurals>
 
@@ -779,7 +789,7 @@
     <string name="detect_explain_title">How it works</string>
     <string name="detect_explain_1">When your bank or payment app sends an alert, the app reads the amount, the account and where you paid, and suggests a transaction.</string>
     <string name="detect_explain_2">Nothing is added until you tap Add. One-time passwords, offers and failed payments are skipped.</string>
-    <string name="detect_explain_3">Everything happens on this phone. Messages are never uploaded and their text isn\'t stored, only the amount and details you see.</string>
+    <string name="detect_explain_3">Everything happens on this phone. Messages are never uploaded. The text is kept only while an entry waits for you, and deleted within about a day after you add or ignore it.</string>
     <string name="detect_enable">Detect transactions</string>
     <string name="detect_enable_hint">Suggest entries from bank and payment alerts</string>
     <string name="detect_turn_on">Turn on detection</string>

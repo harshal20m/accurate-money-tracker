@@ -312,6 +312,11 @@ data class DetectedTransactionEntity(
     val refNo: String? = null,
     /** For MERGED: the item this message reports again (an app's alert about a payment the SMS already told). */
     val mergedInto: Long? = null,
+    /**
+     * The message itself, so "Fix with AI" can read it again. Kept only while the item waits (wiped within
+     * a day of adding or ignoring it), never in backups, never sent to a cloud provider.
+     */
+    val rawText: String? = null,
 )
 
 /**

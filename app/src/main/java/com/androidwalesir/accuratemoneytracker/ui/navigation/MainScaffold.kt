@@ -220,6 +220,9 @@ fun MainScaffold(prefs: UserPrefs, launch: LaunchEvent? = null) {
                     exitTransition = { transitions.exit(forward(initialState.destination, targetState.destination)) },
                     popEnterTransition = { transitions.enter(forward = false) },
                     popExitTransition = { transitions.exit(forward = false) },
+                    // The back gesture (Android 14+) has its own pair, with library defaults unless set.
+                    predictivePopEnterTransition = { transitions.enter(forward = false) },
+                    predictivePopExitTransition = { transitions.exit(forward = false) },
                 ) {
                     composable<CalendarRoute> {
                         HomeScreen(

@@ -52,7 +52,7 @@ interface DetectionNotifier {
 
 /**
  * Turns bank messages into review items and review items into transactions. Everything happens on the
- * device; the message text is parsed and hashed, never stored. Nothing becomes a transaction until the
+ * device; the message text is kept only while its item waits for the user (see [cleanUp]). Nothing becomes a transaction until the
  * user taps Add (here, in the inbox or on the notification) or saves it from the add sheet.
  */
 @Singleton
@@ -120,6 +120,7 @@ class DetectionRepository @Inject constructor(
             categoryId = category, projectId = project, confidence = parsed.confidence,
             status = if (duplicateOf != null) DetectionStatus.DUPLICATE else DetectionStatus.PENDING,
             duplicateOfTxId = duplicateOf, receivedAt = receivedAt, zoneId = zone.id, localDate = day, refNo = parsed.refNo,
+            rawText = text.take(MAX_TEXT),
         )
         val near = dao.near(item.amountMinor, item.currency, type == TransactionType.INCOME, receivedAt - REF_WINDOW_MS, receivedAt + REF_WINDOW_MS)
         val reports = if (near.isEmpty()) emptyMap() else dao.mergedInto(near.map { it.id }).groupBy { it.mergedInto }
@@ -236,7 +237,34 @@ class DetectionRepository @Inject constructor(
     /** Undo an Ignore: back to the inbox. */
     suspend fun reopen(id: Long) = dao.setStatus(id, DetectionStatus.PENDING, null, null)
 
-    suspend fun cleanUp() = dao.deleteHandledBefore(clock.millis() - KEEP_HANDLED_MS)
+    /** Daily: drops old handled items, and the message texts of those handled over a day ago. */
+    suspend fun cleanUp() {
+        dao.deleteHandledBefore(clock.millis() - KEEP_HANDLED_MS)
+        dao.wipeTexts(clock.millis() - KEEP_TEXT_MS)
+    }
+
+    /** Every message about this payment, the first one first. */
+    suspend fun messagesOf(id: Long): List<DetectedTransactionEntity> =
+        (listOfNotNull(dao.get(id)) + dao.mergedInto(listOf(id))).filter { !it.rawText.isNullOrBlank() }
+
+    /**
+     * The user removed handled items from the list ([ids] null = all of them). What the messages said is
+     * wiped; the amount, time and hash stay (hidden) until the normal clean-up, so a repeated alert
+     * doesn't bring the payment back. The transaction itself isn't touched. Returns the undo.
+     */
+    suspend fun forget(ids: Set<Long>? = null): suspend () -> Unit {
+        val items = dao.handled().filter { ids == null || it.id in ids }
+        val all = items + dao.mergedInto(items.map { it.id })
+        all.forEach {
+            dao.update(
+                it.copy(
+                    status = if (it.status == DetectionStatus.MERGED) it.status else DetectionStatus.REMOVED,
+                    merchant = null, rawText = null, last4 = null, accountId = null, toAccountId = null, categoryId = null, projectId = null,
+                ),
+            )
+        }
+        return { all.forEach { dao.update(it) } }
+    }
 
     // ---- matching ----
 
@@ -270,6 +298,8 @@ class DetectionRepository @Inject constructor(
         const val DUPLICATE_WINDOW_MS = 2 * 60 * 60 * 1000L
         /** Messages with the same reference number are about one payment even when one comes a day late. */
         const val REF_WINDOW_MS = 48 * 60 * 60 * 1000L
+        const val KEEP_TEXT_MS = 24L * 60 * 60 * 1000
+        const val MAX_TEXT = 1_000
         const val KEEP_HANDLED_MS = 30L * 24 * 60 * 60 * 1000
     }
 }

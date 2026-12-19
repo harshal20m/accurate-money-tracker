@@ -62,7 +62,7 @@ object MessageParser {
                     type = tpl.type,
                     amount = amount,
                     last4 = m.named("acct")?.takeLast(4) ?: findLast4(t),
-                    merchant = m.named("mer")?.let(::cleanMerchant),
+                    merchant = m.named("mer")?.let(::cleanMerchant) ?: findMerchant(t, tpl.type),
                     paymentMode = paymentMode(lower),
                     atmWithdrawal = tpl.type == TransactionType.EXPENSE && ATM.containsMatchIn(lower),
                     bankId = bank.id,
@@ -182,6 +182,8 @@ object MessageParser {
     internal fun findRef(t: String): String? = REF.find(t)?.groupValues?.drop(1)?.firstOrNull { it.isNotEmpty() }
 
     internal fun findMerchant(t: String, type: TransactionType): String? {
+        TITLE_SHOP.find(t)?.groupValues?.get(1)?.takeIf { type == TransactionType.EXPENSE && !NOT_A_SHOP.containsMatchIn(it) }
+            ?.let(::cleanMerchant)?.let { return it }
         val patterns = if (type == TransactionType.INCOME) INCOME_MERCHANT else EXPENSE_MERCHANT
         for (p in patterns) {
             val m = p.find(t) ?: continue
@@ -196,7 +198,7 @@ object MessageParser {
         s = s.replace(Regex("\\s+"), " ").replace(Regex("\\s+\\+?\\d{6,}$"), "").take(40).trim()
         if (s.length < 2 || s.none(Char::isLetter)) return null
         if (s.lowercase() in NOT_MERCHANTS || s.lowercase().startsWith("your ") || s.lowercase().startsWith("a/c")) return null
-        return s
+        return MerchantNames.tidy(s)
     }
 
     private fun paymentMode(lower: String): String? = when {
@@ -285,7 +287,15 @@ object MessageParser {
     private val MASKED = Regex("(?:[xX*•]{2,})(\\d{4})\\b")
 
     private const val STOP = "(?=\\s+(?:on|via|for|using|with|ref|txn|avl|from|at|upi|by|dated|received|credited|debited|spent|paid|was|is|has|\\d{1,2}[-/])\\b|[,;(]|\\.(?:\\s|$)|\\s+-|$)"
+    /** "SWIGGY. You paid ₹450": payment apps put the shop in the title. "Airtel: We have received your payment". */
+    private val TITLE_SHOP = Regex("^([A-Za-z][A-Za-z0-9 &'\\-]{1,40}?)\\s*[.:!]\\s+(?i:you(?:'ve)? (?:paid|sent)|paid|we(?: have|'ve)? received your)\\b")
+    private val NOT_A_SHOP = Regex("(?i)\\b(bank|payments?|paid|sent|money|alert|transactions?|upi|debit(ed)?|credit(ed)?|success(ful)?|google pay|gpay|phonepe|paytm|bhim|cred|dear|update|info)\\b")
+    private const val AMT_NEXT = "(?=\\s+(?i:rs\\.?|inr|₹|\\$|€|£)\\s?[0-9])"
     private val EXPENSE_MERCHANT = listOf(
+        // "to VPA 98765@ybl SHARMA STORE on" / "(SHARMA STORE)": the name beats the handle.
+        Regex("(?i)\\bto\\s+(?:vpa\\s+)?[A-Za-z0-9._\\-]+@[A-Za-z]+(?![A-Za-z])\\s*\\(?\\s*(?!on\\b|via\\b|ref|upi|not\\b|if\\b|from\\b|dated\\b|avl)([A-Za-z][A-Za-z0-9 &'.\\-]{2,40}?)(?=\\)|$STOP)"),
+        Regex("(?i)\\bupi/(?:p2[am]|dr|cr)/\\d+/([A-Za-z][A-Za-z0-9 &'.\\-]{1,40})"),
+        Regex("\\b(?i:paid|sent)\\s+(?!(?i:you|to|for|via|from|by|using|on|at)\\b)([A-Za-z][A-Za-z0-9 &'.]{1,40}?)$AMT_NEXT"),
         Regex("(?i)\\b(?:at|@)\\s+([A-Za-z][A-Za-z0-9 &'._*\\-/]{1,40}?)$STOP"),
         Regex("(?i)\\bto\\s+(?:vpa\\s+)?([A-Za-z0-9._\\-]+@[A-Za-z]+)"),
         Regex("(?i)\\b(?:paid to|sent to|transferred to|towards|to)\\s+([A-Za-z][A-Za-z0-9 &'.\\-]{1,40}?)$STOP"),
@@ -294,6 +304,9 @@ object MessageParser {
         Regex("(?i)\\binfo:?\\s*([A-Za-z][A-Za-z0-9 &'._*\\-/]{1,40}?)(?=[.;]|$)"),
     )
     private val INCOME_MERCHANT = listOf(
+        Regex("(?:^|[.:!]\\s+)([A-Za-z][A-Za-z &']{1,40}?)\\s+(?i:(?:has )?(?:paid|sent|transferred))\\s+(?i:(?:(?:rs\\.?|inr|₹|\\$|€|£)?\\s?[0-9][0-9,.]*\\s+)?(?:to )?you)\\b"),
+        Regex("(?i)\\bfrom\\s+(?:vpa\\s+)?[A-Za-z0-9._\\-]+@[A-Za-z]+(?![A-Za-z])\\s*\\(?\\s*(?!on\\b|via\\b|ref|upi|avl)([A-Za-z][A-Za-z0-9 &'.\\-]{2,40}?)(?=\\)|$STOP)"),
+        Regex("(?i)\\bupi/(?:p2[am]|dr|cr)/\\d+/([A-Za-z][A-Za-z0-9 &'.\\-]{1,40})"),
         Regex("(?i)\\bfrom\\s+(?:vpa\\s+)?([A-Za-z0-9._\\-]+@[A-Za-z]+)"),
         Regex("(?i)\\b(?:from|by)\\s+([A-Za-z][A-Za-z0-9 &'.\\-]{1,40}?)$STOP"),
         Regex("(?i)\\brefund from\\s+([A-Za-z][A-Za-z0-9 &'.\\-]{1,40}?)$STOP"),

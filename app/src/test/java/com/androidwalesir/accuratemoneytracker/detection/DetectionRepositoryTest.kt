@@ -177,7 +177,7 @@ class DetectionRepositoryTest {
         assertEquals(bank, tx.accountId)
         assertEquals(food, tx.categoryId)
         assertEquals(trip, tx.projectId)
-        assertEquals("SWIGGY", tx.merchant)
+        assertEquals("Swiggy", tx.merchant)
         assertTrue(id in notifier.dismissed)
         assertEquals("not twice", AddResult.AlreadyAdded, repo.accept(id))
         assertEquals(0, repo.observeOpenCount().first())
@@ -309,6 +309,40 @@ class DetectionRepositoryTest {
             assertEquals(setOf(DetectionStatus.PENDING, DetectionStatus.DUPLICATE), open.map { it.status }.toSet())
             assertEquals(1, notifier.posted.size)
         }
+    }
+
+    @Test fun messageTextIsKeptOnlyWhileItIsNeeded() = runBlocking {
+        val id = repo.ingest(swiggy, "VM-HDFCBK", TransactionSource.NOTIFICATION, t)!!
+        repo.ingest("SWIGGY. You paid ₹450.00", gpay, TransactionSource.NOTIFICATION, t + 60_000L)
+        assertEquals(listOf(swiggy, "SWIGGY. You paid ₹450.00"), repo.messagesOf(id).map { it.rawText })
+        fun later(hours: Long) = DetectionRepository(
+            db.detectionDao(), db.accountDao(), db.categoryDao(), db.transactionDao(), txRepo, projects, prefs, notifier, ai,
+            Clock.fixed(now.plusSeconds(hours * 3600), ZoneOffset.UTC),
+        )
+        // Still waiting: both texts stay, however old.
+        later(72).cleanUp()
+        assertEquals(2, repo.messagesOf(id).size)
+        repo.ignore(id)
+        later(2).cleanUp()
+        assertEquals("an hour later Undo still has it", 2, repo.messagesOf(id).size)
+        later(25).cleanUp()
+        assertEquals(0, repo.messagesOf(id).size)
+    }
+
+    @Test fun removingHandledItemsForgetsThemButNotThePayment() = runBlocking {
+        typedEntry("Swiggy", t - 10 * 24 * 3600_000L, amount = 30_000)
+        val id = repo.ingest(swiggy, "VM-HDFCBK", TransactionSource.NOTIFICATION, t)!!
+        val added = repo.accept(id) as AddResult.Added
+        val undo = repo.forget(setOf(id))
+        assertEquals(0, repo.observeHandled().first().size)
+        repo.get(id)!!.let { assertNull(it.merchant); assertNull(it.rawText) }
+        assertFalse("the transaction stays", db.transactionDao().get(added.transactionId)!!.isDeleted)
+        // The same alert again, or the app's late one, doesn't bring it back.
+        assertNull(repo.ingest(swiggy, "VM-HDFCBK", TransactionSource.NOTIFICATION, t + 1000))
+        assertNull(repo.ingest("SWIGGY. You paid ₹450.00", gpay, TransactionSource.NOTIFICATION, t + 60_000L))
+        assertEquals(0, repo.observeOpenCount().first())
+        undo()
+        assertEquals("Swiggy", repo.observeHandled().first().single().merchant)
     }
 
     @Test fun differentBanksAreDifferentPayments() = runBlocking {
