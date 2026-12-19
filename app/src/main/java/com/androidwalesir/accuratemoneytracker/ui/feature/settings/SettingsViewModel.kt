@@ -1,5 +1,7 @@
 package com.androidwalesir.accuratemoneytracker.ui.feature.settings
 
+import com.androidwalesir.accuratemoneytracker.data.prefs.AnimationSpeed
+import com.androidwalesir.accuratemoneytracker.data.prefs.ScreenAnimation
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.androidwalesir.accuratemoneytracker.core.money.CurrencyCode
@@ -38,6 +40,9 @@ class SettingsViewModel @Inject constructor(
     fun setFirstDayOfWeek(d: DayOfWeek?) = launch { prefs.setFirstDayOfWeek(d); prefs.markSetupDone(SetupItem.PERIODS) }
     fun setTheme(t: ThemeMode) = launch { prefs.setTheme(t) }
     fun setDynamicColor(on: Boolean) = launch { prefs.setDynamicColor(on) }
+    fun setScreenAnimation(a: ScreenAnimation) = launch { prefs.setScreenAnimation(a) }
+    fun setAnimationSpeed(s: AnimationSpeed) = launch { prefs.setAnimationSpeed(s) }
+    fun setToastAnimations(on: Boolean) = launch { prefs.setToastAnimations(on) }
     fun rerunSetup() = launch { prefs.restartOnboarding() }
 
     /** Called after a successful authentication, so the user can't lock themselves out. */

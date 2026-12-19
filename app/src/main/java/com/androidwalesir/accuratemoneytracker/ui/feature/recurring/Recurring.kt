@@ -1,5 +1,6 @@
 package com.androidwalesir.accuratemoneytracker.ui.feature.recurring
 
+import com.androidwalesir.accuratemoneytracker.ui.components.ToastCenter
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -231,6 +232,7 @@ class RecurringEditViewModel @Inject constructor(
     private val categories: CategoryRepository,
     private val scheduler: WorkScheduler,
     private val clock: Clock,
+    private val toasts: ToastCenter,
 ) : ViewModel() {
     private val id = handle.toRoute<RecurringEditRoute>().id
     private val _state = MutableStateFlow(RecurringForm())
@@ -261,6 +263,9 @@ class RecurringEditViewModel @Inject constructor(
         it.copy(kind = k, type = if (k == RecurringKind.SALARY) TransactionType.INCOME else if (it.kind == RecurringKind.SALARY) TransactionType.EXPENSE else it.type, categoryId = null)
     }
 
+    /** Set on the first valid Save, so a double tap can't save twice. */
+    private var saving = false
+
     fun save(decimalSeparator: Char) {
         val s = _state.value
         val account = s.account ?: return
@@ -281,15 +286,18 @@ class RecurringEditViewModel @Inject constructor(
             occurrencesLeft = s.countText.toIntOrNull()?.coerceIn(1, 999)?.takeIf { s.endKind == EndKind.AFTER_COUNT },
             mode = s.mode, nextDueLocalDate = DayKey.of(s.start), isActive = s.isActive,
         )
+        if (saving) return
+        saving = true
         viewModelScope.launch {
             repo.save(rule)
+            toasts.saved(R.string.toast_recurring_saved, rule.merchant ?: rule.note)
             scheduler.onAppStart() // creates today's entry right away if one is due
             _state.update { it.copy(done = true) }
         }
     }
 
     fun delete() = viewModelScope.launch {
-        repo.get(id)?.let { repo.delete(it) }
+        repo.get(id)?.let { repo.delete(it); toasts.deleted(R.string.toast_recurring_deleted, it.merchant ?: it.note) }
         _state.update { it.copy(done = true) }
     }
 }

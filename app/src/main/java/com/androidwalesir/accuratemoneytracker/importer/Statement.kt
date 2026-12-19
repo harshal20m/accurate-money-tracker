@@ -569,12 +569,16 @@ object MerchantCleaner {
 object ImportDedupe {
     data class Existing(val date: LocalDate, val minor: Long, val incoming: Boolean)
 
+    /** How far a statement's posting date may be from the entry's day. */
+    const val MAX_DAYS = 2L
+
     /** Indices of [rows] (date, signed minor amount) that match an [existing] entry. */
     fun duplicates(rows: List<Pair<LocalDate, Long>>, existing: List<Existing>): Set<Int> {
         val pool = existing.toMutableList()
         val out = HashSet<Int>()
         // Same-day matches first, so a neighbouring day's row can't take an exact match's entry.
-        for (window in 0L..1L) rows.forEachIndexed { i, (date, signed) ->
+        // Banks often post a card payment a day or two after it was made.
+        for (window in 0L..MAX_DAYS) rows.forEachIndexed { i, (date, signed) ->
             if (i in out) return@forEachIndexed
             val incoming = signed > 0
             val minor = kotlin.math.abs(signed)

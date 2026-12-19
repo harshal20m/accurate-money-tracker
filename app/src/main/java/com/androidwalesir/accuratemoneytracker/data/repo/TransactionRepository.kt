@@ -1,10 +1,13 @@
 package com.androidwalesir.accuratemoneytracker.data.repo
 
+import java.time.LocalDate
+import com.androidwalesir.accuratemoneytracker.core.money.Money
 import androidx.room.withTransaction
 import androidx.sqlite.db.SimpleSQLiteQuery
 import com.androidwalesir.accuratemoneytracker.data.db.dao.MerchantRuleDao
 import com.androidwalesir.accuratemoneytracker.data.db.entity.MerchantRuleEntity
 import com.androidwalesir.accuratemoneytracker.domain.InsightsCalculator
+import com.androidwalesir.accuratemoneytracker.core.time.DayKey
 import com.androidwalesir.accuratemoneytracker.data.db.AppDatabase
 import com.androidwalesir.accuratemoneytracker.data.db.dao.DayTotal
 import com.androidwalesir.accuratemoneytracker.data.db.dao.TagDao
@@ -112,6 +115,24 @@ class TransactionRepository @Inject constructor(
     /** The category last used with this merchant, if any. */
     suspend fun suggestCategory(merchant: String): Long? =
         merchant.takeIf { it.isNotBlank() }?.let { merchantRules.get(InsightsCalculator.merchantKey(it))?.categoryId }
+
+    /** Another entry of the same kind and amount on the same day, or null. */
+    suspend fun sameDayTwin(tx: TransactionEntity, exceptId: Long = tx.id): TransactionRow? =
+        dao.sameDayTwin(tx.type, tx.amountMinor, tx.currency, tx.localDate, exceptId)
+
+    suspend fun hasSameDayTwin(type: TransactionType, amount: Money, day: LocalDate): Boolean =
+        dao.sameDayTwin(type, amount.minor, amount.currency.code, DayKey.of(day), exceptId = 0) != null
+
+    /** Links an existing entry to a recurring occurrence it already covers. True when there was one. */
+    suspend fun adoptForRule(tx: TransactionEntity, ruleId: Long, slackDays: Long): Boolean {
+        val day = DayKey.toDate(tx.localDate)
+        val id = dao.unlinkedOccurrence(
+            tx.type, tx.amountMinor, tx.currency, tx.accountId, tx.localDate,
+            DayKey.of(day.minusDays(slackDays)), DayKey.of(day.plusDays(slackDays)),
+        ) ?: return false
+        dao.linkToRule(id, ruleId, clock.millis())
+        return true
+    }
 
     suspend fun countForRule(ruleId: Long, day: Int) = dao.countForRule(ruleId, day)
 

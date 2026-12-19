@@ -24,6 +24,8 @@ import com.androidwalesir.accuratemoneytracker.data.repo.TransactionRepository
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.async
+import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
@@ -166,7 +168,7 @@ class DetectionRepositoryTest {
         )
         val id = repo.ingest(swiggy, "VM-HDFCBK", TransactionSource.NOTIFICATION, t)!!
         assertEquals(trip, repo.get(id)!!.projectId)
-        assertTrue(repo.accept(id))
+        assertTrue(repo.accept(id) is AddResult.Added)
         val d = repo.get(id)!!
         assertEquals(DetectionStatus.ACCEPTED, d.status)
         val tx = db.transactionDao().get(d.transactionId!!)!!
@@ -177,7 +179,7 @@ class DetectionRepositoryTest {
         assertEquals(trip, tx.projectId)
         assertEquals("SWIGGY", tx.merchant)
         assertTrue(id in notifier.dismissed)
-        assertFalse("not twice", repo.accept(id))
+        assertEquals("not twice", AddResult.AlreadyAdded, repo.accept(id))
         assertEquals(0, repo.observeOpenCount().first())
     }
 
@@ -185,11 +187,52 @@ class DetectionRepositoryTest {
         val id = repo.ingest(swiggy, "VM-HDFCBK", TransactionSource.NOTIFICATION, t)!!
         assertNull(repo.get(id)!!.categoryId)
         assertFalse(notifier.posted.single().second)
-        assertFalse(repo.accept(id))
+        assertEquals(AddResult.NeedsEdit, repo.accept(id))
         // The add sheet saves it and links it.
         val txId = typedEntry("SWIGGY", t)
         repo.markAccepted(id, txId)
         assertEquals(txId, repo.get(id)!!.transactionId)
+    }
+
+    @Test fun sameMomentAlertsAreCheckedOneByOne() = runBlocking {
+        // An SMS and the app's alert land together on different threads.
+        listOf(swiggy to "VM-HDFCBK", swiggyAgain to "HDFC").map { (text, from) ->
+            async(Dispatchers.IO) { repo.ingest(text, from, TransactionSource.NOTIFICATION, t) }
+        }.awaitAll()
+        val open = repo.observeOpen().first()
+        assertEquals(setOf(DetectionStatus.PENDING, DetectionStatus.DUPLICATE), open.map { it.status }.toSet())
+        assertEquals(1, notifier.posted.size)
+    }
+
+    @Test fun doubleTapOnAddSavesOnce() = runBlocking {
+        typedEntry("Swiggy", t - 10 * 24 * 3600_000L, amount = 30_000)
+        val id = repo.ingest(swiggy, "VM-HDFCBK", TransactionSource.NOTIFICATION, t)!!
+        val results = List(5) { async(Dispatchers.IO) { repo.accept(id) } }.awaitAll()
+        assertEquals(1, results.count { it is AddResult.Added })
+        assertEquals(1, db.transactionDao().observeDay(today()).first().size)
+    }
+
+    @Test fun typedInAfterTheMessageIsCaughtOnAdd() = runBlocking {
+        typedEntry("Swiggy", t - 10 * 24 * 3600_000L, amount = 30_000)
+        val id = repo.ingest(swiggy, "VM-HDFCBK", TransactionSource.NOTIFICATION, t)!!
+        typedEntry("Dinner", t + 5 * 3600_000L)
+        assertEquals(AddResult.Duplicate, repo.accept(id))
+        assertEquals(DetectionStatus.DUPLICATE, repo.get(id)!!.status)
+        assertEquals(1, db.transactionDao().observeDay(today()).first().size)
+        // Now labelled: tapping Add again means "yes, it really is another one".
+        assertTrue(repo.accept(id) is AddResult.Added)
+    }
+
+    @Test fun entriesWithoutAClockTimeMatchByDay() = runBlocking {
+        // Recurring rent was created at midnight; the bank writes eight hours later.
+        val rent = typedEntry(null, t - 8 * 3600_000L)
+        db.transactionDao().get(rent)!!.let { db.transactionDao().update(it.copy(source = TransactionSource.RECURRING)) }
+        val id = repo.ingest(swiggy, "VM-HDFCBK", TransactionSource.NOTIFICATION, t)!!
+        assertEquals(rent, repo.get(id)!!.duplicateOfTxId)
+        // Money in is never a duplicate of money out.
+        val refund = repo.ingest("Rs 450.00 credited to your a/c XX1234 from SWIGGY REFUND. -HDFC Bank", "HDFC", TransactionSource.NOTIFICATION, t + 60_000)!!
+        assertEquals(TransactionType.INCOME, repo.get(refund)!!.type)
+        assertEquals(DetectionStatus.PENDING, repo.get(refund)!!.status)
     }
 
     @Test fun ignoreAndUndo() = runBlocking {
@@ -211,7 +254,7 @@ class DetectionRepositoryTest {
         assertEquals(TransactionType.TRANSFER, d.type)
         assertEquals(bank, d.accountId)
         assertEquals(cash, d.toAccountId)
-        assertTrue(repo.accept(id))
+        assertTrue(repo.accept(id) is AddResult.Added)
         val tx = db.transactionDao().get(repo.get(id)!!.transactionId!!)!!
         assertEquals(TransactionType.TRANSFER, tx.type)
         assertEquals(cash, tx.toAccountId)

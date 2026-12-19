@@ -700,6 +700,54 @@
     <plurals name="smart_saved"><item quantity="one">%d entry added</item><item quantity="other">%d entries added</item></plurals>
     <string name="smart_fab">Tell AI</string>
     <string name="review_fix_ai">Fix with AI</string>
+    <string name="toast_account_saved">Account saved</string>
+    <string name="toast_account_deleted">Account deleted</string>
+    <string name="toast_category_saved">Category saved</string>
+    <string name="toast_category_deleted">Category deleted</string>
+    <string name="toast_budget_saved">Budget saved</string>
+    <string name="toast_budget_deleted">Budget deleted</string>
+    <string name="toast_recurring_saved">Recurring entry saved</string>
+    <string name="toast_recurring_deleted">Recurring entry deleted</string>
+    <string name="toast_habit_saved">Habit saved</string>
+    <string name="toast_habit_deleted">Habit deleted</string>
+    <string name="toast_project_saved">Project saved</string>
+    <string name="toast_project_deleted">Project deleted</string>
+    <string name="toast_loan_saved">Loan saved</string>
+    <string name="toast_loan_deleted">Loan deleted</string>
+    <string name="toast_added_expense">Expense added</string>
+    <string name="toast_added_income">Income added</string>
+    <string name="toast_added_transfer">Transfer added</string>
+    <string name="toast_added_twin">Added, but you already have this amount on that day</string>
+    <string name="toast_updated">Changes saved</string>
+    <string name="toast_undone">Undone</string>
+    <string name="toast_archived">Archived</string>
+    <string name="toast_unarchived">Back in use</string>
+    <string name="toast_payment_saved">Payment recorded</string>
+    <string name="toast_ignored">Ignored</string>
+    <string name="toast_review_duplicate">Looks like you already added this. It\'s still in the Review inbox.</string>
+    <string name="review_add_anyway">Add anyway</string>
+    <string name="smart_twin">You already have this amount on that day</string>
+    <string name="anim_title">Animations</string>
+    <string name="anim_setting_state">Screens: %1$s</string>
+    <string name="anim_screens">When screens change</string>
+    <string name="anim_slide">Slide</string>
+    <string name="anim_fade">Fade</string>
+    <string name="anim_zoom">Zoom</string>
+    <string name="anim_rise">Rise</string>
+    <string name="anim_bounce">Bounce</string>
+    <string name="anim_none">None</string>
+    <string name="anim_speed">Speed</string>
+    <string name="anim_speed_relaxed">Relaxed</string>
+    <string name="anim_speed_normal">Normal</string>
+    <string name="anim_speed_fast">Fast</string>
+    <string name="anim_messages">Saving and deleting</string>
+    <string name="anim_toasts">Animated messages</string>
+    <string name="anim_toasts_hint">The tick, the bin and the countdown after you save or delete something</string>
+    <string name="anim_try_saved">Try save</string>
+    <string name="anim_try_deleted">Try delete</string>
+    <string name="anim_sample_saved">Saved, just like this</string>
+    <string name="anim_sample_deleted">Deleted, just like this</string>
+    <string name="anim_system_note">If animations are turned off in your phone\'s accessibility settings, the app follows that.</string>
     <plurals name="backup_transactions"><item quantity="one">%d entry</item><item quantity="other">%d entries</item></plurals>
     <plurals name="backup_accounts"><item quantity="one">%d account</item><item quantity="other">%d accounts</item></plurals>
 

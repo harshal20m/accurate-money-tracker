@@ -1,5 +1,9 @@
 package com.androidwalesir.accuratemoneytracker.ui.feature.addtx
 
+import com.androidwalesir.accuratemoneytracker.data.db.entity.DetectionStatus
+import com.androidwalesir.accuratemoneytracker.R
+import com.androidwalesir.accuratemoneytracker.ui.components.ToastKind
+import com.androidwalesir.accuratemoneytracker.ui.components.ToastCenter
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.androidwalesir.accuratemoneytracker.core.locale.RegionDefaults
@@ -119,10 +123,6 @@ data class AddTxRefs(
     val projects: List<ProjectEntity> = emptyList(),
 )
 
-sealed interface AddTxEvent {
-    data class Deleted(val id: Long) : AddTxEvent
-}
-
 @OptIn(ExperimentalCoroutinesApi::class)
 @HiltViewModel
 class AddTxViewModel @Inject constructor(
@@ -138,15 +138,13 @@ class AddTxViewModel @Inject constructor(
     private val ai: com.androidwalesir.accuratemoneytracker.ai.AiEngine,
     fx: FxRepository,
     private val clock: Clock,
+    private val toasts: ToastCenter,
 ) : ViewModel() {
     private var suggestJob: Job? = null
     private var quickJob: Job? = null
 
     private val _form = MutableStateFlow(AddTxForm())
     val form = _form.asStateFlow()
-
-    private val events = Channel<AddTxEvent>(Channel.BUFFERED)
-    val eventFlow = events.receiveAsFlow()
 
     private val txTypeFlow = _form.map { if (it.type == TransactionType.INCOME) TransactionType.INCOME else TransactionType.EXPENSE }
         .distinctUntilChanged()
@@ -186,6 +184,11 @@ class AddTxViewModel @Inject constructor(
             // During an active project (a trip, say), new entries are tagged with it; the chip can be removed.
             val autoProject = req.projectId.takeIf { it != 0L } ?: projects.activeOn(day)?.id
             val detected = if (req.detectionId != 0L) detections.get(req.detectionId) else null
+            // Already added (from the inbox or the notification): show that entry instead of offering a second one.
+            detected?.transactionId?.let { txRepo.get(it) }?.takeIf { !it.isDeleted && detected.status == DetectionStatus.ACCEPTED }?.let {
+                open(AddRequest(txId = it.id))
+                return@launch
+            }
             _form.value = if (detected != null) {
                 val d = detected
                 val at = Instant.ofEpochMilli(d.receivedAt).atZone(runCatching { ZoneId.of(d.zoneId) }.getOrDefault(ZoneId.systemDefault()))
@@ -361,6 +364,8 @@ class AddTxViewModel @Inject constructor(
 
     fun save(decimalSeparator: Char) {
         val f = _form.value
+        // Saving hides the sheet; a second tap while it slides away must not save again.
+        if (!f.visible) return
         val currency = currencyOf(f.accountId)
         if (currency == null) { _form.update { it.copy(error = BuildResult.Error.ACCOUNT_REQUIRED) }; return }
         val base = refs.value.baseCurrency ?: currency
@@ -402,8 +407,32 @@ class AddTxViewModel @Inject constructor(
                     prefs.setLastUsedAccount(f.accountId)
                     entity.lendBorrowId?.let { lending.syncStatus(it) }
                     scheduler.checkBudgetsSoon()
+                    announce(entity.copy(id = savedId), isNew = o == null, f.detectionId)
                 }
             }
+        }
+    }
+
+    /** "Expense added" with Undo, or a warning when the same amount is already there for that day. */
+    private suspend fun announce(tx: TransactionEntity, isNew: Boolean, detectionId: Long?) {
+        val money = Money(tx.amountMinor, CurrencyCode(tx.currency))
+        val category = tx.categoryId?.let { categoryRepo.get(it) }
+        val undo: suspend () -> Unit = {
+            txRepo.delete(tx.id)
+            detectionId?.let { detections.reopen(it) }
+            scheduler.checkBudgetsSoon()
+        }
+        if (!isNew) {
+            toasts.show(ToastKind.SAVED, R.string.toast_updated, money, tx.type, category)
+        } else if (txRepo.sameDayTwin(tx) != null) {
+            toasts.show(ToastKind.WARNING, R.string.toast_added_twin, money, tx.type, category, onUndo = undo)
+        } else {
+            val message = when (tx.type) {
+                TransactionType.EXPENSE -> R.string.toast_added_expense
+                TransactionType.INCOME -> R.string.toast_added_income
+                TransactionType.TRANSFER -> R.string.toast_added_transfer
+            }
+            toasts.show(ToastKind.SAVED, message, money, tx.type, category, onUndo = undo)
         }
     }
 
@@ -414,22 +443,24 @@ class AddTxViewModel @Inject constructor(
         deleteById(id)
     }
 
-    /** Soft-deletes and emits an event so the UI can offer Undo. */
+    /** Soft-deletes and offers Undo. */
     fun deleteById(id: Long) {
         viewModelScope.launch {
             txRepo.delete(id)
-            txRepo.get(id)?.lendBorrowId?.let { lending.syncStatus(it) }
+            val tx = txRepo.get(id) ?: return@launch
+            tx.lendBorrowId?.let { lending.syncStatus(it) }
             scheduler.checkBudgetsSoon()
-            events.send(AddTxEvent.Deleted(id))
+            toasts.show(
+                ToastKind.DELETED, R.string.tx_deleted, Money(tx.amountMinor, CurrencyCode(tx.currency)), tx.type,
+                tx.categoryId?.let { categoryRepo.get(it) }, onUndo = { restore(id) },
+            )
         }
     }
 
-    fun restore(id: Long) {
-        viewModelScope.launch {
-            txRepo.restore(id)
-            txRepo.get(id)?.lendBorrowId?.let { lending.syncStatus(it) }
-            scheduler.checkBudgetsSoon()
-        }
+    private suspend fun restore(id: Long) {
+        txRepo.restore(id)
+        txRepo.get(id)?.lendBorrowId?.let { lending.syncStatus(it) }
+        scheduler.checkBudgetsSoon()
     }
 
     private companion object {

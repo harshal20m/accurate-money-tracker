@@ -1,5 +1,7 @@
 package com.androidwalesir.accuratemoneytracker.detection
 
+import kotlinx.coroutines.withContext
+import android.widget.Toast
 import android.app.Notification
 import android.content.res.Configuration
 import androidx.appcompat.app.AppCompatDelegate
@@ -129,7 +131,14 @@ class DetectionActionReceiver : BroadcastReceiver() {
         CoroutineScope(Dispatchers.Default).launch {
             try {
                 when (intent.action) {
-                    ACTION_ADD -> if (repo.accept(id)) scheduler.checkBudgetsSoon()
+                    ACTION_ADD -> when (repo.accept(id)) {
+                        is AddResult.Added -> scheduler.checkBudgetsSoon()
+                        // It waits in the inbox with the label; say so, or the tap would seem to do nothing.
+                        AddResult.Duplicate -> withContext(Dispatchers.Main) {
+                            Toast.makeText(context, R.string.toast_review_duplicate, Toast.LENGTH_LONG).show()
+                        }
+                        else -> Unit
+                    }
                     ACTION_IGNORE -> repo.ignore(id)
                 }
             } finally {

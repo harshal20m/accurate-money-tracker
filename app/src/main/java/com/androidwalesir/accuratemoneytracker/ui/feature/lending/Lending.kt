@@ -1,5 +1,7 @@
 package com.androidwalesir.accuratemoneytracker.ui.feature.lending
 
+import com.androidwalesir.accuratemoneytracker.ui.components.ToastKind
+import com.androidwalesir.accuratemoneytracker.ui.components.ToastCenter
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -244,6 +246,7 @@ class LoanEditViewModel @Inject constructor(
     private val accounts: AccountRepository,
     private val prefs: UserPrefsRepository,
     private val scheduler: WorkScheduler,
+    private val toasts: ToastCenter,
 ) : ViewModel() {
     private val _state = MutableStateFlow(LoanForm())
     val state: StateFlow<LoanForm> = _state
@@ -268,6 +271,9 @@ class LoanEditViewModel @Inject constructor(
         s.copy(currency = c, accountId = s.accounts.firstOrNull { it.currency == c.code }?.id)
     }
 
+    /** Set on the first valid Save, so a double tap can't save twice. */
+    private var saving = false
+
     fun save(decimal: Char) {
         val s = _state.value
         val c = s.currency ?: return
@@ -277,9 +283,12 @@ class LoanEditViewModel @Inject constructor(
             _state.update { it.copy(personError = s.person.isBlank(), amountError = amount == null, accountError = s.record && account == null) }
             return
         }
+        if (saving) return
+        saving = true
         viewModelScope.launch {
             val id = repo.createLoan(s.person, s.direction, amount, s.date, s.due, s.note, account)
             scheduler.refreshWidgets()
+            toasts.show(ToastKind.SAVED, R.string.toast_loan_saved, amount, detail = s.person.trim())
             _state.update { it.copy(savedId = id) }
         }
     }
@@ -397,6 +406,7 @@ class LoanDetailViewModel @Inject constructor(
     accounts: AccountRepository,
     prefs: UserPrefsRepository,
     private val scheduler: WorkScheduler,
+    private val toasts: ToastCenter,
 ) : ViewModel() {
     val id = handle.toRoute<LoanDetailRoute>().id
 
@@ -409,6 +419,7 @@ class LoanDetailViewModel @Inject constructor(
 
     fun settle(amount: Money, accountId: Long, date: LocalDate) = viewModelScope.launch {
         repo.settle(id, amount, accountId, date)
+        toasts.show(ToastKind.SAVED, R.string.toast_payment_saved, amount)
         scheduler.refreshWidgets()
     }
 
@@ -419,6 +430,7 @@ class LoanDetailViewModel @Inject constructor(
 
     fun delete(done: () -> Unit) = viewModelScope.launch {
         repo.deleteLoan(id)
+        toasts.deleted(R.string.toast_loan_deleted)
         scheduler.refreshWidgets()
         done()
     }

@@ -59,7 +59,7 @@ import java.time.format.TextStyle
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun SettingsScreen(onBack: () -> Unit, onCategories: () -> Unit, onProjects: () -> Unit, onDetection: () -> Unit, onAi: () -> Unit, vm: SettingsViewModel = hiltViewModel()) {
+fun SettingsScreen(onBack: () -> Unit, onCategories: () -> Unit, onProjects: () -> Unit, onDetection: () -> Unit, onAi: () -> Unit, onAnimations: () -> Unit, vm: SettingsViewModel = hiltViewModel()) {
     val p by vm.state.collectAsStateWithLifecycle()
     val locale = uiLocale()
     var dialog by rememberSaveable { mutableStateOf<String?>(null) }
@@ -104,6 +104,11 @@ fun SettingsScreen(onBack: () -> Unit, onCategories: () -> Unit, onProjects: () 
 
             GroupCard(title = stringResource(R.string.settings_section_appearance)) {
                 ValueRow(stringResource(R.string.settings_theme), stringResource(p.theme.labelRes()), { dialog = "theme" }, icon = "🌗", tone = Tone.SECONDARY)
+                GroupDivider()
+                NavRow(
+                    "🎬", stringResource(R.string.anim_title), onAnimations, Modifier.testTag("setting_animations"),
+                    subtitle = stringResource(R.string.anim_setting_state, stringResource(p.screenAnimation.labelRes())),
+                )
                 if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
                     GroupDivider()
                     SwitchRow("🎨", stringResource(R.string.settings_dynamic_color), p.dynamicColor, vm::setDynamicColor, subtitle = stringResource(R.string.settings_dynamic_color_hint))

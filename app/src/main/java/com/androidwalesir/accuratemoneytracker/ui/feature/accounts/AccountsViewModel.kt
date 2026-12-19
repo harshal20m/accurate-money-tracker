@@ -1,5 +1,7 @@
 package com.androidwalesir.accuratemoneytracker.ui.feature.accounts
 
+import com.androidwalesir.accuratemoneytracker.R
+import com.androidwalesir.accuratemoneytracker.ui.components.ToastCenter
 import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
@@ -97,6 +99,7 @@ class AccountEditViewModel @Inject constructor(
     savedState: SavedStateHandle,
     private val repo: AccountRepository,
     private val prefs: UserPrefsRepository,
+    private val toasts: ToastCenter,
 ) : ViewModel() {
     private val id = savedState.toRoute<AccountEditRoute>().id
     private val _state = MutableStateFlow(AccountEditUiState())
@@ -122,12 +125,17 @@ class AccountEditViewModel @Inject constructor(
 
     fun update(d: AccountDraft) = _state.update { it.copy(draft = d) }
 
+    /** Set on the first valid Save, so a double tap can't save twice. */
+    private var saving = false
+
     fun save(decimalSeparator: Char) {
         val d = _state.value.draft ?: return
         when (val v = d.validate(decimalSeparator, fallbackName = "")) {
             is AccountDraft.Validation.Error -> _state.update { it.copy(errors = AccountFormErrors(v.nameError, v.openingError, v.limitError)) }
-            is AccountDraft.Validation.Ok -> viewModelScope.launch {
+            is AccountDraft.Validation.Ok -> if (!saving) viewModelScope.launch {
+                saving = true
                 repo.save(v.entity)
+                toasts.saved(R.string.toast_account_saved, v.entity.name)
                 if (id == 0L) prefs.markSetupDone(SetupItem.ACCOUNTS)
                 _state.update { it.copy(done = true) }
             }
@@ -135,10 +143,15 @@ class AccountEditViewModel @Inject constructor(
     }
 
     fun setArchived(archived: Boolean) = viewModelScope.launch {
-        repo.setArchived(id, archived); _state.update { it.copy(done = true) }
+        repo.setArchived(id, archived)
+        toasts.saved(if (archived) R.string.toast_archived else R.string.toast_unarchived, _state.value.draft?.name)
+        _state.update { it.copy(done = true) }
     }
 
     fun delete() = viewModelScope.launch {
-        if (repo.delete(id)) _state.update { it.copy(done = true) }
+        if (repo.delete(id)) {
+            toasts.deleted(R.string.toast_account_deleted, _state.value.draft?.name)
+            _state.update { it.copy(done = true) }
+        }
     }
 }

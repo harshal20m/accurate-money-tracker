@@ -122,13 +122,52 @@ interface TransactionDao {
     @Query("SELECT * FROM transactions WHERE id = :id")
     suspend fun get(id: Long): TransactionEntity?
 
-    /** An entry the user already has for this payment: same amount and currency, close in time. */
+    /**
+     * An entry the user already has for a bank message: same amount, currency and direction, and either
+     * close in time, or (for entries without a real clock time: typed in, recurring, imported) on the same
+     * day. Recurring ones may be a day off, and a statement may post up to two days later. Those count for
+     * any account, since the user may have picked another one. An entry already matched to another
+     * message isn't matched again by day, so a second equal payment that day still gets through.
+     * [selfId] is the detection being checked (0 = not saved yet).
+     */
     @Query(
-        """SELECT id FROM transactions WHERE isDeleted = 0 AND amountMinor = :amountMinor AND currency = :currency
-           AND dateTime BETWEEN :from AND :to AND (:accountId IS NULL OR accountId = :accountId OR toAccountId = :accountId)
+        """SELECT id FROM transactions t WHERE isDeleted = 0 AND amountMinor = :amountMinor AND currency = :currency
+           AND (type = 'TRANSFER' OR (type = 'INCOME') = :incoming)
+           AND (
+             (dateTime BETWEEN :from AND :to AND (:accountId IS NULL OR accountId = :accountId OR toAccountId = :accountId
+               OR source NOT IN ('SMS', 'NOTIFICATION')))
+             OR (
+               ((source = 'MANUAL' AND localDate = :day)
+                 OR (source = 'RECURRING' AND localDate BETWEEN :dayBefore AND :dayAfter)
+                 OR (source = 'STATEMENT_IMPORT' AND localDate BETWEEN :day AND :twoDaysAfter))
+               AND NOT EXISTS (SELECT 1 FROM detected_transactions d
+                 WHERE d.id != :selfId AND (d.duplicateOfTxId = t.id OR d.transactionId = t.id))
+             )
+           )
            ORDER BY ABS(dateTime - :at) LIMIT 1"""
     )
-    suspend fun findSimilar(amountMinor: Long, currency: String, accountId: Long?, at: Long, from: Long, to: Long): Long?
+    suspend fun findSimilar(
+        amountMinor: Long, currency: String, incoming: Boolean, accountId: Long?, at: Long, from: Long, to: Long,
+        day: Int, dayBefore: Int, dayAfter: Int, twoDaysAfter: Int, selfId: Long,
+    ): Long?
+
+    /** Another entry of the same kind, amount and currency on the same day (to warn about a double entry). */
+    @Query(
+        """$ROW_SELECT WHERE t.isDeleted = 0 AND t.id != :exceptId AND t.type = :type AND t.amountMinor = :amountMinor
+           AND t.currency = :currency AND t.localDate = :day ORDER BY t.createdAt DESC LIMIT 1"""
+    )
+    suspend fun sameDayTwin(type: TransactionType, amountMinor: Long, currency: String, day: Int, exceptId: Long): TransactionRow?
+
+    /** An entry that already covers a recurring occurrence (from a bank message, a statement or typed in). */
+    @Query(
+        """SELECT id FROM transactions WHERE isDeleted = 0 AND recurringRuleId IS NULL AND lendBorrowId IS NULL
+           AND type = :type AND amountMinor = :amountMinor AND currency = :currency AND accountId = :accountId
+           AND localDate BETWEEN :fromDay AND :toDay ORDER BY ABS(localDate - :day) LIMIT 1"""
+    )
+    suspend fun unlinkedOccurrence(type: TransactionType, amountMinor: Long, currency: String, accountId: Long, day: Int, fromDay: Int, toDay: Int): Long?
+
+    @Query("UPDATE transactions SET recurringRuleId = :ruleId, updatedAt = :now WHERE id = :id")
+    suspend fun linkToRule(id: Long, ruleId: Long, now: Long)
 
     @Insert
     suspend fun insert(tx: TransactionEntity): Long

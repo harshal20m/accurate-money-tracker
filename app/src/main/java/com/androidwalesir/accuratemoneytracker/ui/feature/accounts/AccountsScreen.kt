@@ -1,5 +1,6 @@
 package com.androidwalesir.accuratemoneytracker.ui.feature.accounts
 
+import com.androidwalesir.accuratemoneytracker.ui.navigation.LocalNavBarSpace
 import com.androidwalesir.accuratemoneytracker.ui.components.GroupCard
 import com.androidwalesir.accuratemoneytracker.ui.components.GroupDivider
 import com.androidwalesir.accuratemoneytracker.ui.components.HeroCard
@@ -55,7 +56,7 @@ fun AccountsScreen(onOpen: (Long) -> Unit, onAdd: () -> Unit, selectedId: Long =
     Scaffold(
         topBar = { TopAppBar(title = { Text(stringResource(R.string.nav_accounts)) }) },
         floatingActionButton = {
-            ExtendedFloatingActionButton(onClick = onAdd, icon = { Icon(Icons.Filled.Add, null) }, text = { Text(stringResource(R.string.account_add)) })
+            ExtendedFloatingActionButton(onClick = onAdd, icon = { Icon(Icons.Filled.Add, null) }, text = { Text(stringResource(R.string.account_add)) }, modifier = Modifier.padding(bottom = LocalNavBarSpace.current))
         },
     ) { padding ->
         LazyColumn(Modifier.padding(padding).fillMaxSize()) {
@@ -112,7 +113,7 @@ fun AccountsScreen(onOpen: (Long) -> Unit, onAdd: () -> Unit, selectedId: Long =
                     }
                 }
             }
-            item { Spacer(Modifier.height(88.dp)) }
+            item { Spacer(Modifier.height(88.dp + LocalNavBarSpace.current)) }
         }
     }
 }

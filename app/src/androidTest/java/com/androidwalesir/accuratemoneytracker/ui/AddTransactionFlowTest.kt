@@ -67,16 +67,23 @@ class AddTransactionFlowTest {
             val today = "day_${DayKey.of(LocalDate.now())}"
             compose.waitUntilAtLeastOneExists(hasTestTag(today) and hasText("250", substring = true), 5_000)
 
-            // Open the day, edit the row, delete it, then undo from the snackbar.
+            // Open the day, edit the row, delete it, then undo from the toast.
             // Semantic click: after scrolling, the cell can sit under the floating Add button.
             compose.onNodeWithTag(today).performScrollTo().performSemanticsAction(SemanticsActions.OnClick)
             compose.waitUntilAtLeastOneExists(hasTestTag("tx_row"), 5_000)
             compose.onNodeWithTag("tx_row").performClick()
             compose.waitUntilAtLeastOneExists(hasTestTag("save_tx"), 5_000)
+            // The toast hides itself after a few seconds and the test clock skips through animations,
+            // so step it frame by frame until Undo is tapped.
+            val todayWithAmount = hasTestTag(today) and hasText("250", substring = true)
+            fun stepUntil(done: () -> Boolean) = compose.waitUntil(10_000) { compose.mainClock.advanceTimeByFrame(); done() }
+            compose.waitForIdle()
+            compose.mainClock.autoAdvance = false
             compose.onNodeWithContentDescription(s(R.string.action_delete)).performClick()
-            compose.waitUntilAtLeastOneExists(hasText(s(R.string.action_undo)), 5_000)
-            compose.waitUntilDoesNotExist(hasTestTag(today) and hasText("250", substring = true), 5_000)
-            compose.onNodeWithText(s(R.string.action_undo)).performClick()
+            stepUntil { compose.onAllNodesWithTag("toast_undo").fetchSemanticsNodes().isNotEmpty() }
+            stepUntil { compose.onAllNodes(todayWithAmount).fetchSemanticsNodes().isEmpty() }
+            compose.onNodeWithTag("toast_undo").performSemanticsAction(SemanticsActions.OnClick)
+            compose.mainClock.autoAdvance = true
             compose.waitUntilAtLeastOneExists(hasTestTag(today) and hasText("250", substring = true), 5_000)
         }
     }

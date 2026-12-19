@@ -1,5 +1,6 @@
 package com.androidwalesir.accuratemoneytracker.ui.feature.more
 
+import com.androidwalesir.accuratemoneytracker.ui.navigation.LocalNavBarSpace
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
@@ -100,7 +101,7 @@ fun MoreScreen(
                 GroupDivider()
                 NavRow("⚙️", stringResource(R.string.settings_title), onSettings, Modifier.testTag("more_settings"), tone = Tone.NEUTRAL)
             }
-            Spacer(Modifier.height(24.dp))
+            Spacer(Modifier.height(24.dp + LocalNavBarSpace.current))
         }
     }
 }

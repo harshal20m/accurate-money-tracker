@@ -1,5 +1,22 @@
 package com.androidwalesir.accuratemoneytracker.ui.navigation
 
+import com.androidwalesir.accuratemoneytracker.ui.feature.settings.AnimationSettingsScreen
+import com.androidwalesir.accuratemoneytracker.ui.components.LocalToastAnimations
+import com.androidwalesir.accuratemoneytracker.ui.components.LocalToasts
+import com.androidwalesir.accuratemoneytracker.ui.components.ToastViewModel
+import com.androidwalesir.accuratemoneytracker.ui.components.ToastHost
+import androidx.navigation.NavDestination
+import androidx.compose.ui.unit.LayoutDirection
+import androidx.compose.ui.platform.LocalLayoutDirection
+import androidx.compose.material3.adaptive.navigationsuite.NavigationSuiteType
+import androidx.compose.material3.adaptive.navigationsuite.NavigationSuiteScaffoldDefaults
+import androidx.compose.foundation.layout.statusBarsPadding
+import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.animation.slideOutVertically
+import androidx.compose.animation.slideInVertically
+import androidx.compose.animation.core.spring
+import androidx.compose.animation.core.Spring
+import androidx.compose.animation.AnimatedVisibility
 import com.androidwalesir.accuratemoneytracker.ui.feature.smartadd.SmartAddScreen
 import com.androidwalesir.accuratemoneytracker.ui.feature.ai.AiSettingsScreen
 import com.androidwalesir.accuratemoneytracker.ui.feature.ai.AiPlaygroundScreen
@@ -29,10 +46,8 @@ import com.androidwalesir.accuratemoneytracker.ui.feature.projects.ProjectEditSc
 import com.androidwalesir.accuratemoneytracker.ui.feature.projects.ProjectsScreen
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.SnackbarDuration
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
-import androidx.compose.material3.SnackbarResult
 import androidx.compose.material3.Text
 import androidx.compose.material3.VerticalDivider
 import androidx.compose.material3.adaptive.currentWindowAdaptiveInfo
@@ -43,14 +58,12 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.painter.Painter
 import androidx.compose.ui.graphics.vector.rememberVectorPainter
-import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
@@ -73,7 +86,6 @@ import com.androidwalesir.accuratemoneytracker.ui.feature.accounts.AccountEditSc
 import com.androidwalesir.accuratemoneytracker.ui.feature.accounts.AccountsScreen
 import com.androidwalesir.accuratemoneytracker.ui.feature.addtx.AddRequest
 import com.androidwalesir.accuratemoneytracker.ui.feature.addtx.AddTransactionSheet
-import com.androidwalesir.accuratemoneytracker.ui.feature.addtx.AddTxEvent
 import com.androidwalesir.accuratemoneytracker.ui.feature.addtx.AddTxViewModel
 import com.androidwalesir.accuratemoneytracker.ui.feature.categories.CategoriesScreen
 import com.androidwalesir.accuratemoneytracker.ui.feature.categories.CategoryEditScreen
@@ -90,7 +102,6 @@ import androidx.compose.runtime.mutableStateOf
 import com.androidwalesir.accuratemoneytracker.ui.feature.more.MoreScreen
 import com.androidwalesir.accuratemoneytracker.ui.feature.search.SearchScreen
 import com.androidwalesir.accuratemoneytracker.ui.feature.settings.SettingsScreen
-import kotlinx.coroutines.launch
 import kotlin.reflect.KClass
 
 /** [children] are routes that keep this tab highlighted. */
@@ -107,6 +118,7 @@ private val moreRoutes = listOf(
     CategoriesRoute::class, CategoryEditRoute::class, SettingsRoute::class, RecurringRoute::class, RecurringEditRoute::class,
     LendingRoute::class, LoanEditRoute::class, LoanDetailRoute::class, HabitsRoute::class, HabitEditRoute::class,
     ReviewRoute::class, DetectionSettingsRoute::class, ImportRoute::class, AiSettingsRoute::class, AiPlaygroundRoute::class,
+    AnimationSettingsRoute::class,
 )
 
 /** Projects gets its own tab only once the user has created a project; until then it lives under More. */
@@ -130,8 +142,6 @@ fun MainScaffold(prefs: UserPrefs, launch: LaunchEvent? = null) {
     val dest = entry?.destination
     val addVm: AddTxViewModel = hiltViewModel()
     val snackbar = remember { SnackbarHostState() }
-    val scope = rememberCoroutineScope()
-    val res = LocalResources.current
     val wide = currentWindowAdaptiveInfo().windowSizeClass.isWidthAtLeastBreakpoint(WindowSizeClass.WIDTH_DP_EXPANDED_LOWER_BOUND)
 
     fun goTop(route: Any) = nav.navigate(route) {
@@ -165,21 +175,30 @@ fun MainScaffold(prefs: UserPrefs, launch: LaunchEvent? = null) {
             MainActivity.ACTION_REVIEW_DETECTION -> addVm.open(AddRequest(detectionId = e.detectionId))
         }
     }
-    LaunchedEffect(Unit) {
-        addVm.eventFlow.collect { e ->
-            when (e) {
-                is AddTxEvent.Deleted -> scope.launch {
-                    snackbar.currentSnackbarData?.dismiss()
-                    val r = snackbar.showSnackbar(res.getString(R.string.tx_deleted), res.getString(R.string.action_undo), duration = SnackbarDuration.Long)
-                    if (r == SnackbarResult.ActionPerformed) addVm.restore(e.id)
-                }
-            }
-        }
+    val toasts = hiltViewModel<ToastViewModel>().center
+
+    // Phones get the floating pill (top-level screens only, so forms keep the full height); bigger windows keep the rail.
+    val suite = NavigationSuiteScaffoldDefaults.navigationSuiteType(currentWindowAdaptiveInfo())
+    val pill = suite == NavigationSuiteType.ShortNavigationBarCompact || suite == NavigationSuiteType.ShortNavigationBarMedium ||
+        suite == NavigationSuiteType.NavigationBar
+    val barSpace = if (pill) NAV_PILL_HEIGHT + NAV_PILL_MARGIN else 0.dp
+    val pillShown = pill && tabs.any { t -> dest?.hasRoute(t.cls) == true }
+
+    val rtl = LocalLayoutDirection.current == LayoutDirection.Rtl
+    val transitions = remember(prefs.screenAnimation, prefs.animationSpeed, rtl) { ScreenTransitions(prefs.screenAnimation, prefs.animationSpeed, rtl) }
+    // Between two tabs the direction follows their order in the bar; opening anything else goes forward.
+    fun forward(from: NavDestination, to: NavDestination): Boolean {
+        val a = tabs.indexOfFirst { from.hasRoute(it.cls) }
+        val b = tabs.indexOfFirst { to.hasRoute(it.cls) }
+        return a < 0 || b < 0 || b > a
     }
 
-    CompositionLocalProvider(LocalSnackbar provides snackbar) {
+    CompositionLocalProvider(
+        LocalSnackbar provides snackbar, LocalToasts provides toasts, LocalToastAnimations provides prefs.toastAnimations, LocalNavBarSpace provides barSpace,
+    ) {
         Box(Modifier.fillMaxSize()) {
             NavigationSuiteScaffold(
+                layoutType = if (pill) NavigationSuiteType.None else suite,
                 navigationSuiteItems = {
                     tabs.forEach { t ->
                         item(
@@ -195,7 +214,13 @@ fun MainScaffold(prefs: UserPrefs, launch: LaunchEvent? = null) {
                     }
                 },
             ) {
-                NavHost(nav, startDestination = CalendarRoute) {
+                NavHost(
+                    nav, startDestination = CalendarRoute,
+                    enterTransition = { transitions.enter(forward(initialState.destination, targetState.destination)) },
+                    exitTransition = { transitions.exit(forward(initialState.destination, targetState.destination)) },
+                    popEnterTransition = { transitions.enter(forward = false) },
+                    popExitTransition = { transitions.exit(forward = false) },
+                ) {
                     composable<CalendarRoute> {
                         HomeScreen(
                             prefs = prefs,
@@ -312,11 +337,14 @@ fun MainScaffold(prefs: UserPrefs, launch: LaunchEvent? = null) {
                         )
                     }
                     composable<ProjectsRoute> {
-                        ProjectsScreen(
-                            onBack = if (projectsTab) null else ({ nav.popBackStack() }),
-                            onOpen = { nav.navigate(ProjectDetailRoute(it)) },
-                            onAdd = { nav.navigate(ProjectEditRoute()) },
-                        )
+                        // Under More (no tab yet) there is no bar to leave room for.
+                        CompositionLocalProvider(LocalNavBarSpace provides if (projectsTab) barSpace else 0.dp) {
+                            ProjectsScreen(
+                                onBack = if (projectsTab) null else ({ nav.popBackStack() }),
+                                onOpen = { nav.navigate(ProjectDetailRoute(it)) },
+                                onAdd = { nav.navigate(ProjectEditRoute()) },
+                            )
+                        }
                     }
                     composable<ProjectEditRoute> {
                         ProjectEditScreen(
@@ -372,15 +400,30 @@ fun MainScaffold(prefs: UserPrefs, launch: LaunchEvent? = null) {
                             onProjects = { if (projectsTab) goTop(ProjectsRoute) else nav.navigate(ProjectsRoute) },
                             onDetection = { nav.navigate(DetectionSettingsRoute) },
                             onAi = { nav.navigate(AiSettingsRoute) },
+                            onAnimations = { nav.navigate(AnimationSettingsRoute) },
                         )
                     }
+                    composable<AnimationSettingsRoute> { AnimationSettingsScreen(onBack = { nav.popBackStack() }) }
                     composable<SearchRoute> { SearchScreen(onBack = { nav.popBackStack() }, onOpenTx = openTx) }
                 }
             }
+            AnimatedVisibility(
+                pillShown, Modifier.align(Alignment.BottomCenter),
+                enter = slideInVertically(spring(0.7f, Spring.StiffnessMediumLow)) { it * 2 }, exit = slideOutVertically { it * 2 },
+            ) {
+                FloatingNavBar(
+                    items = tabs.map { t ->
+                        NavPillItem(stringResource(t.label), t.icon(), if (t.route == MoreRoute) reviewCount else 0) { goTop(t.route) }
+                    },
+                    selected = tabs.indexOfFirst { dest?.hasRoute(it.cls) == true },
+                    modifier = Modifier.navigationBarsPadding(),
+                )
+            }
             SnackbarHost(
                 snackbar,
-                Modifier.align(Alignment.BottomCenter).padding(bottom = if (wide) 16.dp else 96.dp),
+                Modifier.align(Alignment.BottomCenter).navigationBarsPadding().padding(bottom = if (pillShown) barSpace + 8.dp else 16.dp),
             )
+            ToastHost(Modifier.align(Alignment.TopCenter).statusBarsPadding())
         }
         AddTransactionSheet(addVm)
     }

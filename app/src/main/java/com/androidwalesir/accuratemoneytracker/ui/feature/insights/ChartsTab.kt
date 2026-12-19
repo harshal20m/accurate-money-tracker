@@ -1,5 +1,6 @@
 package com.androidwalesir.accuratemoneytracker.ui.feature.insights
 
+import com.androidwalesir.accuratemoneytracker.ui.navigation.LocalNavBarSpace
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -93,7 +94,7 @@ fun ChartsTab(s: InsightsUi, onFilter: ((ChartFilter) -> ChartFilter) -> Unit) {
             if (r.topMerchants.isNotEmpty()) item { Section { RankCard(stringResource(R.string.insights_top_merchants), r.topMerchants, r.expenseMinor, currency) } }
             item { Section { WeekdayCard(s, currency) } }
         }
-        item { Spacer(Modifier.height(24.dp)) }
+        item { Spacer(Modifier.height(24.dp + LocalNavBarSpace.current)) }
     }
 
     when (dialog) {

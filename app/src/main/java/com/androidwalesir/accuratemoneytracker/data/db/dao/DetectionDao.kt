@@ -38,12 +38,16 @@ interface DetectionDao {
     @Query(
         """SELECT * FROM detected_transactions WHERE amountMinor = :amountMinor AND currency = :currency
            AND receivedAt BETWEEN :from AND :to AND status != 'REJECTED'
+           AND (type = 'INCOME') = :incoming
            AND (:last4 IS NULL OR last4 IS NULL OR last4 = :last4)"""
     )
-    suspend fun similar(amountMinor: Long, currency: String, last4: String?, from: Long, to: Long): List<DetectedTransactionEntity>
+    suspend fun similar(amountMinor: Long, currency: String, incoming: Boolean, last4: String?, from: Long, to: Long): List<DetectedTransactionEntity>
 
     @Query("UPDATE detected_transactions SET status = :status, transactionId = :txId, handledAt = :at WHERE id = :id")
     suspend fun setStatus(id: Long, status: DetectionStatus, txId: Long?, at: Long?)
+
+    @Query("UPDATE detected_transactions SET status = 'DUPLICATE', duplicateOfTxId = :txId WHERE id = :id")
+    suspend fun markDuplicate(id: Long, txId: Long)
 
     /** Housekeeping: handled items are kept a while for "Recently handled", then dropped. */
     @Query("DELETE FROM detected_transactions WHERE status IN ('ACCEPTED', 'REJECTED') AND handledAt < :before")

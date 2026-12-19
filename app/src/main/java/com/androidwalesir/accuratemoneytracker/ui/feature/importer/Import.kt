@@ -328,7 +328,7 @@ class ImportViewModel @Inject constructor(
     fun commit() {
         val s = _state.value
         val acct = account ?: return
-        if (s.rows.none { it.include }) return
+        if (s.busy || s.rows.none { it.include }) return
         aiJob?.cancel()
         _state.update { it.copy(busy = true, aiProgress = null) }
         viewModelScope.launch {

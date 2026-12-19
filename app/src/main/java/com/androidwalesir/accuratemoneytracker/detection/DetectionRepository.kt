@@ -23,12 +23,25 @@ import com.androidwalesir.accuratemoneytracker.domain.TransactionBuilder
 import com.androidwalesir.accuratemoneytracker.domain.TransactionInput
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import java.time.Clock
 import java.time.Instant
 import java.time.ZoneId
 import java.time.ZonedDateTime
 import javax.inject.Inject
 import javax.inject.Singleton
+
+/** What happened to a tapped Add. */
+sealed interface AddResult {
+    data class Added(val transactionId: Long) : AddResult
+    /** A matching entry turned up since the message arrived; the item is now labelled and can still be added. */
+    data object Duplicate : AddResult
+    /** Already added earlier (a double tap, or the notification and the inbox). */
+    data object AlreadyAdded : AddResult
+    /** The account or category is missing: open the add sheet. */
+    data object NeedsEdit : AddResult
+}
 
 /** Tells the user about a new detection; the real one posts a notification, tests use a fake. */
 interface DetectionNotifier {
@@ -54,6 +67,9 @@ class DetectionRepository @Inject constructor(
     private val messageAi: MessageAi,
     private val clock: Clock,
 ) {
+    /** One message and one Add at a time, so two alerts for a payment can't both pass the duplicate check. */
+    private val lock = Mutex()
+
     fun observeOpen(): Flow<List<DetectedTransactionEntity>> = dao.observeOpen()
     fun observeOpenCount(): Flow<Int> = dao.observeOpenCount()
     fun observeHandled(): Flow<List<DetectedTransactionEntity>> = dao.observeHandled()
@@ -63,7 +79,9 @@ class DetectionRepository @Inject constructor(
      * One incoming message. Returns the new item's id, or null when detection is off, the message was
      * seen before, or it isn't a completed transaction (OTP, promotion, failed payment, reminder…).
      */
-    suspend fun ingest(text: String, sender: String?, source: TransactionSource, receivedAt: Long = clock.millis()): Long? {
+    suspend fun ingest(text: String, sender: String?, source: TransactionSource, receivedAt: Long = clock.millis()): Long? = lock.withLock { ingestLocked(text, sender, source, receivedAt) }
+
+    private suspend fun ingestLocked(text: String, sender: String?, source: TransactionSource, receivedAt: Long): Long? {
         val p = prefs.prefs.first()
         if (!p.detectionEnabled || !p.onboardingDone) return null
         if (source == TransactionSource.SMS && !p.smsEnabled) return null
@@ -90,12 +108,9 @@ class DetectionRepository @Inject constructor(
         val category = if (type == TransactionType.TRANSFER) null else suggestCategory(parsed.merchant, type)
         val project = if (type == TransactionType.EXPENSE) projects.activeOn(DayKey.toDate(day))?.id else null
 
-        val duplicateOf = txDao.findSimilar(
-            parsed.amount.minor, parsed.amount.currency.code, account?.id, receivedAt,
-            receivedAt - DUPLICATE_WINDOW_MS, receivedAt + DUPLICATE_WINDOW_MS,
-        )
+        val duplicateOf = findSimilar(parsed.amount, type == TransactionType.INCOME, account?.id, receivedAt, day, selfId = 0)
         val twin = dao.similar(
-            parsed.amount.minor, parsed.amount.currency.code, parsed.last4,
+            parsed.amount.minor, parsed.amount.currency.code, type == TransactionType.INCOME, parsed.last4,
             receivedAt - DUPLICATE_WINDOW_MS, receivedAt + DUPLICATE_WINDOW_MS,
         ).isNotEmpty()
 
@@ -113,6 +128,14 @@ class DetectionRepository @Inject constructor(
         // Possible duplicates wait quietly in the inbox instead of pinging the user.
         if (item.status == DetectionStatus.PENDING) notifier.detected(item.copy(id = id), canQuickAdd(item))
         return id
+    }
+
+    private suspend fun findSimilar(amount: Money, incoming: Boolean, accountId: Long?, at: Long, day: Int, selfId: Long): Long? {
+        val date = DayKey.toDate(day)
+        return txDao.findSimilar(
+            amount.minor, amount.currency.code, incoming, accountId, at, at - DUPLICATE_WINDOW_MS, at + DUPLICATE_WINDOW_MS,
+            day, DayKey.of(date.minusDays(1)), DayKey.of(date.plusDays(1)), DayKey.of(date.plusDays(2)), selfId,
+        )
     }
 
     /**
@@ -137,11 +160,25 @@ class DetectionRepository @Inject constructor(
     fun canQuickAdd(d: DetectedTransactionEntity): Boolean =
         d.accountId != null && (d.type == TransactionType.TRANSFER && d.toAccountId != null || d.categoryId != null)
 
-    /** Creates the transaction as detected. False when something is missing; then use Edit. */
-    suspend fun accept(id: Long): Boolean {
-        val d = dao.get(id) ?: return false
-        if (d.status == DetectionStatus.ACCEPTED || !canQuickAdd(d)) return false
-        val account = accounts.get(d.accountId!!) ?: return false
+    /**
+     * Creates the transaction as detected. A pending item is checked for duplicates once more, because the
+     * user may have typed the payment in (or imported it) since; an item already labelled as a possible
+     * duplicate is added as asked.
+     */
+    suspend fun accept(id: Long): AddResult = lock.withLock { acceptLocked(id) }
+
+    private suspend fun acceptLocked(id: Long): AddResult {
+        val d = dao.get(id) ?: return AddResult.NeedsEdit
+        if (d.status == DetectionStatus.ACCEPTED) return AddResult.AlreadyAdded
+        if (!canQuickAdd(d)) return AddResult.NeedsEdit
+        if (d.status == DetectionStatus.PENDING) {
+            findSimilar(Money(d.amountMinor, CurrencyCode(d.currency)), d.type == TransactionType.INCOME, d.accountId, d.receivedAt, d.localDate, d.id)?.let {
+                dao.markDuplicate(id, it)
+                notifier.dismiss(id)
+                return AddResult.Duplicate
+            }
+        }
+        val account = accounts.get(d.accountId!!) ?: return AddResult.NeedsEdit
         val base = prefs.prefs.first().baseCurrency ?: CurrencyCode(account.currency)
         val zone = runCatching { ZoneId.of(d.zoneId) }.getOrDefault(ZoneId.systemDefault())
         val at = Instant.ofEpochMilli(d.receivedAt).atZone(zone)
@@ -151,12 +188,12 @@ class DetectionRepository @Inject constructor(
             merchant = d.merchant, paymentMode = d.paymentMode,
             date = DayKey.toDate(d.localDate), time = at.toLocalTime(), source = d.source, projectId = d.projectId,
         )
-        if (d.currency != account.currency) return false
+        if (d.currency != account.currency) return AddResult.NeedsEdit
         val built = TransactionBuilder.build(input, base, zone, ZonedDateTime.now(clock.withZone(zone)))
-        if (built !is BuildResult.Ok) return false
+        if (built !is BuildResult.Ok) return AddResult.NeedsEdit
         val txId = transactions.save(built.entity.copy(source = d.source))
         markAccepted(id, txId)
-        return true
+        return AddResult.Added(txId)
     }
 
     /** The user saved it from the add sheet (possibly after editing). */

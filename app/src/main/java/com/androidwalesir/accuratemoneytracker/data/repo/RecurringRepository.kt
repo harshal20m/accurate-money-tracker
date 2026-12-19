@@ -13,6 +13,8 @@ import com.androidwalesir.accuratemoneytracker.domain.Recurrence
 import com.androidwalesir.accuratemoneytracker.domain.TransactionBuilder
 import com.androidwalesir.accuratemoneytracker.domain.TransactionInput
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import java.time.Clock
 import java.time.LocalDate
 import java.time.ZoneId
@@ -29,6 +31,9 @@ class RecurringRepository @Inject constructor(
     private val transactions: TransactionRepository,
     private val clock: Clock,
 ) {
+    /** The daily job and the one at app start can run together: only one may create entries at a time. */
+    private val dueLock = Mutex()
+
     fun observeAll(): Flow<List<RecurringRuleEntity>> = dao.observeAll()
     suspend fun get(id: Long) = dao.get(id)
     suspend fun delete(rule: RecurringRuleEntity) = dao.delete(rule)
@@ -57,7 +62,7 @@ class RecurringRepository @Inject constructor(
      * Creates due AUTO_CREATE occurrences and collects due REMIND ones, then moves every rule on.
      * An occurrence already created for a day (by an earlier run) is never created again.
      */
-    suspend fun processDue(base: CurrencyCode, zone: ZoneId = clock.zone): List<Reminder> {
+    suspend fun processDue(base: CurrencyCode, zone: ZoneId = clock.zone): List<Reminder> = dueLock.withLock {
         val now = ZonedDateTime.now(clock.withZone(zone))
         val today = now.toLocalDate()
         val reminders = mutableListOf<Reminder>()
@@ -76,7 +81,7 @@ class RecurringRepository @Inject constructor(
                 )
             )
         }
-        return reminders
+        reminders
     }
 
     private suspend fun create(rule: RecurringRuleEntity, date: LocalDate, base: CurrencyCode, zone: ZoneId, now: ZonedDateTime) {
@@ -92,6 +97,9 @@ class RecurringRepository @Inject constructor(
             source = TransactionSource.RECURRING,
         )
         val built = TransactionBuilder.build(input, base, zone, now) as? BuildResult.Ok ?: return
+        // The bank message or the user may have been first: link that entry instead of adding a second one.
+        // A daily rule needs the exact day, or yesterday's entry would stand in for today's.
+        if (transactions.adoptForRule(built.entity, rule.id, slackDays = if (rule.frequency == Frequency.DAILY) 0 else 1)) return
         transactions.save(built.entity.copy(recurringRuleId = rule.id))
     }
 

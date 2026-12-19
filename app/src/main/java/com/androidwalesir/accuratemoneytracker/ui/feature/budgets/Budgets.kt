@@ -1,5 +1,7 @@
 package com.androidwalesir.accuratemoneytracker.ui.feature.budgets
 
+import com.androidwalesir.accuratemoneytracker.ui.navigation.LocalNavBarSpace
+import com.androidwalesir.accuratemoneytracker.ui.components.ToastCenter
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -139,13 +141,13 @@ fun BudgetsTab(onEdit: (Long) -> Unit, vm: BudgetsViewModel = hiltViewModel()) {
             items(s.statuses, key = { it.budget.id }) { st ->
                 BudgetCard(st, base, s.categories, { onEdit(st.budget.id) })
             }
-            item { Box(Modifier.height(96.dp)) }
+            item { Box(Modifier.height(96.dp + LocalNavBarSpace.current)) }
         }
         ExtendedFloatingActionButton(
             onClick = { onEdit(0) },
             icon = { Icon(Icons.Filled.Add, null) },
             text = { Text(stringResource(R.string.budget_add)) },
-            modifier = Modifier.align(Alignment.BottomEnd).padding(16.dp),
+            modifier = Modifier.align(Alignment.BottomEnd).padding(16.dp).padding(bottom = LocalNavBarSpace.current),
         )
     }
 }
@@ -232,6 +234,7 @@ class BudgetEditViewModel @Inject constructor(
     private val categories: CategoryRepository,
     private val prefs: UserPrefsRepository,
     private val scheduler: WorkScheduler,
+    private val toasts: ToastCenter,
 ) : ViewModel() {
     private val id = handle.toRoute<BudgetEditRoute>().id
     private val _state = MutableStateFlow(BudgetForm())
@@ -261,6 +264,9 @@ class BudgetEditViewModel @Inject constructor(
 
     fun update(f: (BudgetForm) -> BudgetForm) = _state.update { f(it).copy(amountError = false, customError = false) }
 
+    /** Set on the first valid Save, so a double tap can't save twice. */
+    private var saving = false
+
     fun save(decimalSeparator: Char) {
         val s = _state.value
         val base = s.base ?: return
@@ -270,6 +276,8 @@ class BudgetEditViewModel @Inject constructor(
             _state.update { it.copy(amountError = amount == null, customError = customMissing) }
             return
         }
+        if (saving) return
+        saving = true
         viewModelScope.launch {
             repo.save(
                 BudgetEntity(
@@ -285,6 +293,7 @@ class BudgetEditViewModel @Inject constructor(
                 )
             )
             if (s.categoryId == null && s.period == BudgetPeriod.MONTHLY) prefs.markSetupDone(SetupItem.BUDGET)
+            toasts.saved(R.string.toast_budget_saved)
             scheduler.checkBudgetsSoon() // alert right away if this budget is already past a threshold
             _state.update { it.copy(done = true) }
         }
@@ -292,6 +301,7 @@ class BudgetEditViewModel @Inject constructor(
 
     fun delete() = viewModelScope.launch {
         if (id != 0L) repo.delete(id)
+        toasts.deleted(R.string.toast_budget_deleted)
         _state.update { it.copy(done = true) }
     }
 }

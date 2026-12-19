@@ -72,7 +72,7 @@ The product spec is `theorder.md` and the approved Phase 0 plan is `PLAN.md`. Wo
 
 ## Phase 2 structure
 - The add/edit sheet (`ui/feature/addtx`) is hosted once in `MainScaffold`, driven by `AddTxViewModel.open(AddRequest)`. Screens get `onOpenTx` / `onDuplicateTx` / `onDeleteTx` lambdas; they never host their own sheet.
-- Deletes are soft (`isDeleted`), and the Undo snackbar comes from `AddTxEvent.Deleted` through the global `SnackbarHostState` (`LocalSnackbar`).
+- Deletes are soft (`isDeleted`); Undo is in the toast (see Feedback). `LocalSnackbar` is only for export/backup results.
 - Validation and amount/base/fx math live in `domain/TransactionBuilder` (unit-tested), not in the ViewModel.
 - Calendar totals come from one aggregated query per visible month/week (`TransactionDao.observeDayTotals`). They exclude transfers and count foreign entries without a rate as `unconverted`.
 - Test tags: `fab_add`, `key_<char>`, `category_chip`, `save_tx`, `day_<yyyyMMdd>`, `day_sheet`, `day_add`, `tx_row`. `testTagsAsResourceId` is on at the root and in both sheets (sheets are separate windows), so UI Automator can find them.
@@ -102,7 +102,7 @@ The product spec is `theorder.md` and the approved Phase 0 plan is `PLAN.md`. Wo
 
 ## Phase 5 structure
 - Parser: `detection/MessageParser.kt` (pure Kotlin, no Android) + `detection/BankRules.kt` (per-bank sender regex + templates with named groups `amt`/`cur`/`acct`/`mer`). Order: OTP → failed → pending/reminder → promotion → bank template (confidence 90) → generic. Fixture tests in `MessageParserTest`; add a fixture for every new bank or wording.
-- `detection/DetectionRepository.kt`: `ingest` (flag check → hash dedupe → parse → account match by last4 or the only non-cash account in that currency → learned category → active project → duplicate check ±2 h against transactions and other detections → insert → notify only PENDING). `accept` builds through `TransactionBuilder`. Handled items are deleted after 30 days by `DailyWorker`.
+- `detection/DetectionRepository.kt`: `ingest` (flag check → hash dedupe → parse → account match by last4 or the only non-cash account in that currency → learned category → active project → duplicate check (see Duplicates) → insert → notify only PENDING). `accept` builds through `TransactionBuilder`. Handled items are deleted after 30 days by `DailyWorker`.
 - `detection/DetectionAndroid.kt`: `DetectionSources` (package allowlist + text extraction), `DetectionListenerService`, `DetectionActionReceiver` (Add/Ignore), `AndroidDetectionNotifier` (channel `detected`, id 60000+id, private on lock screen).
 - `foss` only: `src/foss/AndroidManifest.xml` (RECEIVE_SMS, telephony optional) and `SmsReceiver` (joins multipart SMS). `play` has no SMS permission (`SmsSupport.AVAILABLE = false`).
 - UI: `ui/feature/review/Review.kt` (inbox, `ReviewCountViewModel` for the More badge and calendar banner, Detection settings). The add sheet takes `AddRequest(detectionId)`; saving calls `markAccepted` and sets the transaction source.
@@ -131,6 +131,20 @@ The product spec is `theorder.md` and the approved Phase 0 plan is `PLAN.md`. Wo
 - UI: `ui/feature/settings/CloudBackupSection.kt` under Settings → Backup. Consent uses `StartIntentSenderForResult` with the `PendingIntent` from `DriveToken.NeedsConsent`.
 - Drive only works after a Google Cloud project has the Drive API enabled, an OAuth consent screen, and an Android OAuth client for `com.androidwalesir.accuratemoneytracker` with the signing key's SHA-1 (debug and upload key). Without it, authorization fails and Settings shows "Couldn't sign in to Google".
 - Test tags: `cloud_toggle`, `cloud_error`, `cloud_frequency`, `cloud_wifi`, `cloud_now`, `cloud_restore`, `cloud_backup_item`. The backup password dialog now exposes `backup_password`/`backup_password_again` to UI Automator.
+
+## Duplicates
+- `DetectionRepository.ingest` and `accept` share one `Mutex`, so two alerts (or taps) at the same moment can't both pass the check. `accept` returns `AddResult`; a PENDING item is re-checked on Add and becomes DUPLICATE instead of being saved (its button then says "Add anyway", and a second Add saves it).
+- `TransactionDao.findSimilar`: same amount, currency and direction, and within ±2 h (same account, or an entry without a bank source), or by day for entries with no real clock time: MANUAL same day, RECURRING ±1 day, STATEMENT_IMPORT up to 2 days later. The by-day match skips entries already matched to another message, so a second equal payment that day still shows up.
+- `RecurringRepository.processDue` is behind a `Mutex` (the periodic and app-start daily jobs overlap). Before creating an entry it adopts an existing unlinked one (`adoptForRule`: same type/amount/currency/account, ±1 day, exact day for daily rules) by setting its `recurringRuleId`.
+- `ImportDedupe.MAX_DAYS` = 2 (posting delay). Edit view models have a `saving` flag and `AddTxViewModel.save` ignores a closed sheet, against double taps. Opening an already accepted detection opens its transaction.
+- Entering the same amount twice on a day is allowed but warned about: `sameDayTwin` → warning toast in the add sheet, a line per entry in Tell AI's confirmation.
+
+## Feedback and motion
+- `ui/components/Toasts.kt`: view models inject the singleton `ToastCenter` and call `saved` / `deleted` / `show(kind, message, money, type, category, detail, onUndo)` after every save and delete. `ToastHost` sits at the top of `MainScaffold`; a bottom sheet that stays open after a delete (DaySheet) has its own with `inSheet = true`. Icons are drawn on a Canvas.
+- `DaySheet` also closes when its sheet state settles on Hidden: content resizing during the closing animation makes Material skip `onDismissRequest` and leaves an invisible window that swallows touches. Do the same in any sheet whose content can change while closing.
+- Screen changes: `ui/navigation/ScreenTransitions.kt` (`ScreenAnimation` × `AnimationSpeed` from prefs) feeds the NavHost and the previews in Settings → Animations (`ui/feature/settings/AnimationSettings.kt`).
+- Phones use `FloatingNavBar` (pill) instead of the suite's bar, on the top-level tabs only; inner screens get the full height. Bigger windows keep the rail. Top-level screens add `LocalNavBarSpace.current` to FABs and the end of lists.
+- Test tags: `toast`, `toast_undo`, `setting_animations`, `anim_<STYLE>`, `anim_speed_<SPEED>`, `anim_toasts`, `anim_try_saved`, `anim_try_deleted`. Toasts last 4–6 s and `uiautomator dump` waits for idle, so tap Undo by coordinates.
 
 ## UI kit (expressive pass)
 - `ui/components/Expressive.kt` holds the shared look; use it for new screens instead of bare `Card`/`ListItem`:
@@ -178,7 +192,7 @@ The product spec is `theorder.md` and the approved Phase 0 plan is `PLAN.md`. Wo
 - Phase 5: only parsed fields and a SHA-256 of the normalized text are stored, never the message.
 - Phase 5: the date is the time the message arrived, not a date parsed from the text.
 - Phase 5: the generic parser is English plus a few common German/Spanish/French/Portuguese verbs; broader language support is left to the Phase 6 AI engine.
-- Phase 5: a possible duplicate (same amount and currency, ±2 h, same last4 or account) stays in the inbox labelled, with no notification. The same text from SMS and the SMS app's notification is deduped by hash.
+- Phase 5: a possible duplicate (rules under Duplicates) stays in the inbox labelled, with no notification. The same text from SMS and the SMS app's notification is deduped by hash.
 - Phase 5: the account is filled only when recognised; Add (one tap) needs an account and a category, otherwise the user completes it in the sheet.
 - Phase 5: an ATM withdrawal becomes a transfer to a cash account in the same currency when one exists, else an expense.
 - Phase 5: notifications are read only from an allowlist (SMS apps, payment/bank apps, any package containing "bank").

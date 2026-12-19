@@ -1,5 +1,7 @@
 package com.androidwalesir.accuratemoneytracker.ui.feature.projects
 
+import com.androidwalesir.accuratemoneytracker.ui.navigation.LocalNavBarSpace
+import com.androidwalesir.accuratemoneytracker.ui.components.ToastCenter
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.clickable
@@ -155,7 +157,7 @@ fun ProjectsScreen(onBack: (() -> Unit)?, onOpen: (Long) -> Unit, onAdd: () -> U
             )
         },
         floatingActionButton = {
-            ExtendedFloatingActionButton(onClick = onAdd, icon = { Icon(Icons.Filled.Add, null) }, text = { Text(stringResource(R.string.project_new)) })
+            ExtendedFloatingActionButton(onClick = onAdd, icon = { Icon(Icons.Filled.Add, null) }, text = { Text(stringResource(R.string.project_new)) }, modifier = Modifier.padding(bottom = LocalNavBarSpace.current))
         },
     ) { padding ->
         val base = s.base
@@ -171,7 +173,7 @@ fun ProjectsScreen(onBack: (() -> Unit)?, onOpen: (Long) -> Unit, onAdd: () -> U
             items(s.projects, key = { it.project.id }) { p ->
                 if (base != null) ProjectCard(p, base, { onOpen(p.project.id) })
             }
-            item { Box(Modifier.heightIn(min = 88.dp)) }
+            item { Box(Modifier.heightIn(min = 88.dp + LocalNavBarSpace.current)) }
         }
     }
 }
@@ -241,6 +243,7 @@ class ProjectEditViewModel @Inject constructor(
     handle: SavedStateHandle,
     private val repo: ProjectRepository,
     private val prefs: UserPrefsRepository,
+    private val toasts: ToastCenter,
 ) : ViewModel() {
     private val id = handle.toRoute<ProjectEditRoute>().id
     private val _state = MutableStateFlow(ProjectForm())
@@ -263,6 +266,9 @@ class ProjectEditViewModel @Inject constructor(
 
     fun setType(t: ProjectType) = update { it.copy(type = t, icon = if (it.icon == defaultIcon(it.type)) defaultIcon(t) else it.icon) }
 
+    /** Set on the first valid Save, so a double tap can't save twice. */
+    private var saving = false
+
     fun save(decimal: Char) {
         val s = _state.value
         val base = s.base ?: return
@@ -273,6 +279,8 @@ class ProjectEditViewModel @Inject constructor(
             return
         }
         val end = s.end?.takeIf { !it.isBefore(s.start) }
+        if (saving) return
+        saving = true
         viewModelScope.launch {
             val saved = repo.save(
                 ProjectEntity(
@@ -283,6 +291,7 @@ class ProjectEditViewModel @Inject constructor(
                     createdAt = s.createdAt, updatedAt = 0,
                 )
             )
+            toasts.saved(R.string.toast_project_saved, s.name.trim())
             _state.update { it.copy(savedId = saved) }
         }
     }
@@ -392,6 +401,7 @@ class ProjectDetailViewModel @Inject constructor(
     accounts: AccountRepository,
     private val transactions: TransactionRepository,
     prefs: UserPrefsRepository,
+    private val toasts: ToastCenter,
 ) : ViewModel() {
     val id = handle.toRoute<ProjectDetailRoute>().id
     private val deleted = MutableStateFlow(false)
@@ -424,7 +434,13 @@ class ProjectDetailViewModel @Inject constructor(
     }
 
     fun setStatus(s: ProjectStatus) = viewModelScope.launch { repo.setStatus(id, s) }
-    fun delete(done: () -> Unit) = viewModelScope.launch { deleted.value = true; repo.delete(id); done() }
+    fun delete(done: () -> Unit) = viewModelScope.launch {
+        val name = repo.get(id)?.name
+        deleted.value = true
+        repo.delete(id)
+        toasts.deleted(R.string.toast_project_deleted, name)
+        done()
+    }
     fun duplicate(name: String, start: LocalDate, done: (Long) -> Unit) = viewModelScope.launch { repo.duplicate(id, name, start)?.let(done) }
     fun remove(txId: Long) = viewModelScope.launch { repo.assign(listOf(txId), null) }
 

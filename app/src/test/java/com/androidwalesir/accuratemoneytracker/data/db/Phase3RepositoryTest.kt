@@ -1,5 +1,8 @@
 package com.androidwalesir.accuratemoneytracker.data.db
 
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.async
+import kotlinx.coroutines.awaitAll
 import android.content.Context
 import androidx.room.Room
 import androidx.test.core.app.ApplicationProvider
@@ -96,6 +99,28 @@ class Phase3RepositoryTest {
         assertEquals(listOf(1500L), stats.get(StatsFilter(dec, currency = "USD")).map { it.amountMinor })
         assertEquals(listOf(1500L), stats.get(StatsFilter(dec, accountIds = setOf(usd))).map { it.amountMinor })
         assertEquals(listOf("INR", "USD"), stats.observeCurrencies().first())
+    }
+
+    @Test fun recurringLinksTheBankEntryAndRunsOnceWhenJobsOverlap() = kotlinx.coroutines.runBlocking {
+        val repo = RecurringRepository(db.recurringDao(), txRepo, clock)
+        val today = LocalDate.now(clock)
+        suspend fun rule(amount: Long) = db.recurringDao().insert(
+            RecurringRuleEntity(
+                kind = RecurringKind.RENT, type = TransactionType.EXPENSE, amountMinor = amount, currency = "INR", accountId = bank,
+                categoryId = rent, frequency = Frequency.MONTHLY, dayOfPeriod = today.dayOfMonth, startDate = DayKey.of(today),
+                mode = RecurringMode.AUTO_CREATE, nextDueLocalDate = DayKey.of(today),
+            )
+        )
+        // The bank message for the rent was already added yesterday.
+        val paid = txRepo.save(tx(25_000_00, DayKey.of(today.minusDays(1)), rent).copy(source = TransactionSource.SMS))
+        val rentRule = rule(25_000_00)
+        rule(999_00)
+        // The daily job and the one at app start, together.
+        List(4) { async(Dispatchers.IO) { repo.processDue(CurrencyCode("INR"), ZoneOffset.UTC) } }.awaitAll()
+        val all = txRepo.search(TransactionFilter()).first()
+        assertEquals(setOf(25_000_00L, 999_00L), all.map { it.tx.amountMinor }.toSet())
+        assertEquals(2, all.size)
+        assertEquals(rentRule, txRepo.get(paid)!!.recurringRuleId)
     }
 
     @Test fun recurringCatchesUpOnceAndRemindsSeparately() = runTest {

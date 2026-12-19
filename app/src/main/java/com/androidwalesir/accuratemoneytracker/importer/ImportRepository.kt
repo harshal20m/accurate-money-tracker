@@ -175,8 +175,8 @@ class ImportRepository @Inject constructor(
             runCatching { Amounts.toMinor(r.amount, currency.minorUnits) }.getOrNull()?.takeIf { it != 0L }?.let { r to it }
         }
         if (rows.isEmpty()) return emptyList()
-        val from = rows.minOf { it.first.date }.minusDays(1)
-        val to = rows.maxOf { it.first.date }.plusDays(1)
+        val from = rows.minOf { it.first.date }.minusDays(ImportDedupe.MAX_DAYS)
+        val to = rows.maxOf { it.first.date }.plusDays(ImportDedupe.MAX_DAYS)
         val existing = dao.existing(account.id, DayKey.of(from), DayKey.of(to)).map { ImportDedupe.Existing(DayKey.toDate(it.localDate), it.amountMinor, it.incoming) }
         val dupes = ImportDedupe.duplicates(rows.map { it.first.date to it.second }, existing)
         val cats = categories()

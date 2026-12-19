@@ -1,5 +1,6 @@
 package com.androidwalesir.accuratemoneytracker.ui.feature.home
 
+import com.androidwalesir.accuratemoneytracker.ui.navigation.LocalNavBarSpace
 import com.androidwalesir.accuratemoneytracker.ui.components.GroupDivider
 import com.androidwalesir.accuratemoneytracker.ui.components.HeroCard
 import com.androidwalesir.accuratemoneytracker.ui.components.MoneyStatTile
@@ -169,7 +170,7 @@ fun HomeScreen(
             )
         },
         floatingActionButton = {
-          Column(horizontalAlignment = Alignment.End, verticalArrangement = Arrangement.spacedBy(12.dp)) {
+          Column(Modifier.padding(bottom = LocalNavBarSpace.current), horizontalAlignment = Alignment.End, verticalArrangement = Arrangement.spacedBy(12.dp)) {
             // Describe one or many entries in words; nothing is saved before the user checks them.
             androidx.compose.material3.SmallExtendedFloatingActionButton(
                 onClick = onTellAi,
@@ -263,7 +264,7 @@ fun HomeScreen(
                         inline = true,
                     )
                 }
-                Spacer(Modifier.height(96.dp))
+                Spacer(Modifier.height(160.dp + LocalNavBarSpace.current))
             }
         }
     }

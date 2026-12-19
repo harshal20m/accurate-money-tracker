@@ -1,5 +1,6 @@
 package com.androidwalesir.accuratemoneytracker.ui.feature.habits
 
+import com.androidwalesir.accuratemoneytracker.ui.components.ToastCenter
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -271,6 +272,7 @@ class HabitEditViewModel @Inject constructor(
     private val repo: HabitRepository,
     private val categories: CategoryRepository,
     private val prefs: UserPrefsRepository,
+    private val toasts: ToastCenter,
 ) : ViewModel() {
     private val id = handle.toRoute<HabitEditRoute>().id
     private val _state = MutableStateFlow(HabitForm())
@@ -293,6 +295,9 @@ class HabitEditViewModel @Inject constructor(
 
     fun update(f: (HabitForm) -> HabitForm) = _state.update { f(it).copy(nameError = false, categoryError = false, targetError = false) }
 
+    /** Set on the first valid Save, so a double tap can't save twice. */
+    private var saving = false
+
     fun save(decimal: Char) {
         val s = _state.value
         val base = s.base ?: return
@@ -305,6 +310,8 @@ class HabitEditViewModel @Inject constructor(
             return
         }
         val usesCategory = s.rule == HabitRuleType.NO_SPEND_CATEGORY || s.rule == HabitRuleType.MAX_PER_PERIOD
+        if (saving) return
+        saving = true
         viewModelScope.launch {
             repo.save(
                 HabitEntity(
@@ -315,12 +322,14 @@ class HabitEditViewModel @Inject constructor(
                     createdAt = s.createdAt,
                 )
             )
+            toasts.saved(R.string.toast_habit_saved, s.name.trim())
             _state.update { it.copy(done = true) }
         }
     }
 
     fun delete() = viewModelScope.launch {
         if (id != 0L) repo.delete(id)
+        toasts.deleted(R.string.toast_habit_deleted, _state.value.name)
         _state.update { it.copy(done = true) }
     }
 }

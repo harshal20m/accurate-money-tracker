@@ -1,5 +1,9 @@
 package com.androidwalesir.accuratemoneytracker.ui.feature.review
 
+import com.androidwalesir.accuratemoneytracker.data.repo.TransactionRepository
+import com.androidwalesir.accuratemoneytracker.detection.AddResult
+import com.androidwalesir.accuratemoneytracker.ui.components.ToastKind
+import com.androidwalesir.accuratemoneytracker.ui.components.ToastCenter
 import android.content.Intent
 import android.content.pm.PackageManager
 import android.os.Build
@@ -115,10 +119,12 @@ data class ReviewUi(
 class ReviewViewModel @Inject constructor(
     private val repo: DetectionRepository,
     private val scheduler: WorkScheduler,
+    private val transactions: TransactionRepository,
     accounts: AccountRepository,
     categories: CategoryRepository,
     projects: ProjectRepository,
     prefs: UserPrefsRepository,
+    private val toasts: ToastCenter,
 ) : ViewModel() {
     val state: StateFlow<ReviewUi> = combine(
         repo.observeOpen(), repo.observeHandled(), accounts.observeActive(), categories.observeAll(),
@@ -134,10 +140,32 @@ class ReviewViewModel @Inject constructor(
     fun canQuickAdd(d: DetectedTransactionEntity) = repo.canQuickAdd(d)
 
     fun add(id: Long) = viewModelScope.launch {
-        if (repo.accept(id)) scheduler.checkBudgetsSoon() else needsEdit.send(id)
+        val d = repo.get(id) ?: return@launch
+        val money = Money(d.amountMinor, CurrencyCode(d.currency))
+        when (val r = repo.accept(id)) {
+            is AddResult.Added -> {
+                scheduler.checkBudgetsSoon()
+                val message = when (d.type) {
+                    TransactionType.EXPENSE -> R.string.toast_added_expense
+                    TransactionType.INCOME -> R.string.toast_added_income
+                    TransactionType.TRANSFER -> R.string.toast_added_transfer
+                }
+                toasts.show(ToastKind.SAVED, message, money, d.type, detail = d.merchant, onUndo = {
+                    transactions.delete(r.transactionId)
+                    repo.reopen(id)
+                    scheduler.checkBudgetsSoon()
+                })
+            }
+            AddResult.Duplicate -> toasts.show(ToastKind.WARNING, R.string.toast_review_duplicate, money, d.type, detail = d.merchant)
+            AddResult.AlreadyAdded -> Unit
+            AddResult.NeedsEdit -> needsEdit.send(id)
+        }
     }
 
-    fun ignore(id: Long) = viewModelScope.launch { repo.ignore(id) }
+    fun ignore(id: Long) = viewModelScope.launch {
+        repo.ignore(id)
+        toasts.show(ToastKind.DELETED, R.string.toast_ignored, detail = repo.get(id)?.merchant, onUndo = { repo.reopen(id) })
+    }
     fun reopen(id: Long) = viewModelScope.launch { repo.reopen(id) }
 }
 
@@ -229,7 +257,11 @@ private fun ReviewCard(
             FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.padding(top = 4.dp)) {
                 // Without a recognised account or a category, "Add" opens the sheet so the user can fill them in.
                 Button(onClick = if (canAdd) onAdd else onEdit, modifier = Modifier.testTag("review_add")) {
-                    Text(stringResource(if (canAdd) R.string.detect_add else R.string.review_complete))
+                    Text(stringResource(when {
+                        !canAdd -> R.string.review_complete
+                        d.status == DetectionStatus.DUPLICATE -> R.string.review_add_anyway
+                        else -> R.string.detect_add
+                    }))
                 }
                 OutlinedButton(onClick = onEdit, modifier = Modifier.testTag("review_edit")) { Text(stringResource(R.string.detect_edit)) }
                 OutlinedButton(onClick = onFixWithAi, modifier = Modifier.testTag("review_ai")) { Text("✨ " + stringResource(R.string.review_fix_ai)) }

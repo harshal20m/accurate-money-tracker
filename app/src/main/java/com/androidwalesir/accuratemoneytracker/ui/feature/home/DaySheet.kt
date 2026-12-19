@@ -1,5 +1,12 @@
 package com.androidwalesir.accuratemoneytracker.ui.feature.home
 
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.dropWhile
+import androidx.compose.runtime.snapshotFlow
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.material3.rememberModalBottomSheetState
+import androidx.compose.material3.SheetValue
+import com.androidwalesir.accuratemoneytracker.ui.components.ToastHost
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -62,16 +69,27 @@ fun DaySheet(
     onDeleteTx: (Long) -> Unit,
     onAdd: () -> Unit,
 ) {
-    ModalBottomSheet(onDismissRequest = onDismiss, modifier = Modifier.testTag("day_sheet")) {
-        Column(Modifier.semantics { testTagsAsResourceId = true }.navigationBarsPadding().verticalScroll(rememberScrollState())) {
-            DayContent(
-                date, vm, base,
-                onOpenTx = { onDismiss(); onOpenTx(it) },
-                onDuplicateTx = { onDismiss(); onDuplicateTx(it) },
-                onDeleteTx = onDeleteTx,
-                onAdd = { onDismiss(); onAdd() },
-                inline = false,
-            )
+    val sheet = rememberModalBottomSheetState()
+    // If the content resizes while the sheet is closing (a row was just deleted), Material cancels its closing
+    // animation and never calls onDismissRequest, leaving an invisible window that swallows the next touch.
+    LaunchedEffect(sheet) {
+        snapshotFlow { sheet.currentValue }.dropWhile { it == SheetValue.Hidden }.first { it == SheetValue.Hidden }
+        onDismiss()
+    }
+    ModalBottomSheet(onDismissRequest = onDismiss, sheetState = sheet, modifier = Modifier.testTag("day_sheet")) {
+        Box(Modifier.semantics { testTagsAsResourceId = true }) {
+            Column(Modifier.navigationBarsPadding().verticalScroll(rememberScrollState())) {
+                DayContent(
+                    date, vm, base,
+                    onOpenTx = { onDismiss(); onOpenTx(it) },
+                    onDuplicateTx = { onDismiss(); onDuplicateTx(it) },
+                    onDeleteTx = onDeleteTx,
+                    onAdd = { onDismiss(); onAdd() },
+                    inline = false,
+                )
+            }
+            // The sheet is its own window above the app's toast host, so it shows its own, floating over the content.
+            Box(Modifier.matchParentSize()) { ToastHost(Modifier.align(Alignment.TopCenter), inSheet = true) }
         }
     }
 }

@@ -1,5 +1,7 @@
 package com.androidwalesir.accuratemoneytracker.ui.feature.categories
 
+import com.androidwalesir.accuratemoneytracker.R
+import com.androidwalesir.accuratemoneytracker.ui.components.ToastCenter
 import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
@@ -77,6 +79,7 @@ data class CategoryEditUiState(
 class CategoryEditViewModel @Inject constructor(
     savedState: SavedStateHandle,
     private val repo: CategoryRepository,
+    private val toasts: ToastCenter,
 ) : ViewModel() {
     private val route = savedState.toRoute<CategoryEditRoute>()
     private val _state = MutableStateFlow(CategoryEditUiState())
@@ -114,12 +117,17 @@ class CategoryEditViewModel @Inject constructor(
         _state.update { it.copy(type = t, parentId = null, parents = parents) }
     }
 
+    /** Set on the first valid Save, so a double tap can't save twice. */
+    private var saving = false
+
     fun save() {
         val s = _state.value
         val name = s.name.trim()
         if (name.isEmpty()) { _state.update { it.copy(nameError = true) }; return }
         // Keep the translatable key only while the user hasn't changed the name.
         val keepKey = s.nameResKey != null && name == s.originalName
+        if (saving) return
+        saving = true
         viewModelScope.launch {
             repo.save(
                 CategoryEntity(
@@ -134,15 +142,21 @@ class CategoryEditViewModel @Inject constructor(
                     sortOrder = repo.get(s.id)?.sortOrder ?: 0,
                 )
             )
+            toasts.saved(R.string.toast_category_saved, name)
             _state.update { it.copy(done = true) }
         }
     }
 
     fun setArchived(archived: Boolean) = viewModelScope.launch {
-        repo.setArchived(_state.value.id, archived); _state.update { it.copy(done = true) }
+        repo.setArchived(_state.value.id, archived)
+        toasts.saved(if (archived) R.string.toast_archived else R.string.toast_unarchived, _state.value.name)
+        _state.update { it.copy(done = true) }
     }
 
     fun delete() = viewModelScope.launch {
-        if (repo.delete(_state.value.id)) _state.update { it.copy(done = true) }
+        if (repo.delete(_state.value.id)) {
+            toasts.deleted(R.string.toast_category_deleted, _state.value.name)
+            _state.update { it.copy(done = true) }
+        }
     }
 }

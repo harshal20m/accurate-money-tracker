@@ -154,6 +154,8 @@ data class SmartUi(
     val drafts: List<EntryDraft> = emptyList(),
     val savedIds: List<Long> = emptyList(),
     val detection: DetectedTransactionEntity? = null,
+    /** Drafts (by key) for which the same amount is already recorded that day. */
+    val twins: Set<Long> = emptySet(),
 )
 
 /**
@@ -356,7 +358,19 @@ class SmartAddViewModel @Inject constructor(
     fun missing(d: EntryDraft, sep: Char): Int =
         listOf(amountOf(d, sep) == null && d.accountId != null || d.amountText.isBlank(), d.categoryId == null, d.accountId == null).count { it }
 
+    /** Before the confirmation: which drafts look like entries the user already has. */
+    fun checkTwins(sep: Char) = viewModelScope.launch {
+        val twins = _ui.value.drafts.filter { d ->
+            val m = amountOf(d, sep) ?: return@filter false
+            txRepo.hasSameDayTwin(d.type, m, d.date)
+        }.map { it.key }.toSet()
+        _ui.update { it.copy(twins = twins) }
+    }
+
+    private var saving = false
+
     fun save(sep: Char) {
+        if (saving) return
         val s = _ui.value
         val r = refs.value
         val zone = ZoneId.systemDefault()
@@ -375,12 +389,14 @@ class SmartAddViewModel @Inject constructor(
                 is BuildResult.Error -> return
             }
         }
+        saving = true
         viewModelScope.launch {
             val ids = entities.map { txRepo.save(it) }
             if (det != null) ids.firstOrNull()?.let { detections.markAccepted(det.id, it) }
             s.drafts.lastOrNull()?.accountId?.let { prefs.setLastUsedAccount(it) }
             scheduler.checkBudgetsSoon()
             _ui.update { it.copy(savedIds = ids) }
+            saving = false
         }
     }
 
@@ -427,7 +443,7 @@ fun SmartAddScreen(onBack: () -> Unit, onAiSettings: () -> Unit, vm: SmartAddVie
                             style = MaterialTheme.typography.bodyMedium,
                             color = if (questions > 0) MaterialTheme.colorScheme.tertiary else MaterialTheme.colorScheme.onSurfaceVariant,
                         )
-                        Button(onClick = { confirm = true }, enabled = questions == 0 && !s.working, modifier = Modifier.testTag("smart_save")) {
+                        Button(onClick = { vm.checkTwins(sep); confirm = true }, enabled = questions == 0 && !s.working, modifier = Modifier.testTag("smart_save")) {
                             Text(pluralStringResource(R.plurals.smart_save, s.drafts.size, s.drafts.size))
                         }
                     }
@@ -506,7 +522,7 @@ fun SmartAddScreen(onBack: () -> Unit, onAiSettings: () -> Unit, vm: SmartAddVie
     }
 
     if (confirm) {
-        ConfirmDialog(s.drafts, refs, names, vm, sep, onSave = { confirm = false; vm.save(sep) }, onDismiss = { confirm = false })
+        ConfirmDialog(s.drafts, s.twins, refs, names, vm, sep, onSave = { confirm = false; vm.save(sep) }, onDismiss = { confirm = false })
     }
 }
 
@@ -643,7 +659,7 @@ private fun Question(text: String, needed: Boolean, soft: Boolean = false) {
 
 @Composable
 private fun ConfirmDialog(
-    drafts: List<EntryDraft>, refs: SmartRefs, names: Map<Long, String>, vm: SmartAddViewModel, sep: Char,
+    drafts: List<EntryDraft>, twins: Set<Long>, refs: SmartRefs, names: Map<Long, String>, vm: SmartAddViewModel, sep: Char,
     onSave: () -> Unit, onDismiss: () -> Unit,
 ) {
     val f = LocalFormatting.current.money
@@ -665,6 +681,10 @@ private fun ConfirmDialog(
                                     listOfNotNull(mediumDate(d.date), a?.name, d.note?.ifBlank { null }).joinToString(" · "),
                                     style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
                                     maxLines = 1, overflow = TextOverflow.Ellipsis,
+                                )
+                                if (d.key in twins) Text(
+                                    "⚠️ " + stringResource(R.string.smart_twin), style = MaterialTheme.typography.bodySmall,
+                                    color = MaterialTheme.colorScheme.error,
                                 )
                             }
                             if (m != null) Text(
