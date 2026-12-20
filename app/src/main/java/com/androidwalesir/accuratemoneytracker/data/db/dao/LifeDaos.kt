@@ -137,6 +137,9 @@ interface LendDao {
     @Query("UPDATE lend_borrow SET status = :status WHERE id = :id")
     suspend fun setStatus(id: Long, status: LendStatus)
 
+    @Query("UPDATE lend_borrow SET isRemoved = :removed WHERE id IN (:ids)")
+    suspend fun setRemoved(ids: List<Long>, removed: Boolean)
+
     @Query("DELETE FROM lend_borrow WHERE id = :id")
     suspend fun deleteLoan(id: Long)
 

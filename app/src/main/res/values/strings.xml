@@ -473,6 +473,21 @@
     <string name="lending_owes_label">owes you</string>
     <string name="lending_you_owe_label">you owe</string>
     <string name="lending_even">you are even</string>
+    <string name="lending_late">Overdue</string>
+    <string name="lending_swipe_hint">Swipe to remove. Your account balances don\'t change.</string>
+    <string name="toast_loan_removed">Removed from the list</string>
+    <plurals name="lending_people_count">
+        <item quantity="one">%1$d person</item>
+        <item quantity="other">%1$d people</item>
+    </plurals>
+    <plurals name="lending_loans_count">
+        <item quantity="one">%1$d loan</item>
+        <item quantity="other">%1$d loans</item>
+    </plurals>
+    <plurals name="lending_settled_count">
+        <item quantity="one">%1$d settled</item>
+        <item quantity="other">%1$d settled</item>
+    </plurals>
     <string name="lending_hide_settled">Hide settled</string>
     <plurals name="lending_show_settled">
         <item quantity="one">Show %1$d settled</item>

@@ -51,6 +51,11 @@ object LoanMath {
         fun overdue(today: Int) = loans.any { (it.loan.dueDate ?: Int.MAX_VALUE) < today }
     }
 
+    /** Settled loans by person, the latest first, without the ones the user took off the list. */
+    fun settled(rows: List<LoanRow>): List<Pair<String, List<LoanRow>>> = rows.filter { outstanding(it) == 0L && !it.loan.isRemoved }
+        .sortedWith(compareByDescending<LoanRow> { it.loan.localDate }.thenByDescending { it.loan.id })
+        .groupBy { it.loan.personId }.values.map { l -> l.first().personName to l }
+
     /** Open loans by person, in the order of [rows] (the earliest due first). */
     fun open(rows: List<LoanRow>): List<Open> = rows.filter { outstanding(it) > 0 }
         .groupBy { it.loan.personId to it.loan.currency }

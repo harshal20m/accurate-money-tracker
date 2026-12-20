@@ -1,5 +1,19 @@
 package com.androidwalesir.accuratemoneytracker.ui.feature.lending
 
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.customActions
+import androidx.compose.ui.semantics.CustomAccessibilityAction
+import androidx.compose.ui.graphics.Color
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.material3.rememberSwipeToDismissBoxState
+import androidx.compose.material3.SwipeToDismissBoxValue
+import androidx.compose.material3.SwipeToDismissBox
+import androidx.compose.material.icons.filled.KeyboardArrowUp
+import androidx.compose.material.icons.filled.KeyboardArrowDown
+import androidx.compose.material.icons.filled.Delete
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.background
+import androidx.compose.animation.animateContentSize
 import com.androidwalesir.accuratemoneytracker.ui.components.MoneyStatTile
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.text.font.FontWeight
@@ -122,7 +136,8 @@ data class LendingUi(
     val loading: Boolean = true,
     val totals: Map<String, Pair<Long, Long>> = emptyMap(),
     val open: List<LoanMath.Open> = emptyList(),
-    val settled: List<LoanRow> = emptyList(),
+    /** By person. */
+    val settled: List<Pair<String, List<LoanRow>>> = emptyList(),
     val showSettled: Boolean = false,
     val accounts: List<AccountEntity> = emptyList(),
 )
@@ -136,7 +151,7 @@ class LendingViewModel @Inject constructor(
     private val toasts: ToastCenter,
 ) : ViewModel() {
     val state: StateFlow<LendingUi> = combine(repo.observeLoans(), accounts.observeActive(), prefs.prefs) { loans, accs, p ->
-        LendingUi(false, LoanMath.totals(loans), LoanMath.open(loans), loans.filter { LoanMath.outstanding(it) == 0L }, p.showSettled, accs)
+        LendingUi(false, LoanMath.totals(loans), LoanMath.open(loans), LoanMath.settled(loans), p.showSettled, accs)
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), LendingUi())
 
     init {
@@ -144,6 +159,13 @@ class LendingViewModel @Inject constructor(
     }
 
     fun setShowSettled(on: Boolean) = viewModelScope.launch { prefs.setShowSettled(on) }
+
+    /** Off the list, with Undo. */
+    fun remove(rows: List<LoanRow>) = viewModelScope.launch {
+        val ids = rows.map { it.loan.id }
+        repo.setRemoved(ids, true)
+        toasts.show(ToastKind.DELETED, R.string.toast_loan_removed, detail = rows.first().personName, onUndo = { repo.setRemoved(ids, false) })
+    }
 
     fun settle(open: LoanMath.Open, amount: Money, accountId: Long, date: LocalDate) = viewModelScope.launch {
         val parts = LoanMath.allocate(open, amount.minor) ?: return@launch
@@ -195,16 +217,23 @@ fun LendingScreen(onBack: () -> Unit, onOpen: (Long) -> Unit, onAdd: () -> Unit,
                     MoneyStatTile("📤", stringResource(R.string.lending_tile_out), Money(t.second, c), expenseColor(), Modifier.weight(1f))
                 }
             }
+            if (s.open.isNotEmpty()) item(key = "people") {
+                val n = s.open.map { it.personId }.distinct().size
+                SectionHeader(pluralStringResource(R.plurals.lending_people_count, n, n), width)
+            }
             items(s.open, key = { "o${it.personId}${it.currency}" }) { o ->
-                PersonCard(o, onOpen, onSettle = { settling = o }, modifier = width.padding(horizontal = 16.dp, vertical = 6.dp).animateItem())
+                PersonCard(o, onOpen, onSettle = { settling = o }, modifier = width.padding(horizontal = 16.dp, vertical = 4.dp).animateItem())
             }
             if (s.settled.isNotEmpty()) item(key = "toggle") {
                 TextButton(onClick = { vm.setShowSettled(!s.showSettled) }, modifier = Modifier.padding(top = 8.dp).testTag("lending_show_settled")) {
-                    Text(if (s.showSettled) stringResource(R.string.lending_hide_settled) else pluralStringResource(R.plurals.lending_show_settled, s.settled.size, s.settled.size))
+                    Text(if (s.showSettled) stringResource(R.string.lending_hide_settled) else s.settled.sumOf { it.second.size }.let { n -> pluralStringResource(R.plurals.lending_show_settled, n, n) })
                 }
             }
-            if (s.showSettled) items(s.settled, key = { "s${it.loan.id}" }) { row ->
-                SettledItem(row, width.clickable { onOpen(row.loan.id) }.testTag("loan_settled_row").animateItem())
+            if (s.showSettled && s.settled.isNotEmpty()) {
+                item(key = "hint") { Text(stringResource(R.string.lending_swipe_hint), width.padding(horizontal = 24.dp, vertical = 4.dp), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant) }
+                items(s.settled, key = { (_, l) -> "s${l.first().loan.personId}" }) { (name, loans) ->
+                    SettledCard(name, loans, onOpen, vm::remove, width.padding(horizontal = 16.dp, vertical = 4.dp).animateItem())
+                }
             }
             item { Box(Modifier.heightIn(min = 88.dp)) }
         }
@@ -215,35 +244,104 @@ fun LendingScreen(onBack: () -> Unit, onOpen: (Long) -> Unit, onAdd: () -> Unit,
     }
 }
 
-/** One person: the total, what it is made of, and the two things to do about it. */
+/** The person's initial on a colour of their own, the same everywhere. */
+@Composable
+private fun PersonAvatar(name: String) {
+    val hue = (name.lowercase().hashCode() and 0x7fffffff) % 360
+    Box(Modifier.size(40.dp).clip(CircleShape).background(Color.hsl(hue.toFloat(), 0.45f, 0.42f)), contentAlignment = Alignment.Center) {
+        Text(name.take(1).uppercase(), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold, color = Color.White)
+    }
+}
+
+/** One person in two lines, with "Settle up" in view. A tap opens what it is made of. */
 @Composable
 private fun PersonCard(o: LoanMath.Open, onOpen: (Long) -> Unit, onSettle: () -> Unit, modifier: Modifier) {
     val f = LocalFormatting.current.money
     val c = CurrencyCode(o.currency)
     val owed = o.net > 0
-    val color = if (owed) incomeColor() else expenseColor()
+    var expanded by rememberSaveable { mutableStateOf(false) }
+    val late = o.overdue(DayKey.of(LocalDate.now()))
     AppCard(modifier.testTag("person_card")) {
-        Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                Surface(shape = CircleShape, color = MaterialTheme.colorScheme.secondaryContainer) {
-                    Box(Modifier.size(44.dp), contentAlignment = Alignment.Center) { Text(o.name.take(1).uppercase(), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold) }
-                }
+        Column(Modifier.animateContentSize()) {
+            Row(
+                Modifier.fillMaxWidth().clickable(onClickLabel = stringResource(R.string.loan_details)) { expanded = !expanded }.padding(start = 14.dp, end = 10.dp, top = 10.dp, bottom = 10.dp),
+                verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp),
+            ) {
+                PersonAvatar(o.name)
                 Column(Modifier.weight(1f)) {
-                    Text(o.name, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    Text(o.name, style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
                     Text(
-                        stringResource(if (o.net == 0L) R.string.lending_even else if (owed) R.string.lending_owes_label else R.string.lending_you_owe_label),
-                        style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        f.format(Money(kotlin.math.abs(o.net), c)), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold,
+                        color = if (o.net == 0L) MaterialTheme.colorScheme.onSurface else if (owed) incomeColor() else expenseColor(), maxLines = 1,
+                    )
+                    Text(
+                        if (late) stringResource(R.string.lending_late)
+                        else stringResource(if (o.net == 0L) R.string.lending_even else if (owed) R.string.lending_owes_label else R.string.lending_you_owe_label) +
+                            " · " + (o.loans.singleOrNull()?.loan?.note ?: pluralStringResource(R.plurals.lending_loans_count, o.loans.size, o.loans.size)),
+                        style = MaterialTheme.typography.bodySmall, color = if (late) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis,
                     )
                 }
-                Text(f.format(Money(kotlin.math.abs(o.net), c)), style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.SemiBold, color = color)
+                FilledTonalButton(onClick = onSettle, contentPadding = PaddingValues(horizontal = 14.dp), modifier = Modifier.testTag("person_settle")) { Text(stringResource(R.string.loan_settle_up)) }
+                Icon(if (expanded) Icons.Filled.KeyboardArrowUp else Icons.Filled.KeyboardArrowDown, null, tint = MaterialTheme.colorScheme.onSurfaceVariant)
             }
-            o.loans.forEach { row -> LoanLine(row, showSign = o.mixed) { onOpen(row.loan.id) } }
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                FilledTonalButton(onClick = onSettle, modifier = Modifier.weight(1f).testTag("person_settle")) { Text("✅ " + stringResource(R.string.loan_settle_up)) }
-                if (owed) AskButton(o.name, Money(o.net, c), o.loans.filter { it.loan.direction == LendDirection.LENT }.mapNotNull { it.loan.note }.distinct().joinToString(", ").ifEmpty { null }, Modifier.weight(1f))
+            if (expanded) Column(Modifier.padding(start = 16.dp, end = 16.dp, bottom = 12.dp)) {
+                o.loans.forEach { row -> LoanLine(row, showSign = o.mixed) { onOpen(row.loan.id) } }
+                if (owed) AskButton(o.name, Money(o.net, c), o.loans.filter { it.loan.direction == LendDirection.LENT }.mapNotNull { it.loan.note }.distinct().joinToString(", ").ifEmpty { null }, Modifier.fillMaxWidth())
             }
         }
     }
+}
+
+/** Everything settled with one person; a tap opens the single loans. Swiping takes one, or all of them, off the list. */
+@Composable
+private fun SettledCard(name: String, loans: List<LoanRow>, onOpen: (Long) -> Unit, onRemove: (List<LoanRow>) -> Unit, modifier: Modifier) {
+    var expanded by rememberSaveable { mutableStateOf(false) }
+    val f = LocalFormatting.current.money
+    val sums = loans.groupBy { it.loan.currency }.map { (code, l) -> f.format(Money(l.sumOf { it.loan.amountMinor }, CurrencyCode(code))) }.joinToString(" + ")
+    AppCard(modifier.testTag("settled_card")) {
+        Column(Modifier.animateContentSize()) {
+            SwipeToRemove(onRemove = { onRemove(loans) }, Modifier.testTag("settled_person")) {
+                Row(
+                    Modifier.fillMaxWidth().background(MaterialTheme.colorScheme.surfaceContainerLow).clickable(onClickLabel = stringResource(R.string.loan_details)) { expanded = !expanded }
+                        .padding(horizontal = 14.dp, vertical = 10.dp),
+                    verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp),
+                ) {
+                    PersonAvatar(name)
+                    Column(Modifier.weight(1f)) {
+                        Text(name, style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                        Text("✅ " + pluralStringResource(R.plurals.lending_settled_count, loans.size, loans.size), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    }
+                    Text(sums, style = MaterialTheme.typography.titleSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    Icon(if (expanded) Icons.Filled.KeyboardArrowUp else Icons.Filled.KeyboardArrowDown, null, tint = MaterialTheme.colorScheme.onSurfaceVariant)
+                }
+            }
+            if (expanded) loans.forEach { row ->
+                androidx.compose.runtime.key(row.loan.id) {
+                    SwipeToRemove(onRemove = { onRemove(listOf(row)) }, Modifier.testTag("loan_settled_row")) { SettledLine(row) { onOpen(row.loan.id) } }
+                }
+            }
+        }
+    }
+}
+
+/** Swipe either way; the same as an action for screen readers. The row comes back in place after Undo. */
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun SwipeToRemove(onRemove: () -> Unit, modifier: Modifier = Modifier, content: @Composable () -> Unit) {
+    val state = rememberSwipeToDismissBoxState()
+    val scope = rememberCoroutineScope()
+    val label = stringResource(R.string.action_delete)
+    SwipeToDismissBox(
+        state = state,
+        onDismiss = { if (it != SwipeToDismissBoxValue.Settled) { onRemove(); scope.launch { state.snapTo(SwipeToDismissBoxValue.Settled) } } },
+        backgroundContent = {
+            Box(
+                Modifier.fillMaxSize().background(MaterialTheme.colorScheme.errorContainer).padding(horizontal = 24.dp),
+                contentAlignment = if (state.dismissDirection == SwipeToDismissBoxValue.StartToEnd) Alignment.CenterStart else Alignment.CenterEnd,
+            ) { Icon(Icons.Filled.Delete, null, tint = MaterialTheme.colorScheme.onErrorContainer) }
+        },
+        modifier = modifier.semantics { customActions = listOf(CustomAccessibilityAction(label) { onRemove(); true }) },
+    ) { content() }
 }
 
 /** What one loan was for and when; opens its details. */
@@ -280,15 +378,20 @@ private fun LoanLine(row: LoanRow, showSign: Boolean, onClick: () -> Unit) {
 
 /** Paid back in full: with the amount it was about, not a zero. */
 @Composable
-private fun SettledItem(row: LoanRow, modifier: Modifier) {
+private fun SettledLine(row: LoanRow, onClick: () -> Unit) {
     val lent = row.loan.direction == LendDirection.LENT
-    ListItem(
-        leadingContent = { Text("✅", style = MaterialTheme.typography.titleMedium) },
-        headlineContent = { Text(stringResource(if (lent) R.string.loan_lent_to else R.string.loan_borrowed_from, row.personName)) },
-        supportingContent = { Text(listOfNotNull(row.loan.note, stringResource(R.string.lending_settled), mediumDate(DayKey.toDate(row.loan.localDate))).joinToString(" · ")) },
-        trailingContent = { Text(LocalFormatting.current.money.format(Money(row.loan.amountMinor, CurrencyCode(row.loan.currency))), style = MaterialTheme.typography.titleSmall, color = MaterialTheme.colorScheme.onSurfaceVariant) },
-        modifier = modifier,
-    )
+    val direction = stringResource(if (lent) R.string.loan_i_lent else R.string.loan_i_borrowed)
+    Row(
+        Modifier.fillMaxWidth().background(MaterialTheme.colorScheme.surfaceContainerLow).clickable(onClickLabel = stringResource(R.string.loan_details), onClick = onClick).padding(start = 64.dp, end = 14.dp, top = 8.dp, bottom = 8.dp),
+        verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp),
+    ) {
+        Column(Modifier.weight(1f)) {
+            Text(row.loan.note ?: direction, style = MaterialTheme.typography.bodyMedium, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            Text(listOfNotNull(direction.takeIf { row.loan.note != null }, mediumDate(DayKey.toDate(row.loan.localDate))).joinToString(" · "), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        }
+        Text(LocalFormatting.current.money.format(Money(row.loan.amountMinor, CurrencyCode(row.loan.currency))), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, null, tint = MaterialTheme.colorScheme.onSurfaceVariant)
+    }
 }
 
 /** Opens a ready message in an app of the user's choice; nothing is sent by itself. */

@@ -188,6 +188,9 @@ class LendRepository @Inject constructor(
 
     suspend fun syncAll() = dao.allIds().forEach { syncStatus(it) }
 
+    /** Takes settled loans off the list (or puts them back). The accounts don't change: what was paid stays paid. */
+    suspend fun setRemoved(ids: List<Long>, removed: Boolean) = dao.setRemoved(ids, removed)
+
     /** Deletes the loan and moves its payments to the trash (they would be meaningless on their own). */
     suspend fun deleteLoan(id: Long) = db.withTransaction {
         val personId = dao.loan(id)?.personId

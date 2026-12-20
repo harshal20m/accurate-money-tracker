@@ -1,5 +1,6 @@
 package com.androidwalesir.accuratemoneytracker.data.db.entity
 
+import androidx.room.ColumnInfo
 import androidx.room.Embedded
 import androidx.room.Entity
 import androidx.room.ForeignKey
@@ -136,6 +137,8 @@ data class LendBorrowEntity(
     val status: LendStatus = LendStatus.OPEN,
     /** The entry this came from when a bill was split. It is hidden while that entry is deleted, unless something was paid back. */
     val splitTxId: Long? = null,
+    /** The user took the settled loan off the list. Its payments stay, as that money really moved; it's back when something is open again. */
+    @ColumnInfo(defaultValue = "0") val isRemoved: Boolean = false,
 )
 
 @Entity(

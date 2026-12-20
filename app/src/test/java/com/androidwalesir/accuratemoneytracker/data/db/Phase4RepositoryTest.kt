@@ -153,6 +153,26 @@ class Phase4RepositoryTest {
         assertNull("settled people leave the list", raj())
     }
 
+    @Test fun settledLoansAreGroupedAndCanBeRemoved() = runBlocking {
+        lending.saveSplit(tx(40_000, 20261218), emptyList(), dinner, friends("Raj", "Amit"), "Dinner")
+        lending.saveSplit(tx(30_000, 20261210), emptyList(), Money(60_000, inr), friends("Raj"), "Cab")
+        suspend fun rows() = lending.observeLoans().first()
+        suspend fun groups() = LoanMath.settled(rows()).associate { (name, l) -> name to l.map { it.loan.note } }
+        assertTrue(groups().isEmpty())
+        lending.settleAll(LoanMath.allocate(LoanMath.open(rows()).first { it.name == "Raj" }, 70_000)!!, inr, bank, LocalDate.of(2026, 12, 18))
+        assertEquals("one group per person, the latest first", mapOf("Raj" to listOf("Dinner", "Cab")), groups())
+
+        val before = balance(); val spent = spent()
+        val cab = rows().single { it.loan.note == "Cab" }.loan.id
+        lending.setRemoved(listOf(cab), true)
+        assertEquals(mapOf("Raj" to listOf("Dinner")), groups())
+        assertEquals("the money really moved", before, balance()); assertEquals(spent, spent())
+        // The repayment was a mistake: the loan is open, so it's on the list again.
+        txRepo.delete(lending.observePayments(cab).first().single { it.tx.type == TransactionType.INCOME }.tx.id)
+        assertTrue(LoanMath.open(rows()).any { o -> o.loans.any { it.loan.id == cab } })
+        lending.setRemoved(listOf(cab), false)
+    }
+
     @Test fun owingEachOtherIsSettledByTheDifference() = runBlocking {
         lending.saveSplit(tx(40_000, 20261218), emptyList(), Money(80_000, inr), friends("Raj"), "Dinner")
         lending.saveSplit(tx(30_000, 20261218), emptyList(), Money(60_000, inr), friends("Raj", paidBy = "Raj"), "Cab")

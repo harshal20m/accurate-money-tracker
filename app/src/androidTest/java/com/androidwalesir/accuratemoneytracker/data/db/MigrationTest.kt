@@ -84,14 +84,14 @@ class MigrationTest {
         }
     }
 
-    /** v6 → v7: loans stay and belong to no split. */
-    @Test fun migrate6To7KeepsLoans() {
+    /** v6 → v8: loans stay, belong to no split and are on the list. */
+    @Test fun migrate6To8KeepsLoans() {
         helper.createDatabase(NAME, 6).use { db ->
             db.execSQL("INSERT INTO people (id, name) VALUES (1, 'Raj')")
             db.execSQL("INSERT INTO lend_borrow (id, personId, direction, amountMinor, currency, localDate, status) VALUES (1, 1, 'LENT', 500, 'INR', 20261220, 'OPEN')")
         }
-        helper.runMigrationsAndValidate(NAME, 7, true, Migrations.MIGRATION_6_7).use { db ->
-            db.query("SELECT amountMinor, splitTxId FROM lend_borrow").use { c -> check(c.moveToFirst() && c.getLong(0) == 500L && c.isNull(1)) }
+        helper.runMigrationsAndValidate(NAME, 8, true, Migrations.MIGRATION_6_7, Migrations.MIGRATION_7_8).use { db ->
+            db.query("SELECT amountMinor, splitTxId, isRemoved FROM lend_borrow").use { c -> check(c.moveToFirst() && c.getLong(0) == 500L && c.isNull(1) && c.getInt(2) == 0) }
         }
     }
 
