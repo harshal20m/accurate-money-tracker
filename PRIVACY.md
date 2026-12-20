@@ -1,0 +1,55 @@
+# Privacy
+
+Last changed: 20 December 2026. Applies to Accurate Money Tracker by Harshal Mali.
+
+**In short: your entries stay on your phone.** There is no account, no advertising, no tracking or analytics, and no
+server of ours. The developer never sees your data.
+
+## What is stored, and where
+
+Everything you enter (entries, accounts, categories, budgets, loans, projects, habits, settings) is stored in the app's
+private storage on your phone. Conversations in Tell AI are kept only while the app is open.
+
+## When the app goes online
+
+Only for features you use or turn on:
+
+| Feature | Goes to | What is sent |
+|---|---|---|
+| Downloading the AI model | Hugging Face | A normal download request, nothing about you. Afterwards the model works offline |
+| Exchange rates (off by default) | European Central Bank | A normal download request |
+| Your own AI key (off by default) | The service you choose: OpenRouter, Google, OpenAI, Anthropic or your own server | What that job needs: the text you write, category and account names, descriptions and a few sample rows when importing a statement, or monthly totals for a summary. In Tell AI your figures go along only with a second switch, also off by default |
+| Google Drive backup (Play edition only, off by default) | Your own Google Drive | A backup encrypted with your password |
+
+As with every connection, these services see your IP address and handle the request under their own privacy terms.
+**Bank messages and the names of people you lent to are never sent to an AI service.**
+
+## Bank messages
+
+- **GitHub edition:** can't read messages or notifications at all.
+- **Other editions:** only after you allow it in Android's settings. Messages are read on the phone, the text is deleted
+  a day after you have dealt with the entry, and it is never part of a backup.
+
+## Permissions
+
+Internet (the features above), notifications (reminders and alerts you turn on), start after reboot (so reminders
+survive it). Notification access or SMS only in the editions that detect payments.
+
+## Security
+
+Backups are encrypted with AES-256 and a key made from your password; without it nobody, including the developer, can
+open them. AI keys are encrypted with Android's Keystore. You can lock the app with your fingerprint or screen lock.
+
+## Deleting your data
+
+Delete single entries in the app, or everything by uninstalling it or clearing its data in Android's settings. Backup
+files you saved elsewhere stay until you delete them.
+
+## Children
+
+The app isn't directed at children, and it collects no data from anyone.
+
+## Changes and questions
+
+Changes are published on this page. Questions: open an issue, or write to
+[@harshal20m](https://github.com/harshal20m).

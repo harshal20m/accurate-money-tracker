@@ -197,7 +197,7 @@ fun HomeScreen(
             horizontalAlignment = Alignment.CenterHorizontally,
         ) {
             Column(Modifier.widthIn(max = 720.dp).fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                val pending = SetupItem.entries.filterNot { it in prefs.setupCompleted }
+                val pending = SetupItem.available.filterNot { it in prefs.setupCompleted }
                 if (!prefs.setupChecklistDismissed && pending.isNotEmpty()) {
                     SetupChecklistCard(
                         pending = pending,
@@ -335,7 +335,7 @@ private fun SetupChecklistCard(
     onDismiss: () -> Unit,
 ) {
     var expanded by rememberSaveable { mutableStateOf(false) }
-    val total = SetupItem.entries.size
+    val total = SetupItem.available.size
     val done = total - pending.size
     Surface(
         shape = RoundedCornerShape(28.dp),

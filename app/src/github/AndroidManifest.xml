@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- github flavor: no notification access, so Play Protect lets people install the downloaded APK. -->
+<manifest xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:tools="http://schemas.android.com/tools">
+    <application>
+        <service
+            android:name=".detection.DetectionListenerService"
+            tools:node="remove" />
+    </application>
+</manifest>

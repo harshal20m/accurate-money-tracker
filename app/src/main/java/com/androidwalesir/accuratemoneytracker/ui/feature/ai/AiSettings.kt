@@ -1,5 +1,6 @@
 package com.androidwalesir.accuratemoneytracker.ui.feature.ai
 
+import com.androidwalesir.accuratemoneytracker.BuildConfig
 import androidx.compose.foundation.selection.selectable
 import androidx.core.net.toUri
 import androidx.compose.foundation.layout.size
@@ -319,7 +320,7 @@ fun AiSettingsScreen(onBack: () -> Unit, onPlayground: () -> Unit, vm: AiSetting
             }
 
             // Bank messages: on-device providers only.
-            ProviderCard(width, "📨", stringResource(R.string.ai_section_messages), null) {
+            if (BuildConfig.DETECTION) ProviderCard(width, "📨", stringResource(R.string.ai_section_messages), null) {
             val onDeviceReady = s.ai.localEnabled && localReady
             ListItem(
                 modifier = width.toggleable(s.ai.messagesFallback, enabled = onDeviceReady, role = Role.Switch, onValueChange = vm::setMessages).testTag("ai_messages"),

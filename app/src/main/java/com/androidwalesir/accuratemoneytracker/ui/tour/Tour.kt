@@ -1,5 +1,6 @@
 package com.androidwalesir.accuratemoneytracker.ui.tour
 
+import com.androidwalesir.accuratemoneytracker.BuildConfig
 import androidx.activity.compose.BackHandler
 import androidx.annotation.StringRes
 import androidx.compose.animation.core.Animatable
@@ -81,7 +82,12 @@ enum class TourStep(val tab: TourTab, val target: TourTarget?, @param:StringRes 
     REVIEW(TourTab.MORE, TourTarget.REVIEW, R.string.tour_review, R.string.tour_review_text),
     TOOLS(TourTab.MORE, TourTarget.TOOLS, R.string.tour_tools, R.string.tour_tools_text),
     SETTINGS(TourTab.MORE, TourTarget.SETTINGS, R.string.tour_settings, R.string.tour_settings_text),
-    DONE(TourTab.HOME, null, R.string.tour_done, R.string.tour_done_text),
+    DONE(TourTab.HOME, null, R.string.tour_done, R.string.tour_done_text);
+
+    companion object {
+        /** Without the review inbox where the app can't read bank messages. */
+        val available: List<TourStep> = entries.filter { it != REVIEW || BuildConfig.DETECTION }
+    }
 }
 
 class TourState {
@@ -89,7 +95,7 @@ class TourState {
     /** Read every frame by the overlay, so it follows screen changes and scrolling; not observable on purpose. */
     internal val places = HashMap<TourTarget, LayoutCoordinates>()
 
-    fun start() { step = TourStep.entries.first() }
+    fun start() { step = TourStep.available.first() }
 }
 
 val LocalTour = staticCompositionLocalOf { TourState() }
@@ -116,7 +122,8 @@ fun Modifier.tourTarget(target: TourTarget): Modifier {
 @Composable
 fun TourOverlay(tour: TourState, onEnd: () -> Unit) {
     val step = tour.step ?: return
-    val steps = TourStep.entries
+    val steps = TourStep.available
+    val at = steps.indexOf(step)
     var rect by remember { mutableStateOf<Rect?>(null) }
     LaunchedEffect(step) {
         while (true) withInfiniteAnimationFrameNanos {
@@ -125,7 +132,7 @@ fun TourOverlay(tour: TourState, onEnd: () -> Unit) {
         }
     }
     DisposableEffect(Unit) { onDispose { tour.step = null } }
-    BackHandler { if (step.ordinal > 0) tour.step = steps[step.ordinal - 1] else onEnd() }
+    BackHandler { if (at > 0) tour.step = steps[at - 1] else onEnd() }
 
     val hole = remember { Animatable(Rect.Zero, Rect.VectorConverter) }
     LaunchedEffect(rect) {
@@ -180,13 +187,13 @@ fun TourOverlay(tour: TourState, onEnd: () -> Unit) {
                     }
                     Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                         Text(
-                            stringResource(R.string.tour_count, step.ordinal + 1, steps.size), Modifier.weight(1f),
+                            stringResource(R.string.tour_count, at + 1, steps.size), Modifier.weight(1f),
                             style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant,
                         )
                         val last = step == steps.last()
                         if (!last) TextButton(onClick = onEnd, modifier = Modifier.testTag("tour_skip")) { Text(stringResource(R.string.tour_skip)) }
-                        Button(onClick = { if (last) onEnd() else tour.step = steps[step.ordinal + 1] }, modifier = Modifier.testTag("tour_next")) {
-                            Text(stringResource(if (last) R.string.tour_finish else if (step.ordinal == 0) R.string.tour_start else R.string.tour_next))
+                        Button(onClick = { if (last) onEnd() else tour.step = steps[at + 1] }, modifier = Modifier.testTag("tour_next")) {
+                            Text(stringResource(if (last) R.string.tour_finish else if (at == 0) R.string.tour_start else R.string.tour_next))
                         }
                     }
                 }

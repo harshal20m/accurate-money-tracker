@@ -61,7 +61,7 @@ The product spec is `theorder.md` and the approved Phase 0 plan is `PLAN.md`. Wo
   - Navigation uses type-safe routes in `ui/navigation/Routes.kt`, where `id = 0` means "new".
   - `NavigationSuiteScaffold` gives a bottom bar on phones and a rail on tablets. Never lock orientation.
 - **Setup checklist**: items are `SetupItem` values. Only show items whose feature exists, and add an item in the phase that builds the feature.
-- **Flavors**: `play` and `foss`. `foss` adds the `.foss` applicationId suffix. Flavor-specific code goes in `src/play` / `src/foss`.
+- **Flavors**: `play`, `foss` and `github`. `github` is for APK downloads: no notification access or SMS (Play Protect blocks those outside Play), no Drive, same package as `play`. `BuildConfig.DETECTION` is false there: hide everything about bank messages behind it (`SetupItem.available`, `TourStep.available`). `foss` adds the `.foss` applicationId suffix. Flavor-specific code goes in `src/play` / `src/foss`.
   - Keep the same class names in both source sets (e.g. `detection/SmsSupport`) so `main` compiles against either.
 - **Lint**: in composables, read locale and resources through `LocalConfiguration`/`LocalResources`, not `Locale.getDefault()` or `LocalContext.resources`.
 - **Release signing**: release builds use the upload key from `~/.keystores/accuratemoneytracker/signing.properties` (`storeFile`, `storePassword`, `keyAlias`, `keyPassword`), or the file named by `AMT_SIGNING_PROPERTIES` (CI).
@@ -71,6 +71,7 @@ The product spec is `theorder.md` and the approved Phase 0 plan is `PLAN.md`. Wo
   - Debug builds have their own package (`.debug` suffix, also `.foss.debug`), name ("Test Money Tracker") and orange icon from `src/debug`, so they run next to the signed app with separate data. adb commands for a debug build need the suffixed package; class names don't change.
   - The APK on the user's phone is signed with their own key (Android Studio → Generate Signed APK, output in `app/play/release`, untracked), not with the upload key. Which one stays is undecided; updates need the same key.
   - Play Protect in India blocks APKs opened from chat apps, browsers or file managers when they declare sensitive permissions (seen 2026-12-20 with an APK sent over WhatsApp). Installing from Android Studio worked. For others, use a Play testing track.
+  - The project is source-available, not open source (user's wish: no copying or renaming): `LICENSE.md` (PolyForm Strict 1.0.0), `COPYRIGHT.md`, `PRIVACY.md`, `README.md`; short versions in `AboutSection`. Keep `PRIVACY.md` and `privacy_text` true when a feature sends data somewhere new.
   - Raise `versionCode`/`versionName` for builds that go to a phone: Settings → About (`AboutSection.kt`) shows the version.
   - Debug installs from before 2026-12-20 used the real package with the debug key: a signed build won't install over one until it's uninstalled (back up first).
 

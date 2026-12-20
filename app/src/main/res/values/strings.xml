@@ -1038,6 +1038,28 @@
     <string name="about_instagram_name" translatable="false">\@20harshal</string>
     <string name="about_instagram_url" translatable="false">https://www.instagram.com/20harshal</string>
     <string name="about_version">Version %1$s</string>
+    <string name="about_privacy">Privacy</string>
+    <string name="about_privacy_hint">Your data stays on your phone</string>
+    <string name="about_licence">Licence and copyright</string>
+    <string name="about_licence_hint">Free to use, not to copy or rename</string>
+    <string-array name="privacy_text">
+        <item>Your entries stay on your phone. There is no account, no ads, no tracking and no server of ours: the developer never sees your data.</item>
+        <item>The app goes online only for things you turn on: downloading the AI model (from Hugging Face), exchange rates (from the European Central Bank), and your own AI key if you add one.</item>
+        <item>With your own AI key, the text you write to Tell AI goes to the service you chose. Your figures go along only if you switch that on as well. Bank messages and the names of people you lent to are never sent.</item>
+        <item>The downloaded AI works without internet. What you write to it stays on the phone.</item>
+        <item>If this edition can read bank messages, it does so only after you allow it, and only on the phone. A message\'s text is deleted a day after you have dealt with it.</item>
+        <item>Backups are encrypted with your password. Nobody can open them without it, and it can\'t be recovered.</item>
+        <item>To delete everything, remove the app or clear its data in Android\'s settings. Backups you saved elsewhere stay until you delete them.</item>
+    </string-array>
+    <string-array name="licence_text">
+        <item>© 2026 Harshal Mali. All rights reserved, except what the licence allows.</item>
+        <item>You may use this app for free for personal and other noncommercial purposes, and read its code to learn from it (PolyForm Strict License 1.0.0).</item>
+        <item>Without written permission you may not upload it anywhere, share changed versions, rename it, put your own name on it, sell it, or use its code, icon or name in another app.</item>
+        <item>Doing so anyway is copyright infringement. Copies will be reported and taken down.</item>
+        <item>Only trust downloads from github.com/harshal20m. A copy from elsewhere may have been changed to steal data.</item>
+        <item>The app comes as it is, without any warranty. Check important figures yourself: it is no financial advice.</item>
+        <item>Parts by others keep their own licences: AndroidX, Jetpack Compose, Kotlin, Hilt, Vico, PdfBox-Android and LiteRT-LM (Apache 2.0), Bouncy Castle (MIT), and the Qwen models (Apache 2.0, Alibaba Cloud).</item>
+    </string-array>
     <string name="chat_new">New chat</string>
     <string name="onboarding_ai_title">Meet your AI assistant</string>
     <string name="onboarding_ai_body">It\'s the best part of this app, so do try it. It needs one download, and then works without internet.</string>

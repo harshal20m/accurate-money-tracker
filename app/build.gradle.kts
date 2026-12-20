@@ -36,6 +36,8 @@ android {
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
         // Each UI test starts from a clean install (Hilt singletons hold DataStore/Room in memory).
         testInstrumentationRunnerArguments["clearPackageData"] = "true"
+        // Reading bank messages. Everything about it is hidden where it's false.
+        buildConfigField("boolean", "DETECTION", "true")
     }
 
     flavorDimensions += "distribution"
@@ -47,6 +49,13 @@ android {
             dimension = "distribution"
             applicationIdSuffix = ".foss"
             versionNameSuffix = "-foss"
+        }
+        // For downloads from GitHub: no notification access and no SMS, because Play Protect blocks apps that declare
+        // them when they are opened from a browser, chat or file manager. Same package as play, so it updates it.
+        create("github") {
+            dimension = "distribution"
+            versionNameSuffix = "-github"
+            buildConfigField("boolean", "DETECTION", "false")
         }
     }
 

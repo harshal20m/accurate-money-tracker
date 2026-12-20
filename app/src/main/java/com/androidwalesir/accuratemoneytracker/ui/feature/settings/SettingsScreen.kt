@@ -1,5 +1,6 @@
 package com.androidwalesir.accuratemoneytracker.ui.feature.settings
 
+import com.androidwalesir.accuratemoneytracker.BuildConfig
 import com.androidwalesir.accuratemoneytracker.ui.components.GroupCard
 import com.androidwalesir.accuratemoneytracker.ui.components.GroupDivider
 import com.androidwalesir.accuratemoneytracker.ui.components.GroupNote
@@ -160,12 +161,12 @@ fun SettingsScreen(onBack: () -> Unit, onCategories: () -> Unit, onProjects: () 
                 SwitchRow("📵", stringResource(R.string.settings_secure_screen), p.secureScreen, vm::setSecureScreen, subtitle = stringResource(R.string.settings_secure_screen_hint), tone = Tone.ERROR)
             }
 
-            GroupCard(title = stringResource(R.string.settings_section_detection)) {
-                NavRow(
+            GroupCard(title = stringResource(if (BuildConfig.DETECTION) R.string.settings_section_detection else R.string.ai_title)) {
+                if (BuildConfig.DETECTION) NavRow(
                     "📨", stringResource(R.string.detect_settings_title), onDetection, Modifier.testTag("setting_detection"),
                     subtitle = stringResource(if (p.detectionEnabled) R.string.detect_state_on else R.string.detect_state_off), tone = Tone.PRIMARY,
                 )
-                GroupDivider()
+                if (BuildConfig.DETECTION) GroupDivider()
                 NavRow(
                     "✨", stringResource(R.string.ai_title), onAi, Modifier.testTag("setting_ai"),
                     subtitle = stringResource(if (p.ai.localEnabled || p.ai.cloudEnabled) R.string.ai_state_on else R.string.ai_state_off),

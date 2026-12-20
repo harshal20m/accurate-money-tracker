@@ -1,5 +1,6 @@
 package com.androidwalesir.accuratemoneytracker.ui.feature.more
 
+import com.androidwalesir.accuratemoneytracker.BuildConfig
 import com.androidwalesir.accuratemoneytracker.ui.tour.tourTarget
 import com.androidwalesir.accuratemoneytracker.ui.tour.TourTarget
 import com.androidwalesir.accuratemoneytracker.ui.navigation.LocalNavBarSpace
@@ -68,8 +69,8 @@ fun MoreScreen(
                 }
             }
 
-            val tiles = listOf(
-                Tile("📥", R.string.review_title, R.string.review_more_hint, Tone.PRIMARY, "more_review", reviewCount, onReview),
+            val tiles = listOfNotNull(
+                if (!BuildConfig.DETECTION) null else Tile("📥", R.string.review_title, R.string.review_more_hint, Tone.PRIMARY, "more_review", reviewCount, onReview),
                 Tile("📄", R.string.import_title, R.string.import_more_hint, Tone.SECONDARY, "more_import", 0, onImport),
                 Tile("🧳", R.string.projects_title, R.string.projects_more_hint, Tone.TERTIARY, "more_projects", 0, onProjects),
                 Tile("🤝", R.string.lending_title, R.string.lending_more_hint, Tone.SECONDARY, "more_lending", 0, onLending),

@@ -1,5 +1,6 @@
 package com.androidwalesir.accuratemoneytracker.data.prefs
 
+import com.androidwalesir.accuratemoneytracker.BuildConfig
 import androidx.datastore.core.DataStore
 import androidx.datastore.preferences.core.Preferences
 import androidx.datastore.preferences.core.booleanPreferencesKey
@@ -23,7 +24,14 @@ enum class ScreenAnimation { SLIDE, FADE, ZOOM, RISE, BOUNCE, NONE }
 enum class AnimationSpeed { RELAXED, NORMAL, FAST }
 
 /** Optional setup steps shown on the home "Finish setting up" card. */
-enum class SetupItem { ACCOUNTS, PERIODS, CATEGORIES, BUDGET, APP_LOCK, BACKUP, DETECTION, AI_ASSISTANT }
+enum class SetupItem {
+    ACCOUNTS, PERIODS, CATEGORIES, BUDGET, APP_LOCK, BACKUP, DETECTION, AI_ASSISTANT;
+
+    companion object {
+        /** The items whose feature this edition of the app has. */
+        val available: List<SetupItem> get() = entries.filter { it != DETECTION || BuildConfig.DETECTION }
+    }
+}
 
 /** "What did you spend today?", at the user's own time. Off until the user turns it on. */
 data class DailyReminder(
