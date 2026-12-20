@@ -120,12 +120,13 @@ class MainActivity : AppCompatActivity() {
         const val ACTION_OPEN_HABITS = "com.androidwalesir.accuratemoneytracker.OPEN_HABITS"
         const val ACTION_OPEN_REVIEW = "com.androidwalesir.accuratemoneytracker.OPEN_REVIEW"
         const val ACTION_REVIEW_DETECTION = "com.androidwalesir.accuratemoneytracker.REVIEW_DETECTION"
+        const val ACTION_OPEN_UPDATE = "com.androidwalesir.accuratemoneytracker.OPEN_UPDATE"
         const val EXTRA_RULE_ID = "rule_id"
         const val EXTRA_DETECTION_ID = "detection_id"
         const val EXTRA_DATE = "date"
         private val HANDLED = setOf(
             ACTION_TELL_AI, ACTION_ADD, ACTION_ADD_EXPENSE, ACTION_ADD_FROM_RULE, ACTION_OPEN_BUDGETS, ACTION_OPEN_REPORTS, ACTION_OPEN_LENDING, ACTION_OPEN_HABITS,
-            ACTION_OPEN_REVIEW, ACTION_REVIEW_DETECTION,
+            ACTION_OPEN_REVIEW, ACTION_REVIEW_DETECTION, ACTION_OPEN_UPDATE,
         )
     }
 }

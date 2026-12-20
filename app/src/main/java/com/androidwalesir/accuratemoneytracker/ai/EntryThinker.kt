@@ -1,5 +1,6 @@
 package com.androidwalesir.accuratemoneytracker.ai
 
+import com.androidwalesir.accuratemoneytracker.domain.DayEntryParser
 import com.androidwalesir.accuratemoneytracker.ai.AiTasks.Exchange
 import com.androidwalesir.accuratemoneytracker.importer.Amounts
 import java.math.BigDecimal
@@ -65,7 +66,48 @@ class EntryThinker(private val complete: suspend (AiRequest) -> String) {
         null
     }
 
+    /** One entry: the model's [item], the rules' reading of the same words, or both. [sure]: they're about the same words. */
+    data class Pair(val item: Item?, val rule: DayEntryParser.Draft?, val sure: Boolean)
+
     companion object {
+        /**
+         * Puts every thing next to its own amount. The small model names things well but swaps their amounts ("250 geyser
+         * repair 200 pani puri" became geyser 200): without commas it got 42 of 60 right. Where a thing stands in the text
+         * is certain, so when its amount comes from other words, the amount beside it wins. [rules] holds the pieces of
+         * [text], each with the words it came from; pieces the model missed are added.
+         */
+        fun pair(items: List<Item>, rules: List<DayEntryParser.Draft>, text: String): List<Pair> {
+            val where = items.map { i -> i.name?.let { n -> rules.indices.filter { has(rules[it].source, n) } }.orEmpty() }
+            val owner = arrayOfNulls<Int>(items.size)
+            // The same thing twice ("chai 20, chai 30"): first the piece that also has the amount.
+            for (exact in listOf(true, false)) for (i in items.indices) {
+                if (owner[i] != null) continue
+                owner[i] = where[i].firstOrNull { r -> r !in owner && rules[r].amount != null && (!exact || same(rules[r].amount, items[i].amount)) }
+                    ?.takeIf { r -> where.count { r in it } == 1 || same(rules[r].amount, items[i].amount) || where[i].size > 1 }
+            }
+            val left = numbersIn(text).toMutableList()
+            fun take(a: BigDecimal) = left.indexOfFirst { same(it, a) }.also { if (it >= 0) left.removeAt(it) } >= 0
+            val out = mutableListOf<Pair>()
+            for (i in items.indices) {
+                val rule = owner[i]?.let { rules[it] } ?: continue
+                // "2 shirts 900": if both numbers stand in these words, the model's choice stays.
+                val amount = items[i].amount.takeIf { a -> numbersIn(rule.source).any { same(it, a) } } ?: rule.amount!!
+                take(amount); out += Pair(items[i].copy(amount = amount), rule, sure = true)
+            }
+            for (i in items.indices) if (owner[i] == null) {
+                // Not found in one piece: its amount counts only if no other thing has it.
+                if (!take(items[i].amount)) continue
+                val r = rules.indices.firstOrNull { r -> same(rules[r].amount, items[i].amount) && out.none { it.rule === rules[r] } }
+                out += Pair(items[i], r?.let { rules[it] }, sure = false)
+            }
+            for ((n, r) in rules.withIndex()) if (r.amount != null && where.none { n in it } && out.none { it.rule === r } && take(r.amount)) out += Pair(null, r, sure = true)
+            return out.sortedBy { p -> p.rule?.let { r -> rules.indexOfFirst { it === r } } ?: rules.size }
+        }
+
+        private fun same(a: BigDecimal?, b: BigDecimal?) = a != null && b != null && a.compareTo(b) == 0
+        private fun has(words: String, name: String) =
+            Regex("(?<![\\p{L}\\p{N}])" + name.trim().split(Regex("\\s+")).joinToString("\\s+") { Regex.escape(it) } + "(?![\\p{L}\\p{N}])", RegexOption.IGNORE_CASE).containsMatchIn(words)
+
         private const val TIMEOUT_MS = 60_000L
         private val NO_SCHEMA = JsonObject(emptyMap())
         private val YESTERDAY = Regex("(?i)\\b(yesterday|kal)\\b")

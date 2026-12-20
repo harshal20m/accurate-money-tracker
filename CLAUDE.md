@@ -153,6 +153,11 @@ The product spec is `theorder.md` and the approved Phase 0 plan is `PLAN.md`. Wo
 - `ImportDedupe.MAX_DAYS` = 2 (posting delay). Edit view models have a `saving` flag and `AddTxViewModel.save` ignores a closed sheet, against double taps. Opening an already accepted detection opens its transaction.
 - Entering the same amount twice on a day is allowed but warned about: `sameDayTwin` → warning toast in the add sheet, a line per entry in Tell AI's confirmation.
 
+## Updates (GitHub edition)
+- `update/AppUpdates.kt`, only with `BuildConfig.UPDATES` (the `github` flavor; Play forbids it and foss has its own key). `UpdateWorker` asks GitHub's `releases/latest` daily and at app start when the last check is over 6 h old; one notification per version, a `LiveDot` on the Settings icon, `UpdateCard` in Settings and About. The user downloads in the browser: no install permission, it could bring Play Protect's block back.
+- A release needs a tag `vX.Y.Z` higher than `versionName`, an APK with "github" in its name, and "- " lines in its text (shown as what's new). Drafts and pre-releases aren't offered.
+- Test tags: `update_dot`, `update_card`, `update_download`, `update_check`, `update_tell`.
+
 ## Feedback and motion
 - `ui/components/Toasts.kt`: view models inject the singleton `ToastCenter` and call `saved` / `deleted` / `show(kind, message, money, type, category, detail, onUndo)` after every save and delete. `ToastHost` sits at the top of `MainScaffold`; a bottom sheet that stays open after a delete (DaySheet) has its own with `inSheet = true`. Icons are drawn on a Canvas.
 - `DaySheet` also closes when its sheet state settles on Hidden: content resizing during the closing animation makes Material skip `onDismissRequest` and leaves an invisible window that swallows touches. Do the same in any sheet whose content can change while closing.
@@ -202,6 +207,7 @@ The product spec is `theorder.md` and the approved Phase 0 plan is `PLAN.md`. Wo
   - **Permission**: looking is free; every `Tool.changes` ends in `Reply.Confirm` (or drafts to check) and can be undone. At most 20 deletions at once, and never "everything". Made-up examples are only added on request, as drafts.
   - `ChatTurn.request` is what "and last month?" builds on; "it"/"those" are the entries the last answer showed (`shownIds`).
   - Small talk (`SmallChat.reply`, the assistant is called Penny) sees only earlier small talk and the figures just shown: a "delete" further up coloured every later answer.
+- **Amounts come from where a thing stands**: `EntryThinker.pair` gives each thing the amount beside it, whatever the model said. Without commas 0.8B got 42 of 60 amounts right ("250 geyser repair 200 pani puri" became geyser 200). `EntryThinkerTest` holds its real replies.
 - **Entries are read in steps** (`ai/EntryThinker`, in `readEntries` for the phone's model): first every thing with its amount, then one thing at a time what it is and where it belongs ("a street snack -> Restaurants"). Measured with 0.8B: 24 of 24 amounts; categories 9 of 24 when done together, 25 of 30 one by one. 2B: 24 of 24 and 20 of 24 even together. Qwen's own thinking mode (`ThinkingConfig(true)`) took 20 s and gave no answer: don't use it.
   - Amounts must be in the text as often as they're used; amounts the model missed come from the rules. Known words and how the user filed the same note before (`categoryBefore`) go before thinking. A category the model picked is marked `categoryAssumed` ("I think it belongs here. Right?"); "Other" means it doesn't know, so the user is asked.
   - The rules (`DayEntryParser`) split on "aur", "200pani", "chai 20 samosa 30" and "40 auto 80 momos". Several things with prices are entries even if no word is known (`looksLikeEntries`).

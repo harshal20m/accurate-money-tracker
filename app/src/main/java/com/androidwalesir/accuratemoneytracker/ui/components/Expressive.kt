@@ -1,5 +1,6 @@
 package com.androidwalesir.accuratemoneytracker.ui.components
 
+import androidx.compose.foundation.layout.offset
 import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.spring
@@ -308,5 +309,14 @@ fun AppCard(
     androidx.compose.material3.Card(
         onClick, modifier.pressScale(source, 0.98f), enabled = enabled, shape = RoundedCornerShape(28.dp), colors = colors,
         interactionSource = source, content = content,
+    )
+}
+
+/** A small green dot with a ring, at the corner of an icon: something new is waiting there. */
+@Composable
+fun LiveDot(modifier: Modifier = Modifier) {
+    Box(
+        modifier.offset(x = 3.dp, y = (-3).dp).size(13.dp).background(MaterialTheme.colorScheme.surface, CircleShape).padding(2.dp)
+            .background(Color(0xFF25D366), CircleShape),
     )
 }

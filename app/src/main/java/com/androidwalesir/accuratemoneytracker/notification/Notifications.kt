@@ -1,5 +1,6 @@
 package com.androidwalesir.accuratemoneytracker.notification
 
+import com.androidwalesir.accuratemoneytracker.BuildConfig
 import android.Manifest
 import android.app.NotificationChannel
 import android.app.NotificationManager
@@ -22,6 +23,7 @@ object Notifications {
     const val CH_REMINDERS = "reminders"
     const val CH_LENDING = "lending"
     const val CH_DETECTED = "detected"
+    const val CH_UPDATES = "updates"
     const val CH_DAILY = "daily_reminder"
 
     // Notification ids: one slot per kind and entity.
@@ -51,6 +53,9 @@ object Notifications {
                     .apply { description = context.getString(R.string.reminder_daily_hint) },
                 NotificationChannel(CH_DETECTED, context.getString(R.string.channel_detected), NotificationManager.IMPORTANCE_DEFAULT)
                     .apply { description = context.getString(R.string.channel_detected_desc) },
+            ) + if (!BuildConfig.UPDATES) emptyList() else listOf(
+                NotificationChannel(CH_UPDATES, context.getString(R.string.channel_updates), NotificationManager.IMPORTANCE_DEFAULT)
+                    .apply { description = context.getString(R.string.channel_updates_desc) },
             )
         )
     }

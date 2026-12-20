@@ -65,6 +65,15 @@ class DayEntryParserTest {
         assertEquals(today.minusDays(1), parse("sabzi 150 kal").single().date)
     }
 
+    @Test fun amountFirstAfterAVerb() {
+        val d = parse("yesterday paid 300 for pizza 200 for coke")
+        assertEquals(listOf("300", "200"), d.map { it.amount!!.toPlainString() })
+        assertEquals(listOf("Pizza", "Coke"), d.map { it.note })
+        assertEquals("the day is for both", List(2) { today.minusDays(1) }, d.map { it.date })
+        assertEquals("the phone's keyboard turns aur into our", 3, parse("250 geyser repair 200 pani puri our 60 sandwich").size)
+        assertEquals("12 is how many, not what it cost", 1, parse("bought 12 eggs 100").size)
+    }
+
     @Test fun numberGluedToTheWord() {
         val d = parse("had lunch with friends250, coffee120")
         assertEquals(listOf("250", "120"), d.map { it.amount!!.toPlainString() })

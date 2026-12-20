@@ -77,6 +77,7 @@ fun SettingsScreen(onBack: () -> Unit, onCategories: () -> Unit, onProjects: () 
         modifier = Modifier.nestedScroll(scroll.nestedScrollConnection),
     ) { padding ->
         Column(Modifier.padding(padding).fillMaxSize().verticalScroll(rememberScrollState())) {
+            UpdateCard()
             GroupCard(title = stringResource(R.string.settings_section_region)) {
                 ValueRow(stringResource(R.string.settings_language), languageLabel(AppLanguage.current()), { dialog = "language" }, icon = "🗣️", tone = Tone.PRIMARY)
                 GroupDivider()
@@ -188,7 +189,7 @@ fun SettingsScreen(onBack: () -> Unit, onCategories: () -> Unit, onProjects: () 
                 GroupDivider()
                 NavRow("🔁", stringResource(R.string.settings_rerun_setup), { dialog = "rerun" }, subtitle = stringResource(R.string.settings_rerun_setup_hint))
                 GroupDivider()
-                NavRow("ℹ️", stringResource(R.string.about_title), onAbout, Modifier.testTag("setting_about"), subtitle = stringResource(R.string.about_version, BuildConfig.VERSION_NAME))
+                NavRow("ℹ️", stringResource(R.string.about_title), onAbout, Modifier.testTag("setting_about"), subtitle = p.updates.newVersion?.let { stringResource(R.string.update_title, it) } ?: stringResource(R.string.about_version, BuildConfig.VERSION_NAME))
             }
             Spacer(Modifier.height(24.dp))
         }

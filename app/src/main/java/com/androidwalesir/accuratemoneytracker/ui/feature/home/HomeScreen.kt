@@ -1,5 +1,6 @@
 package com.androidwalesir.accuratemoneytracker.ui.feature.home
 
+import com.androidwalesir.accuratemoneytracker.ui.components.LiveDot
 import com.androidwalesir.accuratemoneytracker.ui.feature.ai.AiDownloadCard
 import com.androidwalesir.accuratemoneytracker.ui.tour.tourTarget
 import com.androidwalesir.accuratemoneytracker.ui.tour.TourTarget
@@ -168,7 +169,13 @@ fun HomeScreen(
                         )
                     }
                     IconButton(onClick = onOpenSearch) { Icon(Icons.Filled.Search, stringResource(R.string.action_search)) }
-                    IconButton(onClick = onOpenSettings) { Icon(Icons.Filled.Settings, stringResource(R.string.settings_title)) }
+                    IconButton(onClick = onOpenSettings) {
+                        val update = prefs.updates.newVersion != null
+                        Box {
+                            Icon(Icons.Filled.Settings, stringResource(if (update) R.string.settings_with_update else R.string.settings_title))
+                            if (update) LiveDot(Modifier.align(Alignment.TopEnd).testTag("update_dot"))
+                        }
+                    }
                 },
             )
         },

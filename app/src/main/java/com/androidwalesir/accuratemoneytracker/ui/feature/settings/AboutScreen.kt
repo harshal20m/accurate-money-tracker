@@ -79,7 +79,9 @@ fun AboutScreen(onBack: () -> Unit) {
                 )
                 Text((if (BuildConfig.DETECTION) "📨 " else "🔒 ") + stringResource(reads), Modifier.padding(top = 4.dp), style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.Medium)
             }
+            UpdateCard(width)
             Column(width) {
+                UpdateSettings(Modifier.padding(bottom = 12.dp))
                 GroupCard {
                     Row(
                         Modifier.fillMaxWidth().padding(16.dp).testTag("about_author"),

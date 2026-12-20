@@ -31,13 +31,14 @@ android {
         applicationId = "com.androidwalesir.accuratemoneytracker"
         minSdk = 29
         targetSdk = 37
-        versionCode = 3
-        versionName = "0.2.1"
+        versionCode = 4
+        versionName = "0.2.2"
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
         // Each UI test starts from a clean install (Hilt singletons hold DataStore/Room in memory).
         testInstrumentationRunnerArguments["clearPackageData"] = "true"
         // Reading bank messages. Everything about it is hidden where it's false.
         buildConfigField("boolean", "DETECTION", "true")
+        buildConfigField("boolean", "UPDATES", "false")
     }
 
     flavorDimensions += "distribution"
@@ -56,6 +57,8 @@ android {
             dimension = "distribution"
             versionNameSuffix = "-github"
             buildConfigField("boolean", "DETECTION", "false")
+            // Nothing updates a downloaded APK by itself, so this edition looks for new releases.
+            buildConfigField("boolean", "UPDATES", "true")
         }
     }
 

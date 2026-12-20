@@ -908,16 +908,14 @@ class SmartAddViewModel @Inject constructor(
             val found = thinker.split(text)
             if (found != null) {
                 readBy = phone.id
-                val used = mutableSetOf<Int>()
-                entries = found.map { g ->
-                    // The rules know days and accounts better; the model knows better what belongs to which amount.
-                    val i = rules.indices.firstOrNull { it !in used && rules[it].amount?.compareTo(g.amount) == 0 }?.also { used += it }
-                    val m = i?.let { rules[it] }
+                entries = EntryThinker.pair(found, rules, text).map { (g, m, sure) ->
+                    if (g == null) return@map m!!
+                    // The rules know days and accounts better; the model knows better what the thing is.
                     val type = if (g.income || m?.type == TransactionType.INCOME) TransactionType.INCOME else TransactionType.EXPENSE
                     val note = g.name?.replaceFirstChar { it.uppercase() } ?: m?.note
-                    val known = g.name?.let { QuickEntryParser.parse(it, today, catItems(names), emptyList()).categoryId } ?: m?.categoryId.takeIf { found.size == rules.size }
-                    DayEntryParser.Draft(type, g.amount, m?.date ?: today.minusDays(1).takeIf { g.yesterday }, fits(known, type), m?.accountId, note, m?.source?.takeIf { found.size == rules.size } ?: listOfNotNull(g.name, g.amount.toPlainString()).joinToString(" "))
-                } + rules.filterIndexed { i, d -> i !in used && d.amount != null && found.none { it.amount.compareTo(d.amount) == 0 } }
+                    val known = g.name?.let { QuickEntryParser.parse(it, today, catItems(names), emptyList()).categoryId } ?: m?.categoryId.takeIf { sure }
+                    DayEntryParser.Draft(type, g.amount, m?.date ?: today.minusDays(1).takeIf { g.yesterday }, fits(known, type), m?.accountId, note, m?.source?.takeIf { sure } ?: listOfNotNull(g.name, g.amount.toPlainString()).joinToString(" "))
+                }
             }
             entries = entries.map { d ->
                 val name = d.note

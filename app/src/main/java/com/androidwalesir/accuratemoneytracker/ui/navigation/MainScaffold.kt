@@ -187,6 +187,7 @@ fun MainScaffold(prefs: UserPrefs, launch: LaunchEvent? = null) {
             }
             MainActivity.ACTION_OPEN_LENDING -> { goTop(MoreRoute); nav.navigate(LendingRoute) }
             MainActivity.ACTION_OPEN_HABITS -> { goTop(MoreRoute); nav.navigate(HabitsRoute) }
+            MainActivity.ACTION_OPEN_UPDATE -> { goTop(MoreRoute); nav.navigate(SettingsRoute) { launchSingleTop = true } }
             MainActivity.ACTION_OPEN_REVIEW -> { goTop(MoreRoute); nav.navigate(ReviewRoute) }
             MainActivity.ACTION_REVIEW_DETECTION -> addVm.open(AddRequest(detectionId = e.detectionId))
         }

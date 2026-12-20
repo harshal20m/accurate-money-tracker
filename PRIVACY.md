@@ -12,11 +12,12 @@ private storage on your phone. Conversations in Tell AI are kept only while the 
 
 ## When the app goes online
 
-Only for features you use or turn on:
+Only for features you use or turn on, and the check for new versions, which you can switch off:
 
 | Feature | Goes to | What is sent |
 |---|---|---|
 | Downloading the AI model | Hugging Face | A normal download request, nothing about you. Afterwards the model works offline |
+| Check for a new version (GitHub edition only, once a day; switch it off in Settings → About) | GitHub | A normal request for the public release page, nothing about you |
 | Exchange rates (off by default) | European Central Bank | A normal download request |
 | Your own AI key (off by default) | The service you choose: OpenRouter, Google, OpenAI, Anthropic or your own server | What that job needs: the text you write, category and account names, descriptions and a few sample rows when importing a statement, or monthly totals for a summary. In Tell AI your figures go along only with a second switch, also off by default |
 | Google Drive backup (Play edition only, off by default) | Your own Google Drive | A backup encrypted with your password |

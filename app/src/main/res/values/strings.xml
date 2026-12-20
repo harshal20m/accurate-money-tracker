@@ -1035,6 +1035,20 @@
     <string name="about_edition_play_reads">Can detect bank payments from notifications, only if you allow it</string>
     <string name="about_edition_foss">Foss edition</string>
     <string name="about_edition_foss_reads">Can detect bank payments from notifications and SMS, only if you allow it</string>
+    <string name="settings_with_update">Settings, a new version is waiting</string>
+    <string name="channel_updates">New versions</string>
+    <string name="channel_updates_desc">Tells you when a new version of the app is out</string>
+    <string name="update_title">Version %1$s is here</string>
+    <string name="update_notification">Tap to see what\'s new and download it.</string>
+    <string name="update_how">Open the downloaded file to install it. Your data stays.</string>
+    <string name="update_download">Download</string>
+    <string name="update_check">Check for a new version</string>
+    <string name="update_check_hint">Looks on GitHub now</string>
+    <string name="update_checking">Looking…</string>
+    <string name="update_tell">Tell me about new versions</string>
+    <string name="update_tell_hint">Looks on GitHub once a day. Nothing about you is sent.</string>
+    <string name="update_none">You have the newest version</string>
+    <string name="update_failed">Couldn\'t reach GitHub. Try again later.</string>
     <string name="about_made_by">Made by</string>
     <string name="about_author" translatable="false">Harshal Mali</string>
     <string name="about_github" translatable="false">GitHub</string>
@@ -1051,6 +1065,7 @@
     <string-array name="privacy_text">
         <item>Your entries stay on your phone. There is no account, no ads, no tracking and no server of ours: the developer never sees your data.</item>
         <item>The app goes online only for things you turn on: downloading the AI model (from Hugging Face), exchange rates (from the European Central Bank), and your own AI key if you add one.</item>
+        <item>The GitHub edition also looks on GitHub once a day for a new version, without sending anything about you. You can switch that off in About.</item>
         <item>With your own AI key, the text you write to Tell AI goes to the service you chose. Your figures go along only if you switch that on as well. Bank messages and the names of people you lent to are never sent.</item>
         <item>The downloaded AI works without internet. What you write to it stays on the phone.</item>
         <item>If this edition can read bank messages, it does so only after you allow it, and only on the phone. A message\'s text is deleted a day after you have dealt with it.</item>

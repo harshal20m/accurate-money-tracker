@@ -1,5 +1,6 @@
 package com.androidwalesir.accuratemoneytracker.work
 
+import com.androidwalesir.accuratemoneytracker.update.AppUpdates
 import android.content.Context
 import androidx.hilt.work.HiltWorker
 import androidx.work.BackoffPolicy
@@ -83,6 +84,20 @@ class FxRatesWorker @AssistedInject constructor(
     }
 }
 
+/** Looks for a new version of the GitHub edition. */
+@HiltWorker
+class UpdateWorker @AssistedInject constructor(
+    @Assisted context: Context,
+    @Assisted params: WorkerParameters,
+    private val updates: AppUpdates,
+) : CoroutineWorker(context, params) {
+    override suspend fun doWork(): Result = try {
+        updates.checkAndTell(); Result.success()
+    } catch (_: IOException) {
+        if (runAttemptCount < 3) Result.retry() else Result.failure()
+    }
+}
+
 /** All WorkManager scheduling in one place. Inexact, battery-friendly; no exact alarms. */
 @Singleton
 class WorkScheduler @Inject constructor(@ApplicationContext private val context: Context) {
@@ -131,6 +146,17 @@ class WorkScheduler @Inject constructor(@ApplicationContext private val context:
             OneTimeWorkRequestBuilder<BudgetCheckWorker>().setInitialDelay(2, TimeUnit.SECONDS).build(),
         )
         refreshWidgets()
+    }
+
+    /** Daily, and soon after opening the app when the last check is [stale]. */
+    fun setUpdateChecks(on: Boolean, stale: Boolean) {
+        if (!on) { wm.cancelUniqueWork("updates"); wm.cancelUniqueWork("updates-now"); return }
+        val network = Constraints.Builder().setRequiredNetworkType(NetworkType.CONNECTED).build()
+        wm.enqueueUniquePeriodicWork(
+            "updates", ExistingPeriodicWorkPolicy.KEEP,
+            PeriodicWorkRequestBuilder<UpdateWorker>(1, TimeUnit.DAYS).setInitialDelay(1, TimeUnit.DAYS).setConstraints(network).build(),
+        )
+        if (stale) wm.enqueueUniqueWork("updates-now", ExistingWorkPolicy.KEEP, OneTimeWorkRequestBuilder<UpdateWorker>().setConstraints(network).build())
     }
 
     fun setFxEnabled(on: Boolean) {

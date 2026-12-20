@@ -1,5 +1,6 @@
 package com.androidwalesir.accuratemoneytracker.data.prefs
 
+import com.androidwalesir.accuratemoneytracker.update.Release
 import com.androidwalesir.accuratemoneytracker.data.db.entity.TransactionType
 import com.androidwalesir.accuratemoneytracker.BuildConfig
 import androidx.datastore.core.DataStore
@@ -90,6 +91,7 @@ data class UserPrefs(
     val smsEnabled: Boolean = false,
     /** Phase 6 AI engine: each provider is off until the user turns it on. */
     val ai: AiPrefs = AiPrefs(),
+    val updates: UpdatePrefs = UpdatePrefs(),
     /** Phase 7 (play): scheduled backup to Google Drive's app data folder. */
     val cloud: CloudBackupPrefs = CloudBackupPrefs(),
 )
@@ -108,6 +110,20 @@ data class CloudBackupPrefs(
 )
 
 /** Optional AI providers. The rules engine is always on and needs no setting. */
+/** The newest release seen on GitHub (GitHub edition only). */
+data class UpdatePrefs(
+    val enabled: Boolean = true,
+    val version: String? = null,
+    val url: String? = null,
+    val notes: List<String> = emptyList(),
+    /** The version the user was already notified about. */
+    val notified: String? = null,
+    val checkedAt: Long = 0,
+) {
+    /** The version to update to, or null when this app is the newest. After updating it clears by itself. */
+    val newVersion: String? get() = version?.takeIf { BuildConfig.UPDATES && Release.isNewer(it, BuildConfig.VERSION_NAME) }
+}
+
 data class AiPrefs(
     val localEnabled: Boolean = false,
     /** Id of the downloaded model (see ai.LocalModels) or "file" for one the user picked. */
@@ -157,6 +173,14 @@ class UserPrefsRepository @Inject constructor(private val store: DataStore<Prefe
             lastBackupAt = p[LAST_BACKUP] ?: 0,
             detectionEnabled = p[DETECTION] ?: false,
             smsEnabled = p[SMS] ?: false,
+            updates = UpdatePrefs(
+                enabled = p[UPDATES] ?: true,
+                version = p[UPDATE_VERSION],
+                url = p[UPDATE_URL],
+                notes = p[UPDATE_NOTES]?.lines()?.filter { it.isNotBlank() }.orEmpty(),
+                notified = p[UPDATE_NOTIFIED],
+                checkedAt = p[UPDATE_CHECKED] ?: 0,
+            ),
             ai = AiPrefs(
                 localEnabled = p[AI_LOCAL] ?: false,
                 localModel = p[AI_LOCAL_MODEL],
@@ -225,6 +249,13 @@ class UserPrefsRepository @Inject constructor(private val store: DataStore<Prefe
         }
     }
     suspend fun setTourDone() = store.edit { it[TOUR_DONE] = true }
+    suspend fun setUpdatesEnabled(on: Boolean) = store.edit { it[UPDATES] = on }
+    suspend fun setUpdateNotified(version: String) = store.edit { it[UPDATE_NOTIFIED] = version }
+    suspend fun setLatestRelease(r: Release?, at: Long) = store.edit {
+        it[UPDATE_CHECKED] = at
+        if (r == null) { it.remove(UPDATE_VERSION); return@edit }
+        it[UPDATE_VERSION] = r.version; it[UPDATE_URL] = r.url; it[UPDATE_NOTES] = r.notes.joinToString("\n")
+    }
     suspend fun setCategorySwipeSeen() = store.edit { it[CATEGORY_SWIPE_SEEN] = true }
 
     suspend fun setFxOnline(on: Boolean) = store.edit { it[FX_ONLINE] = on }
@@ -284,6 +315,7 @@ class UserPrefsRepository @Inject constructor(private val store: DataStore<Prefe
          */
         val NOT_BACKED_UP = setOf(
             "app_lock", "secure_screen", "last_backup_at",
+            "updates", "update_version", "update_url", "update_notes", "update_notified", "update_checked",
             "budget_alerts_sent", "summaries_sent", "loan_reminders_sent",
             // Detection depends on permissions granted on this device.
             "detection_enabled", "sms_enabled",
@@ -324,6 +356,12 @@ class UserPrefsRepository @Inject constructor(private val store: DataStore<Prefe
         private val LAST_EXPENSE_CATEGORY = longPreferencesKey("last_expense_category")
         private val LAST_INCOME_CATEGORY = longPreferencesKey("last_income_category")
         private val LAST_PAYMENT_MODE = stringPreferencesKey("last_payment_mode")
+        private val UPDATES = booleanPreferencesKey("updates")
+        private val UPDATE_VERSION = stringPreferencesKey("update_version")
+        private val UPDATE_URL = stringPreferencesKey("update_url")
+        private val UPDATE_NOTES = stringPreferencesKey("update_notes")
+        private val UPDATE_NOTIFIED = stringPreferencesKey("update_notified")
+        private val UPDATE_CHECKED = longPreferencesKey("update_checked")
         private val TOUR_DONE = booleanPreferencesKey("tour_done")
         private val CATEGORY_SWIPE_SEEN = booleanPreferencesKey("category_swipe_seen")
         private val REMINDER = booleanPreferencesKey("daily_reminder")

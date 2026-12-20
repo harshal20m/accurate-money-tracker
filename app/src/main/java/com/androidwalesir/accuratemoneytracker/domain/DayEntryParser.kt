@@ -24,7 +24,7 @@ object DayEntryParser {
         val source: String,
     )
 
-    private val separators = Regex("""\s*(?:\n|;|\s*,\s+|(?<![Rr][Ss])\.\s+|\s+and\s+|\s+aur\s+|\s+then\s+|\s+also\s+|\s+&\s+|\s+plus\s+)\s*""", RegexOption.IGNORE_CASE)
+    private val separators = Regex("""\s*(?:\n|;|\s*,\s+|(?<![Rr][Ss])\.\s+|\s+and\s+|\s+aur\s+|\s+our\s+(?=\d)|\s+then\s+|\s+also\s+|\s+&\s+|\s+plus\s+)\s*""", RegexOption.IGNORE_CASE)
     private val glued = Regex("""(\p{L}{3,})(\d)""")
     /** "200pani puri" is 200 pani puri; "500rs", "2nd" and "3kg" stay whole. */
     private val gluedAfter = Regex("""(?<![\p{L}\d.,])(\d{2,}(?:\.\d{1,2})?)(?!(?:rs|inr|rupees?|nd|rd|th|st|am|pm|kgs?|gms?|km|ml|ltr|lit|days?|mins?|hrs?|pcs)\b)(\p{L}{3,})""", RegexOption.IGNORE_CASE)
@@ -41,9 +41,17 @@ object DayEntryParser {
         "ka", "ki", "ke", "ko", "diya", "diye", "liya", "liye", "li", "aaya", "aayi", "gaya", "wala", "wali",
     )
 
+    /** "paid 300 for pizza 200 for coke": the number comes first, after words that name nothing. */
+    private val lead = Regex("""^(?:(?:i|we|today|yesterday|aaj|kal|paid|spent|gave|bought|for|on)\s+)+(?=\d)""", RegexOption.IGNORE_CASE)
+
     /** "chai 20 samosa 30": words and a number, again and again, without commas. */
     private fun unpunctuated(piece: String): List<String> {
         // "chai 20 samosa 30", or the other way round: "40 auto 80 momos".
+        lead.find(piece)?.let { l ->
+            val rest = unpunctuated(piece.substring(l.range.last + 1))
+            // "bought 12 eggs 100" stays whole: 12 isn't what "bought" cost.
+            return if (rest.size > 1 && rest.all { it.trimStart().first().isDigit() }) rest.map { l.value + it.trimStart() } else listOf(piece)
+        }
         val each = when { run.matches(piece) -> one; runBefore.matches(piece) -> oneBefore; else -> return listOf(piece) }
         val parts = each.findAll(piece).map { it.value }.toList()
         // "bought 2 shirts 900" counts things: small numbers aren't taken for amounts here.
