@@ -155,6 +155,9 @@ fun MainScaffold(prefs: UserPrefs, launch: LaunchEvent? = null) {
     val snackbar = remember { SnackbarHostState() }
     val wide = currentWindowAdaptiveInfo().windowSizeClass.isWidthAtLeastBreakpoint(WindowSizeClass.WIDTH_DP_EXPANDED_LOWER_BOUND)
 
+    /** One screen back, but never past the calendar: quick taps on the arrow used to leave an empty screen. */
+    fun back() { if (nav.previousBackStackEntry != null) nav.popBackStack() }
+
     fun goTop(route: Any) = nav.navigate(route) {
         popUpTo(nav.graph.findStartDestination().id) { saveState = true }
         launchSingleTop = true
@@ -316,7 +319,7 @@ fun MainScaffold(prefs: UserPrefs, launch: LaunchEvent? = null) {
                         AccountDetailScreen(
                             accountId = id,
                             vm = hiltViewModel(),
-                            onBack = { nav.popBackStack() },
+                            onBack = { back() },
                             onEdit = { nav.navigate(AccountEditRoute(it)) },
                             onAddTx = { aid, type -> addVm.open(AddRequest(accountId = aid, type = type)) },
                             onOpenTx = openTx,
@@ -324,7 +327,7 @@ fun MainScaffold(prefs: UserPrefs, launch: LaunchEvent? = null) {
                             onDeleteTx = deleteTx,
                         )
                     }
-                    composable<AccountEditRoute> { AccountEditScreen(onBack = { nav.popBackStack() }) }
+                    composable<AccountEditRoute> { AccountEditScreen(onBack = { back() }) }
                     composable<InsightsRoute> {
                         InsightsScreen(
                             tab = insightsTab,
@@ -333,11 +336,11 @@ fun MainScaffold(prefs: UserPrefs, launch: LaunchEvent? = null) {
                             onRequestNotifications = requestNotifications,
                         )
                     }
-                    composable<BudgetEditRoute> { BudgetEditScreen(onBack = { nav.popBackStack() }) }
+                    composable<BudgetEditRoute> { BudgetEditScreen(onBack = { back() }) }
                     composable<RecurringRoute> {
-                        RecurringListScreen(onBack = { nav.popBackStack() }, onEdit = { id -> requestNotifications(); nav.navigate(RecurringEditRoute(id)) })
+                        RecurringListScreen(onBack = { back() }, onEdit = { id -> requestNotifications(); nav.navigate(RecurringEditRoute(id)) })
                     }
-                    composable<RecurringEditRoute> { RecurringEditScreen(onBack = { nav.popBackStack() }) }
+                    composable<RecurringEditRoute> { RecurringEditScreen(onBack = { back() }) }
                     composable<MoreRoute> {
                         MoreScreen(
                             onCategories = { nav.navigate(CategoriesRoute) },
@@ -353,21 +356,21 @@ fun MainScaffold(prefs: UserPrefs, launch: LaunchEvent? = null) {
                     }
                     composable<ReviewRoute> {
                         ReviewScreen(
-                            onBack = { nav.popBackStack() },
+                            onBack = { back() },
                             onEdit = { addVm.open(AddRequest(detectionId = it)) },
                             onSettings = { nav.navigate(DetectionSettingsRoute) },
                             onFixWithAi = { nav.navigate(SmartAddRoute(detectionId = it)) },
                         )
                     }
                     composable<SmartAddRoute> {
-                        SmartAddScreen(onBack = { nav.popBackStack() }, onAiSettings = { goTop(MoreRoute); nav.navigate(AiSettingsRoute) }, onReminder = { goTop(MoreRoute); nav.navigate(ReminderSettingsRoute) }, onOpenTx = openTx)
+                        SmartAddScreen(onBack = { back() }, onAiSettings = { goTop(MoreRoute); nav.navigate(AiSettingsRoute) }, onReminder = { goTop(MoreRoute); nav.navigate(ReminderSettingsRoute) }, onOpenTx = openTx)
                     }
-                    composable<ImportRoute> { ImportScreen(onBack = { nav.popBackStack() }) }
-                    composable<AiSettingsRoute> { AiSettingsScreen(onBack = { nav.popBackStack() }, onPlayground = { nav.navigate(AiPlaygroundRoute) }) }
-                    composable<AiPlaygroundRoute> { AiPlaygroundScreen(onBack = { nav.popBackStack() }, onSettings = { nav.popBackStack() }) }
+                    composable<ImportRoute> { ImportScreen(onBack = { back() }) }
+                    composable<AiSettingsRoute> { AiSettingsScreen(onBack = { back() }, onPlayground = { nav.navigate(AiPlaygroundRoute) }) }
+                    composable<AiPlaygroundRoute> { AiPlaygroundScreen(onBack = { back() }, onSettings = { back() }) }
                     composable<DetectionSettingsRoute> {
                         DetectionSettingsScreen(
-                            onBack = { nav.popBackStack() },
+                            onBack = { back() },
                             onReview = { nav.navigate(ReviewRoute) { popUpTo<DetectionSettingsRoute> { inclusive = true } } },
                         )
                     }
@@ -375,7 +378,7 @@ fun MainScaffold(prefs: UserPrefs, launch: LaunchEvent? = null) {
                         // Under More (no tab yet) there is no bar to leave room for.
                         CompositionLocalProvider(LocalNavBarSpace provides if (projectsTab) barSpace else 0.dp) {
                             ProjectsScreen(
-                                onBack = if (projectsTab) null else ({ nav.popBackStack() }),
+                                onBack = if (projectsTab) null else ({ back() }),
                                 onOpen = { nav.navigate(ProjectDetailRoute(it)) },
                                 onAdd = { nav.navigate(ProjectEditRoute()) },
                             )
@@ -383,9 +386,9 @@ fun MainScaffold(prefs: UserPrefs, launch: LaunchEvent? = null) {
                     }
                     composable<ProjectEditRoute> {
                         ProjectEditScreen(
-                            onBack = { nav.popBackStack() },
+                            onBack = { back() },
                             onSaved = { id, isNew ->
-                                nav.popBackStack()
+                                back()
                                 if (isNew) {
                                     // The first project adds the Projects tab: leave More's stack so More works again.
                                     nav.popBackStack(MoreRoute, inclusive = false)
@@ -398,7 +401,7 @@ fun MainScaffold(prefs: UserPrefs, launch: LaunchEvent? = null) {
                     composable<ProjectDetailRoute> { e ->
                         val id = e.toRoute<ProjectDetailRoute>().id
                         ProjectDetailScreen(
-                            onBack = { nav.popBackStack() },
+                            onBack = { back() },
                             onEdit = { nav.navigate(ProjectEditRoute(it)) },
                             onOpenProject = { nav.navigate(ProjectDetailRoute(it)) },
                             onOpenTx = openTx,
@@ -407,30 +410,30 @@ fun MainScaffold(prefs: UserPrefs, launch: LaunchEvent? = null) {
                     }
                     composable<LendingRoute> {
                         LendingScreen(
-                            onBack = { nav.popBackStack() },
+                            onBack = { back() },
                             onOpen = { nav.navigate(LoanDetailRoute(it)) },
                             onAdd = { requestNotifications(); nav.navigate(LoanEditRoute) },
                         )
                     }
                     composable<LoanEditRoute> {
-                        LoanEditScreen(onBack = { nav.popBackStack() }, onSaved = { id -> nav.popBackStack(); nav.navigate(LoanDetailRoute(id)) })
+                        LoanEditScreen(onBack = { back() }, onSaved = { id -> back(); nav.navigate(LoanDetailRoute(id)) })
                     }
-                    composable<LoanDetailRoute> { LoanDetailScreen(onBack = { nav.popBackStack() }, onOpenTx = openTx) }
+                    composable<LoanDetailRoute> { LoanDetailScreen(onBack = { back() }, onOpenTx = openTx) }
                     composable<HabitsRoute> {
-                        HabitsScreen(onBack = { nav.popBackStack() }, onEdit = { id -> requestNotifications(); nav.navigate(HabitEditRoute(id)) })
+                        HabitsScreen(onBack = { back() }, onEdit = { id -> requestNotifications(); nav.navigate(HabitEditRoute(id)) })
                     }
-                    composable<HabitEditRoute> { HabitEditScreen(onBack = { nav.popBackStack() }) }
+                    composable<HabitEditRoute> { HabitEditScreen(onBack = { back() }) }
                     composable<CategoriesRoute> {
                         CategoriesScreen(
-                            onBack = { nav.popBackStack() },
+                            onBack = { back() },
                             onOpen = { nav.navigate(CategoryEditRoute(id = it)) },
                             onAdd = { income, parent -> nav.navigate(CategoryEditRoute(parentId = parent, income = income)) },
                         )
                     }
-                    composable<CategoryEditRoute> { CategoryEditScreen(onBack = { nav.popBackStack() }) }
+                    composable<CategoryEditRoute> { CategoryEditScreen(onBack = { back() }) }
                     composable<SettingsRoute> {
                         SettingsScreen(
-                            onBack = { nav.popBackStack() },
+                            onBack = { back() },
                             onCategories = { nav.navigate(CategoriesRoute) },
                             onProjects = { if (projectsTab) goTop(ProjectsRoute) else nav.navigate(ProjectsRoute) },
                             onDetection = { nav.navigate(DetectionSettingsRoute) },
@@ -441,10 +444,10 @@ fun MainScaffold(prefs: UserPrefs, launch: LaunchEvent? = null) {
                             onTour = { nav.popBackStack(MoreRoute, inclusive = false); tour.start() },
                         )
                     }
-                    composable<ReminderSettingsRoute> { ReminderSettingsScreen(onBack = { nav.popBackStack() }) }
-                    composable<AboutRoute> { AboutScreen(onBack = { nav.popBackStack() }) }
-                    composable<AnimationSettingsRoute> { AnimationSettingsScreen(onBack = { nav.popBackStack() }) }
-                    composable<SearchRoute> { SearchScreen(onBack = { nav.popBackStack() }, onOpenTx = openTx) }
+                    composable<ReminderSettingsRoute> { ReminderSettingsScreen(onBack = { back() }) }
+                    composable<AboutRoute> { AboutScreen(onBack = { back() }) }
+                    composable<AnimationSettingsRoute> { AnimationSettingsScreen(onBack = { back() }) }
+                    composable<SearchRoute> { SearchScreen(onBack = { back() }, onOpenTx = openTx) }
                 }
             }
             AnimatedVisibility(

@@ -4,6 +4,9 @@ import androidx.compose.ui.test.waitUntilAtLeastOneExists
 import androidx.compose.ui.test.waitUntilDoesNotExist
 import android.content.Context
 import androidx.compose.ui.test.ExperimentalTestApi
+import androidx.compose.ui.test.hasContentDescription
+import androidx.compose.ui.test.hasClickAction
+import androidx.compose.ui.test.hasAnyDescendant
 import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.createEmptyComposeRule
@@ -57,6 +60,14 @@ class AddTransactionFlowTest {
             compose.onNodeWithTag("tour_skip").performClick()
             compose.waitUntilDoesNotExist(hasTestTag("tour"), 5_000)
             compose.waitUntilAtLeastOneExists(hasTestTag("fab_add"), 10_000)
+
+            // Tapping the back arrow several times quickly must not leave an empty screen.
+            compose.onNodeWithContentDescription(s(R.string.settings_title)).performClick()
+            compose.waitUntilAtLeastOneExists(hasContentDescription(s(R.string.action_back)), 5_000)
+            val goBack = compose.onNode(hasContentDescription(s(R.string.action_back)) and hasClickAction() or (hasClickAction() and hasAnyDescendant(hasContentDescription(s(R.string.action_back)))))
+                .fetchSemanticsNode().config[SemanticsActions.OnClick].action!!
+            compose.runOnUiThread { repeat(3) { goBack() } }
+            compose.waitUntilAtLeastOneExists(hasTestTag("fab_add"), 5_000)
 
             compose.onNodeWithTag("fab_add").performClick()
             compose.waitUntilAtLeastOneExists(hasTestTag("key_2"), 5_000)
