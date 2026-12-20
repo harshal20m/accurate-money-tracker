@@ -227,8 +227,9 @@ fun AiSettingsScreen(onBack: () -> Unit, onPlayground: () -> Unit, vm: AiSetting
             val width = Modifier.widthIn(max = 720.dp).fillMaxWidth()
             HeroCard(width.padding(16.dp), Tone.TERTIARY) {
                 Text("✨", style = MaterialTheme.typography.headlineMedium)
-                Text(stringResource(R.string.ai_explain_title), style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.SemiBold)
-                Text(stringResource(R.string.ai_explain))
+                val none = !(s.ai.localEnabled && s.ai.localModel in s.installed) && !s.ai.cloudEnabled
+                Text(stringResource(if (none) R.string.unlock_title else R.string.ai_explain_title), style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.SemiBold)
+                Text(stringResource(if (none) R.string.unlock_body_settings else R.string.ai_explain))
                 FilledTonalButton(onClick = onPlayground, modifier = Modifier.padding(top = 4.dp).testTag("ai_playground")) {
                     Text("🧪  " + stringResource(R.string.ai_playground_open))
                 }

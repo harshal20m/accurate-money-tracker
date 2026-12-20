@@ -48,6 +48,12 @@ class RequestReaderTest {
         assertEquals(2, read("chai 20 samosa 30", """{"do":"add","entries":[{"name":"chai","amount":20},{"name":"samosa","amount":30}]}""").entries.size)
     }
 
+    @Test fun aThingWithAPriceIsAnEntry() {
+        assertEquals(Tool.ADD, read("1500 physiotherapy session for papa", """{"do":"show","about":"physiotherapy"}""").tool)
+        assertEquals(Tool.SHOW, read("find the 500 one", """{"do":"show","amount":500}""").tool)
+        assertEquals(Tool.TOTAL, read("how much in last 30 days", """{"do":"total"}""").tool)
+    }
+
     @Test fun messagesFollowOnFromTheLastOne() {
         val food = ToolRequest(Tool.TOTAL, "food", period = Period.ThisMonth)
         read("can you show exact entries", """{"do":"show"}""", food).let { assertTrue(it.those); assertEquals("food" to Period.ThisMonth, it.about to it.period) }

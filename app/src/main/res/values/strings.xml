@@ -1017,6 +1017,17 @@
     <string name="chat_ask_biggest">What was my biggest expense this month?</string>
     <string name="chat_chip_where">🥧 By category</string>
     <string name="chat_ask_where">Where did my money go this month?</string>
+    <string name="smart_thinking">Thinking…</string>
+    <string name="smart_thinking_of">Thinking about “%1$s”…</string>
+    <string name="smart_q_category_ai">✨ I think it belongs here. Right?</string>
+    <string name="unlock_title">Only simple rules are on</string>
+    <string name="unlock_body">They understand short lines like \"coffee 120\", but they can\'t think, so longer or mixed messages often go wrong. Download the AI to unlock everything: it runs on your phone, free and without internet.</string>
+    <string name="unlock_body_settings">They understand short lines like \"coffee 120\", but they can\'t think, so longer or mixed messages often go wrong. Download Accurate AI below to unlock everything. If your phone can\'t run it, take at least Standard AI.</string>
+    <string name="unlock_download">Download %1$s (%2$s)</string>
+    <string name="unlock_compare">Compare them</string>
+    <string name="unlock_turn_on">Turn my AI on</string>
+    <string name="unlock_no_room">This phone has too little memory or free storage for an AI of its own. An online one with your own key works on any phone.</string>
+    <string name="unlock_own_key">Use my own key</string>
     <string name="chat_new">New chat</string>
     <string name="onboarding_ai_title">Meet your AI assistant</string>
     <string name="onboarding_ai_body">It\'s the best part of this app, so do try it. It needs one download, and then works without internet.</string>

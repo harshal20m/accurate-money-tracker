@@ -62,8 +62,10 @@ object QuickEntryParser {
     }
 
     private fun dateWord(t: String, today: LocalDate): LocalDate? = when (t) {
-        "today" -> today
-        "yesterday", "yday" -> today.minusDays(1)
+        "today", "aaj" -> today
+        // What was spent "kal" lies in the past.
+        "yesterday", "yday", "kal" -> today.minusDays(1)
+        "parso" -> today.minusDays(2)
         else -> DayOfWeek.entries.firstOrNull { d -> t == d.name.lowercase() || t == d.name.lowercase().take(3) }
             ?.let { today.with(TemporalAdjusters.previousOrSame(it)) }
     }

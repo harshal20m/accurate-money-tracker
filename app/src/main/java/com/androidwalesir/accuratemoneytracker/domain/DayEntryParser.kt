@@ -24,8 +24,11 @@ object DayEntryParser {
         val source: String,
     )
 
-    private val separators = Regex("""\s*(?:\n|;|,\s+|(?<![Rr][Ss])\.\s+|\s+and\s+|\s+then\s+|\s+also\s+|\s+&\s+|\s+plus\s+)\s*""", RegexOption.IGNORE_CASE)
+    private val separators = Regex("""\s*(?:\n|;|\s*,\s+|(?<![Rr][Ss])\.\s+|\s+and\s+|\s+aur\s+|\s+then\s+|\s+also\s+|\s+&\s+|\s+plus\s+)\s*""", RegexOption.IGNORE_CASE)
     private val glued = Regex("""(\p{L}{3,})(\d)""")
+    /** "200pani puri" is 200 pani puri; "500rs", "2nd" and "3kg" stay whole. */
+    private val gluedAfter = Regex("""(?<![\p{L}\d.,])(\d{2,}(?:\.\d{1,2})?)(?!(?:rs|inr|rupees?|nd|rd|th|st|am|pm|kgs?|gms?|km|ml|ltr|lit|days?|mins?|hrs?|pcs)\b)(\p{L}{3,})""", RegexOption.IGNORE_CASE)
+    private val gluedRupees = Regex("""(\d)rs\b""", RegexOption.IGNORE_CASE)
     private val hasNumber = Regex("""\d""")
     private val incomeWords = setOf(
         "salary", "received", "receive", "got", "earned", "income", "refund", "refunded", "cashback",
@@ -35,18 +38,23 @@ object DayEntryParser {
     private val filler = setOf(
         "spent", "spend", "paid", "pay", "for", "on", "at", "to", "the", "a", "an", "rs", "rs.", "inr", "rupees",
         "bucks", "dollars", "i", "my", "me", "by", "via", "using", "with", "from", "of", "in", "bought", "buy", "had", "have", "went", "was", "did", "add", "log", "record", "note", "please", "entry",
+        "ka", "ki", "ke", "ko", "diya", "diye", "liya", "liye", "li", "aaya", "aayi", "gaya", "wala", "wali",
     )
 
     /** "chai 20 samosa 30": words and a number, again and again, without commas. */
     private fun unpunctuated(piece: String): List<String> {
-        if (!run.matches(piece)) return listOf(piece)
-        val parts = one.findAll(piece).map { it.value }.toList()
+        // "chai 20 samosa 30", or the other way round: "40 auto 80 momos".
+        val each = when { run.matches(piece) -> one; runBefore.matches(piece) -> oneBefore; else -> return listOf(piece) }
+        val parts = each.findAll(piece).map { it.value }.toList()
         // "bought 2 shirts 900" counts things: small numbers aren't taken for amounts here.
         val amounts = parts.map { p -> Regex("""\d[\d,]*""").find(p)!!.value.replace(",", "").toLongOrNull() ?: 0 }
         return if (amounts.all { it >= 10 }) parts else listOf(piece)
     }
 
     private const val ONE = """\s*\p{L}[\p{L}' ]*\s(?:rs\.?\s?|₹\s?)?\d[\d,]*(?:\.\d{1,2})?(?:\s(?:rs|rupees|inr|today|yesterday|cash|card|upi)\b)*"""
+    private const val ONE_BEFORE = """\s*\d[\d,]*(?:\.\d{1,2})?\s(?:rs\.?\s)?\p{L}[\p{L}' ]*"""
+    private val oneBefore = Regex(ONE_BEFORE, RegexOption.IGNORE_CASE)
+    private val runBefore = Regex("""(?:$ONE_BEFORE){2,}\s*""", RegexOption.IGNORE_CASE)
     private val one = Regex(ONE, RegexOption.IGNORE_CASE)
     private val run = Regex("""(?:$ONE){2,}\s*""", RegexOption.IGNORE_CASE)
 
@@ -58,7 +66,7 @@ object DayEntryParser {
         incomeCategoryIds: Set<Long>,
     ): List<Draft> {
         // "coffee120" is coffee 120.
-        val pieces = text.replace(glued, "$1 $2").replace(':', ' ').split(separators).flatMap(::unpunctuated).map { it.trim() }.filter { it.isNotEmpty() }
+        val pieces = text.replace(glued, "$1 $2").replace(gluedAfter, "$1 $2").replace(gluedRupees, "$1 rs ").replace(':', ' ').split(separators).flatMap(::unpunctuated).map { it.trim() }.filter { it.isNotEmpty() }
         // Join number-less pieces onto the previous entry ("lunch 350, paid by card"); leading ones
         // ("Yesterday: coffee 120") go onto the next entry instead.
         val segments = mutableListOf<String>()
@@ -77,7 +85,8 @@ object DayEntryParser {
             val type = if (income) TransactionType.INCOME else TransactionType.EXPENSE
             // A category of the other kind ("salary" matched an income category on an expense) is dropped.
             val categoryId = r.categoryId?.takeIf { (it in incomeCategoryIds) == income }
-            val note = r.note?.split(Regex("\\s+"))
+            // Read again without categories: the word that decided one ("sandwich") is also what it was.
+            val note = QuickEntryParser.parse(seg, today, emptyList(), accounts).note?.split(Regex("\\s+"))
                 ?.filterNot { w -> w.lowercase().trim(',', '.', ';', ':') in filler || w.lowercase() in incomeWords }
                 ?.joinToString(" ")?.trim()?.ifBlank { null }
             Draft(type, r.amount, r.date, categoryId, r.accountId, note?.replaceFirstChar { it.uppercase() }, seg)

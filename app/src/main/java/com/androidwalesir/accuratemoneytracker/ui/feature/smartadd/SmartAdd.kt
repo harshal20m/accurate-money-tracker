@@ -1,5 +1,7 @@
 package com.androidwalesir.accuratemoneytracker.ui.feature.smartadd
 
+import com.androidwalesir.accuratemoneytracker.ui.feature.ai.UnlockAiCard
+import com.androidwalesir.accuratemoneytracker.ai.EntryThinker
 import com.androidwalesir.accuratemoneytracker.data.db.entity.TransactionEntity
 import com.androidwalesir.accuratemoneytracker.domain.MoneyMath
 import com.androidwalesir.accuratemoneytracker.ai.ToolRequest
@@ -163,6 +165,8 @@ data class EntryDraft(
     val source: String,
     /** Only when fixing a detection. */
     val merchant: String? = null,
+    /** The model on the phone thought about what it is; the user checks it. */
+    val categoryAssumed: Boolean = false,
 )
 
 /** A bank message shown above the entry it was read from. */
@@ -229,6 +233,8 @@ data class ChatTurn(
 data class SmartUi(
     val text: String = "",
     val working: Boolean = false,
+    /** What the model is thinking about right now. */
+    val thinkingOf: String? = null,
     /** Who read the text: null = the built-in rules. */
     val readBy: AiProviderId? = null,
     val understood: Boolean = false,
@@ -457,6 +463,8 @@ class SmartAddViewModel @Inject constructor(
         val r = refs.value
         val incomeIds = r.categories.filter { it.type == CategoryType.INCOME }.map { it.id }.toSet()
         val found = DayEntryParser.parse(text, LocalDate.now(clock), catItems(names), acctItems(), incomeIds).filter { it.amount != null }
+        // Several things, each with a price: entries, even if no word is known.
+        if (found.size >= 2 && found.all { it.note != null && it.amount!! >= BigDecimal.TEN }) return true
         return found.isNotEmpty() && (found.any { it.categoryId != null } || SPENT.containsMatchIn(text) || text.trim().split(Regex("\\s+")).size <= 4)
     }
 
@@ -501,7 +509,7 @@ class SmartAddViewModel @Inject constructor(
             }
             Tool.ADD -> when {
                 r.sample -> sampleEntries(r.entries, names, sep)
-                r.entries.isEmpty() -> say(text, Reply.AskAmount)
+                r.entries.isEmpty() && text.none(Char::isDigit) -> say(text, Reply.AskAmount)
                 else -> readEntries(text, names, sep)
             }
             Tool.DELETE -> {
@@ -863,7 +871,7 @@ class SmartAddViewModel @Inject constructor(
         }
     }
 
-    fun cancel() { job?.cancel(); _ui.update { it.copy(working = false) } }
+    fun cancel() { job?.cancel(); _ui.update { it.copy(working = false, thinkingOf = null) } }
 
     private fun catItems(names: Map<Long, String>) = refs.value.categories.map { c ->
         QuickEntryParser.NamedItem(c.id, listOfNotNull(names[c.id], c.name) + (c.nameResKey?.let { CategoryKeywords.byKey[it].orEmpty() + CategoryKeywords.broad[it].orEmpty() } ?: emptyList()))
@@ -880,6 +888,12 @@ class SmartAddViewModel @Inject constructor(
 
     private fun amountText(a: BigDecimal?, sep: Char) = a?.stripTrailingZeros()?.toPlainString()?.replace('.', sep).orEmpty()
 
+    /** The category of the newest entry with the same note or shop. */
+    private suspend fun categoryBefore(name: String): Long? {
+        val today = LocalDate.now(clock)
+        return txRepo.rowsBetween(today.minusDays(400), today).lastOrNull { r -> r.tx.categoryId != null && listOfNotNull(r.tx.note, r.tx.merchant).any { it.trim().equals(name.trim(), ignoreCase = true) } }?.tx?.categoryId
+    }
+
     private suspend fun readEntries(text: String, names: Map<Long, String>, sep: Char) {
         val r = refs.value
         val today = LocalDate.now(clock)
@@ -887,7 +901,36 @@ class SmartAddViewModel @Inject constructor(
         val rules = DayEntryParser.parse(text, today, catItems(names), acctItems(), incomeIds)
         var readBy: AiProviderId? = null
         var entries: List<DayEntryParser.Draft> = rules
-        if (ai.isAvailable()) {
+        val thought = mutableSetOf<DayEntryParser.Draft>()
+        val phone = ai.talker()?.takeIf { it.small }
+        if (phone != null) {
+            val thinker = EntryThinker { withContext(Dispatchers.Default) { phone.complete(it) } }
+            val found = thinker.split(text)
+            if (found != null) {
+                readBy = phone.id
+                val used = mutableSetOf<Int>()
+                entries = found.map { g ->
+                    // The rules know days and accounts better; the model knows better what belongs to which amount.
+                    val i = rules.indices.firstOrNull { it !in used && rules[it].amount?.compareTo(g.amount) == 0 }?.also { used += it }
+                    val m = i?.let { rules[it] }
+                    val type = if (g.income || m?.type == TransactionType.INCOME) TransactionType.INCOME else TransactionType.EXPENSE
+                    val note = g.name?.replaceFirstChar { it.uppercase() } ?: m?.note
+                    val known = g.name?.let { QuickEntryParser.parse(it, today, catItems(names), emptyList()).categoryId } ?: m?.categoryId.takeIf { found.size == rules.size }
+                    DayEntryParser.Draft(type, g.amount, m?.date ?: today.minusDays(1).takeIf { g.yesterday }, fits(known, type), m?.accountId, note, m?.source?.takeIf { found.size == rules.size } ?: listOfNotNull(g.name, g.amount.toPlainString()).joinToString(" "))
+                } + rules.filterIndexed { i, d -> i !in used && d.amount != null && found.none { it.amount.compareTo(d.amount) == 0 } }
+            }
+            entries = entries.map { d ->
+                val name = d.note
+                if (d.categoryId != null || name == null) return@map d
+                // The way the user filed it last time, else think about it.
+                fits(categoryBefore(name), d.type)?.let { return@map d.copy(categoryId = it) }
+                if (d.type == TransactionType.INCOME) return@map d
+                _ui.update { it.copy(thinkingOf = name) }
+                val options = r.categories.filter { it.type == CategoryType.EXPENSE }.map { EntryThinker.Option(it.id, names[it.id] ?: it.name, it.nameResKey) }
+                thinker.category(name, options)?.let { o -> d.copy(categoryId = o.id).also { thought += it } } ?: d
+            }
+            _ui.update { it.copy(thinkingOf = null) }
+        } else if (ai.isAvailable()) {
             val catName = { c: CategoryEntity -> names[c.id] ?: c.name }
             val answer = ai.run(AiTasks.dayEntries(text, today, r.categories.map(catName).distinct(), r.accounts.map { it.name }.distinct()))
             if (answer != null) {
@@ -917,7 +960,7 @@ class SmartAddViewModel @Inject constructor(
                 date = d.date ?: today, dateAssumed = d.date == null,
                 categoryId = fits(d.categoryId, d.type),
                 accountId = d.accountId ?: fallbackAccount, accountAssumed = d.accountId == null,
-                note = d.note, source = d.source,
+                note = d.note, source = d.source, categoryAssumed = d in thought,
             )
         }
         if (drafts.isEmpty()) return say(text, Reply.Note(if (ai.isAvailable()) NoteKind.NO_ANSWER else NoteKind.NEEDS_AI))
@@ -1113,7 +1156,10 @@ fun SmartAddScreen(onBack: () -> Unit, onAiSettings: () -> Unit, onReminder: () 
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     if (s.working) {
                         CircularProgressIndicator(Modifier.size(20.dp), strokeWidth = 2.dp)
-                        Text(stringResource(R.string.smart_reading), Modifier.weight(1f).padding(start = 12.dp))
+                        Text(
+                            s.thinkingOf?.let { stringResource(R.string.smart_thinking_of, it) } ?: stringResource(if (s.aiAvailable) R.string.smart_thinking else R.string.smart_reading),
+                            Modifier.weight(1f).padding(start = 12.dp),
+                        )
                         TextButton(onClick = vm::cancel) { Text(stringResource(R.string.action_cancel)) }
                     } else {
                         Text(
@@ -1198,7 +1244,12 @@ fun SmartAddScreen(onBack: () -> Unit, onAiSettings: () -> Unit, onReminder: () 
             }
             // Fixing starts from the message; the user's own words come after the entry, for what is still wrong.
             if (s.savedIds.isEmpty() && fixing) item { MessageCard(s, width.padding(top = 8.dp)) }
-            if (!fixing) item { AiDownloadCard(width.padding(horizontal = 16.dp, vertical = 6.dp)) }
+            if (!fixing) item {
+                Column(width.padding(horizontal = 16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    AiDownloadCard(Modifier.padding(vertical = 6.dp))
+                    if (!s.aiAvailable) UnlockAiCard(onAiSettings, Modifier.padding(vertical = 6.dp))
+                }
+            }
             if (s.savedIds.isEmpty() && !fixing) {
                 items(s.chat, key = { "chat${it.id}" }) { turn ->
                     ChatBubbles(turn, names, last = turn == s.chat.last() && !s.working, onFill = vm::setText, onAsk = { vm.ask(it, names, sep) }, onDecide = vm::decide, onOpenTx = onOpenTx, onAiSettings = onAiSettings, modifier = width.animateItem())
@@ -1313,13 +1364,16 @@ private fun DraftCard(
                 textStyle = MaterialTheme.typography.titleMedium.copy(color = if (d.type == TransactionType.INCOME) incomeColor() else expenseColor()),
             )
 
-            Question(if (d.categoryId == null) stringResource(R.string.smart_q_category) else stringResource(R.string.smart_category), d.categoryId == null)
+            Question(
+                stringResource(if (d.categoryId == null) R.string.smart_q_category else if (d.categoryAssumed) R.string.smart_q_category_ai else R.string.smart_category),
+                d.categoryId == null, soft = d.categoryAssumed,
+            )
             FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 val shown = (listOfNotNull(cats.firstOrNull { it.id == d.categoryId }) + cats.filter { it.parentId == null }.take(5)).distinctBy { it.id }
                 shown.forEach { c ->
                     FilterChip(
                         selected = c.id == d.categoryId,
-                        onClick = { vm.edit(d.key) { it.copy(categoryId = c.id) } },
+                        onClick = { vm.edit(d.key) { it.copy(categoryId = c.id, categoryAssumed = false) } },
                         label = { Text("${c.icon} ${names[c.id] ?: c.name}") },
                         modifier = Modifier.testTag("smart_cat_${c.id}"),
                     )

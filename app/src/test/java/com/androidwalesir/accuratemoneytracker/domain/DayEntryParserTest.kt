@@ -33,7 +33,7 @@ class DayEntryParserTest {
         assertEquals(today.minusDays(1), d[2].date)
         assertNull(d[0].date)                                   // no day named: the screen asks
         assertEquals(TransactionType.INCOME, d[3].type)
-        assertEquals("Raj", d[1].note)
+        assertEquals("Lunch Raj", d[1].note)
     }
 
     @Test fun linesLeadingDateAndRupeeAbbreviation() {
@@ -52,6 +52,17 @@ class DayEntryParserTest {
         assertEquals(listOf(today.minusDays(1), null, null), d.map { it.date })
         assertEquals("a number of things isn't an amount", 1, parse("bought 2 shirts 900").size)
         assertEquals(1, parse("paid 300 for pizza").size)
+    }
+
+    /** The user's own message, read by the rules alone. */
+    @Test fun hindiAndNumbersStuckToTheNextWord() {
+        val d = parse("250 geyser repair , 200pani puri aur 60 sandwich aur 200 condom")
+        assertEquals(listOf("250", "200", "60", "200"), d.map { it.amount!!.toPlainString() })
+        assertEquals(listOf("Geyser repair", "Pani puri", "Sandwich", "Condom"), d.map { it.note })
+        assertEquals(listOf("40", "80"), parse("40 auto 80 momos").map { it.amount!!.toPlainString() })
+        assertEquals("500rs is an amount", BigDecimal("500"), parse("500rs ki dawai").single().amount)
+        assertEquals("a weight is not", 1, parse("12kg atta 600").size)
+        assertEquals(today.minusDays(1), parse("sabzi 150 kal").single().date)
     }
 
     @Test fun numberGluedToTheWord() {

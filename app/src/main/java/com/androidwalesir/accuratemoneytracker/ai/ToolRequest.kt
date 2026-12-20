@@ -161,6 +161,9 @@ object RequestRepair {
         }
         var tool = r.tool
         if (tool == Tool.TOTAL && sort != ToolRequest.Sort.NEWEST && r.split == null) tool = Tool.SHOW
+        // "1500 physiotherapy session for papa": a price and a thing, and nothing asked.
+        val price = NUMBER.findAll(t).mapNotNull { Amounts.parse(it.value) }.any { it >= BigDecimal.TEN }
+        if (tool in setOf(Tool.SHOW, Tool.TOTAL, Tool.COMPARE) && price && r.count == null && !ASKS.containsMatchIn(t) && SmallTalk.periodOrNull(t) !is SmallTalk.Period.LastDays) tool = Tool.ADD
         // Never on the model's word alone, even though the user is asked again.
         if (tool == Tool.DELETE && !DELETE_WORD.containsMatchIn(t)) tool = Tool.CHAT
         if (tool == Tool.BUDGET && !t.any(Char::isDigit)) tool = Tool.STATUS
@@ -211,6 +214,7 @@ object RequestRepair {
     private val THIS_PERIOD = Regex("\\b(this|is) (week|month|year|mahine|hafte|saal)\\b")
     private val THOSE = Regex("\\b(it|that|this|those|these|them|exact|same|usko|isko|unko|inko|wo|woh|ye|yeh)\\b")
     private val FOLLOW_UP = Regex("^(and|aur|what about|how about|then|also)\\b")
+    private val ASKS = Regex("\\?|\\b(show|list|find|see|view|give|tell|how|what|which|where|when|who|why|did|is|are|am|total|biggest|highest|last|top|more|less|than|kitn\\w*|kya|kab|kaun\\w*|dikha\\w*|bata\\w*|entry|entries|one|wala|wali)\\b")
     private val SAMPLE = Regex("\\b(dummy|random|fake|sample|samples|test|testing|example|examples|demo|some entries|kuch bhi)\\b")
     private val NO_NAME = Regex("(?i)^(dummy|random|fake|sample|test|example|demo|entry|expense|item)")
     private val ALL = Regex("\\b(all|every|everything|both|saar[aei]|sab|sabhi|entries|expenses|transactions)\\b")
