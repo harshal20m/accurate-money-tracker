@@ -1031,7 +1031,6 @@
     <string name="about_title">About</string>
     <string name="about_made_by">Made by</string>
     <string name="about_author" translatable="false">Harshal Mali</string>
-    <string name="about_work">Works at IBM</string>
     <string name="about_github" translatable="false">GitHub</string>
     <string name="about_github_name" translatable="false">harshal20m</string>
     <string name="about_github_url" translatable="false">https://github.com/harshal20m</string>
