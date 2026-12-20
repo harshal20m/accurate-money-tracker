@@ -1,5 +1,8 @@
 package com.androidwalesir.accuratemoneytracker.data.repo
 
+import com.androidwalesir.accuratemoneytracker.data.db.entity.TransactionEntity
+import com.androidwalesir.accuratemoneytracker.domain.SplitMath
+import com.androidwalesir.accuratemoneytracker.domain.Split
 import androidx.room.withTransaction
 import com.androidwalesir.accuratemoneytracker.core.money.Money
 import com.androidwalesir.accuratemoneytracker.core.time.DateRange
@@ -114,18 +117,34 @@ class LendRepository @Inject constructor(
         dueDate: LocalDate?,
         note: String?,
         accountId: Long?,
+        splitTxId: Long? = null,
     ): Long = db.withTransaction {
         val name = personName.trim()
         val personId = dao.personByName(name)?.id ?: dao.insertPerson(PersonEntity(name = name))
         val id = dao.insertLoan(
             LendBorrowEntity(
                 personId = personId, direction = direction, amountMinor = amount.minor, currency = amount.currency.code,
-                localDate = DayKey.of(date), dueDate = dueDate?.let(DayKey::of), note = note?.trim()?.ifEmpty { null },
+                localDate = DayKey.of(date), dueDate = dueDate?.let(DayKey::of), note = note?.trim()?.ifEmpty { null }, splitTxId = splitTxId,
             )
         )
         if (accountId != null) payment(id, LoanMath.openingType(direction), amount, accountId, date, note)
         id
     }
+
+    /**
+     * Saves the user's own share [tx] of a split bill, and what the others owe (or, when a friend paid, what the user
+     * owes them) as loans. The loans' payments go through the same account, so its balance moves by the whole bill,
+     * or not at all when a friend paid. [total] must give valid shares.
+     */
+    suspend fun saveSplit(tx: TransactionEntity, tagNames: List<String>, total: Money, split: Split, label: String?): Long = db.withTransaction {
+        val debts = requireNotNull(SplitMath.debts(total.minor, split)) { "shares don't add up" }
+        val id = transactions.save(tx, tagNames)
+        val direction = if (split.paidBy == null) LendDirection.LENT else LendDirection.BORROWED
+        debts.forEach { (name, minor) -> createLoan(name, direction, Money(minor, total.currency), DayKey.toDate(tx.localDate), null, label, tx.accountId, id) }
+        id
+    }
+
+    suspend fun splitWith(txId: Long): List<String> = dao.splitWith(txId)
 
     suspend fun updateLoan(l: LendBorrowEntity) {
         dao.updateLoan(l)

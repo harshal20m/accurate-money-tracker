@@ -1,5 +1,7 @@
 package com.androidwalesir.accuratemoneytracker.ui.feature.addtx
 
+import com.androidwalesir.accuratemoneytracker.domain.SplitMath
+import com.androidwalesir.accuratemoneytracker.domain.Split
 import androidx.lifecycle.SavedStateHandle
 import com.androidwalesir.accuratemoneytracker.data.db.entity.DetectionStatus
 import com.androidwalesir.accuratemoneytracker.R
@@ -122,6 +124,13 @@ data class AddTxForm(
     val openedFor: LocalDate = LocalDate.now(),
     /** The category is last time's choice, not picked now: a known merchant may still change it. */
     val categoryPreset: Boolean = false,
+    /** A new expense shared with friends; the amount is the whole bill. */
+    val split: Split? = null,
+    /** The category's name: what the friends' shares are called when there is no note. */
+    val splitLabel: String? = null,
+    val splitError: Boolean = false,
+    /** Editing: the entry is the user's share of a bill split with them. */
+    val splitWith: List<String> = emptyList(),
 )
 
 /** Data the sheet needs besides the form. */
@@ -185,6 +194,9 @@ class AddTxViewModel @Inject constructor(
     ) { accounts, cats, p, rates, ps ->
         AddTxRefs(accounts, cats, p.baseCurrency, RegionDefaults.paymentModesFor(p.region), rates, ps, showSwipeHint = !p.categorySwipeSeen)
     }.stateIn(viewModelScope, SharingStarted.Eagerly, AddTxRefs())
+
+    /** People the user already has loans with, for splitting. */
+    val people: StateFlow<List<String>> = lending.observePeople().map { l -> l.map { it.name } }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
 
     private var lastRequest = AddRequest()
 
@@ -296,6 +308,7 @@ class AddTxViewModel @Inject constructor(
                     showMore = !src.note.isNullOrEmpty() || !src.merchant.isNullOrEmpty(),
                     projectId = if (editing) src.projectId else src.projectId ?: autoProject,
                     original = if (editing) src else null,
+                    splitWith = if (editing) lending.splitWith(src.id) else emptyList(),
                 )
             } else {
                 val draft = saved.get<String>(DRAFT)?.let(AddDraft::fromJson)
@@ -318,18 +331,20 @@ class AddTxViewModel @Inject constructor(
         _form.update { it.copy(visible = false) }
         if (kept) toasts.show(ToastKind.WARNING, R.string.toast_draft_kept)
     }
-    fun update(f: (AddTxForm) -> AddTxForm) = _form.update { f(it).copy(error = null) }
+    fun update(f: (AddTxForm) -> AddTxForm) = _form.update { f(it).copy(error = null, splitError = false) }
 
     fun setType(t: TransactionType) {
         if (t == _form.value.type) return
         update {
-            it.copy(type = t, categoryId = null, categoryPreset = false, toAccountId = if (t == TransactionType.TRANSFER) it.toAccountId else null)
+            it.copy(type = t, split = if (t == TransactionType.EXPENSE) it.split else null, categoryId = null, categoryPreset = false, toAccountId = if (t == TransactionType.TRANSFER) it.toAccountId else null)
         }
         if (_form.value.plainNew) viewModelScope.launch {
             val id = lastCategory(t) ?: return@launch
             _form.update { if (it.type == t && it.categoryId == null) it.copy(categoryId = id, categoryPreset = true) else it }
         }
     }
+
+    fun setSplit(s: Split?) = update { it.copy(split = s, splitError = false) }
 
     fun setCategory(id: Long) = update { it.copy(categoryId = id, categoryPreset = false) }
 
@@ -439,10 +454,14 @@ class AddTxViewModel @Inject constructor(
         val toAmount = if (f.type == TransactionType.TRANSFER && toCurrency != null && toCurrency != currency)
             (AmountParser.parse(f.toAmountText, toCurrency, decimalSeparator) as? AmountParser.Result.Ok)?.money ?: Money.zero(toCurrency)
         else null
+        // Only the user's own share is spending.
+        val split = f.split?.takeIf { f.id == 0L && f.type == TransactionType.EXPENSE }
+        val mine = if (split == null) amount else SplitMath.shares(amount.minor, split)?.let { Money(it.mine, currency) }
+        if (mine == null) { _form.update { it.copy(splitError = true) }; return }
         val input = TransactionInput(
             id = f.id,
             type = f.type,
-            amount = amount,
+            amount = mine,
             accountId = f.accountId,
             toAccountId = f.toAccountId,
             toAmount = toAmount,
@@ -468,21 +487,23 @@ class AddTxViewModel @Inject constructor(
                     source = o.source, recurringRuleId = o.recurringRuleId, importBatchId = o.importBatchId, attachmentUri = o.attachmentUri,
                 )
                 viewModelScope.launch {
-                    val savedId = txRepo.save(entity, f.tagsText.split(','))
+                    val tags = f.tagsText.split(',')
+                    val savedId = if (split == null) txRepo.save(entity, tags)
+                    else lending.saveSplit(entity, tags, amount, split, entity.note ?: entity.merchant ?: f.splitLabel)
                     f.detectionId?.let { detections.markAccepted(it, savedId) }
                     prefs.setLastUsedAccount(f.accountId)
                     if (f.plainNew) prefs.setLastType(f.type)
                     if (f.plainNew && f.type != TransactionType.TRANSFER) prefs.setLastChoices(f.type == TransactionType.INCOME, f.categoryId, f.paymentMode)
                     entity.lendBorrowId?.let { lending.syncStatus(it) }
                     scheduler.checkBudgetsSoon()
-                    announce(entity.copy(id = savedId), isNew = o == null, f.detectionId)
+                    announce(entity.copy(id = savedId), isNew = o == null, f.detectionId, split?.people?.joinToString(", ") { it.name }?.let { "👥 $it" })
                 }
             }
         }
     }
 
     /** "Expense added" with Undo, or a warning when the same amount is already there for that day. */
-    private suspend fun announce(tx: TransactionEntity, isNew: Boolean, detectionId: Long?) {
+    private suspend fun announce(tx: TransactionEntity, isNew: Boolean, detectionId: Long?, detail: String? = null) {
         val money = Money(tx.amountMinor, CurrencyCode(tx.currency))
         val category = tx.categoryId?.let { categoryRepo.get(it) }
         val undo: suspend () -> Unit = {
@@ -500,7 +521,7 @@ class AddTxViewModel @Inject constructor(
                 TransactionType.INCOME -> R.string.toast_added_income
                 TransactionType.TRANSFER -> R.string.toast_added_transfer
             }
-            toasts.show(ToastKind.SAVED, message, money, tx.type, category, onUndo = undo)
+            toasts.show(ToastKind.SAVED, message, money, tx.type, category, detail, undo)
         }
     }
 

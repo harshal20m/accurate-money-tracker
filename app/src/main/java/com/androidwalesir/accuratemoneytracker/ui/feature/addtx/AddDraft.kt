@@ -1,5 +1,6 @@
 package com.androidwalesir.accuratemoneytracker.ui.feature.addtx
 
+import com.androidwalesir.accuratemoneytracker.domain.Split
 import com.androidwalesir.accuratemoneytracker.core.time.DayKey
 import com.androidwalesir.accuratemoneytracker.data.db.entity.TransactionType
 import java.time.LocalDate
@@ -29,6 +30,7 @@ data class AddDraft(
     val tagsText: String,
     val projectId: Long?,
     val showMore: Boolean,
+    val split: Split? = null,
 ) {
     fun toJson(): String = Json.encodeToString(serializer(), this)
 
@@ -42,7 +44,7 @@ data class AddDraft(
             categoryId = categoryId.takeIf { newType == type }, categoryPreset = categoryPreset,
             date = if (DayKey.of(day) == openedFor) DayKey.toDate(this.day) else day,
             note = note, merchant = merchant, paymentMode = paymentMode, tagsText = tagsText,
-            projectId = req.projectId.takeIf { it != 0L } ?: projectId, showMore = showMore,
+            projectId = req.projectId.takeIf { it != 0L } ?: projectId, showMore = showMore, split = split.takeIf { newType == TransactionType.EXPENSE },
         )
     }
 
@@ -53,7 +55,7 @@ data class AddDraft(
             if (listOf(f.expr, f.note, f.merchant, f.tagsText, f.toAmountText).all { it.isBlank() }) return null
             return AddDraft(
                 f.type, f.expr, f.accountId, f.toAccountId, f.toAmountText, f.rateText, f.categoryId, f.categoryPreset,
-                DayKey.of(f.date), DayKey.of(f.openedFor), f.note, f.merchant, f.paymentMode, f.tagsText, f.projectId, f.showMore,
+                DayKey.of(f.date), DayKey.of(f.openedFor), f.note, f.merchant, f.paymentMode, f.tagsText, f.projectId, f.showMore, f.split,
             )
         }
 

@@ -134,6 +134,8 @@ data class LendBorrowEntity(
     val dueDate: Int? = null,
     val note: String? = null,
     val status: LendStatus = LendStatus.OPEN,
+    /** The entry this came from when a bill was split. It is hidden while that entry is deleted, unless something was paid back. */
+    val splitTxId: Long? = null,
 )
 
 @Entity(

@@ -1,5 +1,8 @@
 package com.androidwalesir.accuratemoneytracker.data.db
 
+import com.androidwalesir.accuratemoneytracker.domain.LoanMath
+import com.androidwalesir.accuratemoneytracker.domain.SplitPerson
+import com.androidwalesir.accuratemoneytracker.domain.Split
 import android.content.Context
 import android.net.Uri
 import androidx.datastore.preferences.core.PreferenceDataStoreFactory
@@ -100,6 +103,56 @@ class Phase4RepositoryTest {
             dateTime = 0, zoneId = "UTC", localDate = day, createdAt = 0, updatedAt = 0)
 
     private suspend fun balance() = db.accountDao().observeWithBalances().first().single { it.account.id == bank }.balanceMinor
+
+    private val dinner = Money(120_000, inr)
+    private fun friends(vararg names: String, paidBy: String? = null) = Split(names.map { SplitPerson(it) }, paidBy)
+    private suspend fun owed() = lending.observeLoans().first().associate { it.personName to LoanMath.signed(it) }
+    private suspend fun spent() = txRepo.observeDayTotals(20261201, 20261231).first().sumOf { it.expenseMinor }
+    private suspend fun matches(minor: Long) =
+        db.transactionDao().findSimilar(minor, "INR", false, bank, 0, 0, 0, 20261218, 20261217, 20261219, 20261220, 0)
+
+    @Test fun splitBillCountsOnlyTheOwnShare() = runBlocking {
+        val id = lending.saveSplit(tx(40_000, 20261218), emptyList(), dinner, friends("Raj", "Amit"), "Dinner")
+        assertEquals("the whole bill left the account", -120_000, balance())
+        assertEquals("only the own share is spending", 40_000, spent())
+        assertEquals(mapOf("Raj" to 40_000L, "Amit" to 40_000L), owed())
+        assertEquals(listOf("Raj", "Amit"), lending.splitWith(id))
+
+        txRepo.delete(id)
+        assertEquals(0, balance()); assertEquals(0, spent()); assertTrue(owed().isEmpty())
+        txRepo.restore(id)
+        assertEquals("Undo brings everything back", -120_000, balance())
+        assertEquals(2, owed().size)
+    }
+
+    @Test fun aShareThatWasPaidBackStays() = runBlocking {
+        val id = lending.saveSplit(tx(40_000, 20261218), emptyList(), dinner, friends("Raj", "Amit"), "Dinner")
+        val raj = lending.observeLoans().first().single { it.personName == "Raj" }.loan.id
+        lending.settle(raj, Money(40_000, inr), bank, LocalDate.of(2026, 12, 18))
+        assertEquals(-80_000, balance())
+        txRepo.delete(id)
+        assertEquals("Raj's money really moved, both ways", mapOf("Raj" to 0L), owed())
+        assertEquals(0, balance())
+        txRepo.restore(id)
+        assertEquals(-80_000, balance())
+    }
+
+    @Test fun whenAFriendPaidNothingLeavesTheAccount() = runBlocking {
+        lending.saveSplit(tx(40_000, 20261218), emptyList(), dinner, friends("Raj", "Amit", paidBy = "Raj"), "Dinner")
+        assertEquals(0, balance())
+        assertEquals(40_000, spent())
+        assertEquals(mapOf("Raj" to -40_000L), owed())
+        assertEquals("the bank never saw it", 0, db.importDao().existing(bank, 20261201, 20261231).size)
+    }
+
+    @Test fun theBanksWholeBillIsRecognised() = runBlocking {
+        val id = lending.saveSplit(tx(40_000, 20261218), emptyList(), dinner, friends("Raj", "Amit"), "Dinner")
+        assertEquals(id, matches(120_000))
+        assertNull("the shares are no double entries", txRepo.sameDayTwin(txRepo.get(id)!!))
+        val own = matches(40_000)
+        assertTrue("a friend's share is no payment of its own", own == null || own == id)
+        assertEquals("a statement has it once", listOf(120_000L), db.importDao().existing(bank, 20261201, 20261231).map { it.amountMinor })
+    }
 
     @Test fun loanMovesMoneyButIsNotSpending() = runBlocking {
         val id = lending.createLoan("Ravi", LendDirection.LENT, Money(100_000, inr), LocalDate.of(2026, 12, 10), LocalDate.of(2026, 12, 15), "rent share", bank)

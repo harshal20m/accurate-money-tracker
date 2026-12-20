@@ -28,10 +28,18 @@ interface ImportDao {
     @Query("SELECT * FROM import_templates ORDER BY name") fun observeTemplates(): Flow<List<ImportTemplateEntity>>
     @Query("DELETE FROM import_templates WHERE id = :id") suspend fun deleteTemplate(id: Long)
 
-    /** Money already recorded for an account in a date range (both directions, transfers included), for dedupe. */
+    /**
+     * Money already recorded for an account in a date range (both directions, transfers included), for dedupe.
+     * A split bill counts once with its whole amount, as the bank shows it; one a friend paid isn't in the account.
+     */
     @Query(
-        """SELECT localDate, amountMinor, CASE WHEN type = 'INCOME' THEN 1 ELSE 0 END AS incoming FROM transactions
+        """SELECT localDate,
+             amountMinor + (SELECT COALESCE(SUM(l.amountMinor), 0) FROM lend_borrow l WHERE l.splitTxId = transactions.id AND l.direction = 'LENT') AS amountMinor,
+             CASE WHEN type = 'INCOME' THEN 1 ELSE 0 END AS incoming FROM transactions
            WHERE accountId = :accountId AND isDeleted = 0 AND localDate BETWEEN :from AND :to
+             AND NOT EXISTS (SELECT 1 FROM lend_borrow l WHERE l.splitTxId = transactions.id AND l.direction = 'BORROWED')
+             AND NOT EXISTS (SELECT 1 FROM lend_borrow l WHERE l.id = transactions.lendBorrowId AND l.splitTxId IS NOT NULL
+               AND transactions.type = CASE l.direction WHEN 'LENT' THEN 'EXPENSE' ELSE 'INCOME' END)
            UNION ALL
            SELECT localDate, COALESCE(toAmountMinor, amountMinor) AS amountMinor, 1 AS incoming FROM transactions
            WHERE toAccountId = :accountId AND type = 'TRANSFER' AND isDeleted = 0 AND localDate BETWEEN :from AND :to"""

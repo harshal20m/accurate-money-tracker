@@ -195,7 +195,7 @@ private fun LoanItem(row: LoanRow, modifier: Modifier) {
         supportingContent = {
             val due = row.loan.dueDate?.let { DayKey.toDate(it) }
             Text(
-                when {
+                row.loan.note?.let { "$it · " }.orEmpty() + when {
                     left == 0L -> stringResource(R.string.lending_settled)
                     due != null && due.isBefore(LocalDate.now()) -> stringResource(R.string.loan_overdue, mediumDate(due))
                     due != null -> stringResource(R.string.loan_due, mediumDate(due))
@@ -482,6 +482,18 @@ fun LoanDetailScreen(onBack: () -> Unit, onOpenTx: (Long) -> Unit, vm: LoanDetai
                             onClick = { dialog = "settle" },
                             modifier = Modifier.fillMaxWidth().testTag("settle_up"),
                         ) { Text(stringResource(R.string.loan_settle_up)) }
+                        if (left > 0 && lent) {
+                            val context = androidx.compose.ui.platform.LocalContext.current
+                            val exact = LocalFormatting.current.exact.format(Money(left, c))
+                            val ask = row.loan.note?.let { stringResource(R.string.loan_ask_for, row.personName, exact, it) } ?: stringResource(R.string.loan_ask, row.personName, exact)
+                            androidx.compose.material3.OutlinedButton(
+                                onClick = {
+                                    val send = android.content.Intent(android.content.Intent.ACTION_SEND).setType("text/plain").putExtra(android.content.Intent.EXTRA_TEXT, ask)
+                                    runCatching { context.startActivity(android.content.Intent.createChooser(send, null)) }
+                                },
+                                modifier = Modifier.fillMaxWidth().testTag("loan_ask"),
+                            ) { Text("💬 " + stringResource(R.string.loan_ask_button)) }
+                        }
                     }
                 }
             }

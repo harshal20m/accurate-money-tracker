@@ -1,5 +1,7 @@
 package com.androidwalesir.accuratemoneytracker.ui.feature.addtx
 
+import com.androidwalesir.accuratemoneytracker.ui.components.splitLabel
+import com.androidwalesir.accuratemoneytracker.ui.components.SplitSheet
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
 import androidx.compose.foundation.horizontalScroll
@@ -159,6 +161,12 @@ fun AddTransactionSheet(vm: AddTxViewModel) {
                 PaymentModes(refs.paymentModes, form.paymentMode) { m -> vm.update { it.copy(paymentMode = m) } }
             }
 
+            if (form.splitWith.isNotEmpty()) Text(
+                "👥 " + stringResource(R.string.split_edit_note, form.splitWith.joinToString(", ")), Modifier.testTag("split_note"),
+                style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+            // The whole bill, once an amount is typed.
+            val whole = currency?.let { c -> KeypadExpression.evaluate(form.expr, c) }?.takeIf { it.minor > 0 }
             FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 val from = refs.accounts.firstOrNull { it.id == form.accountId }
                 val fromLabel = from?.let { "${it.icon} ${it.name}" } ?: stringResource(R.string.tx_choose_account)
@@ -191,6 +199,13 @@ fun AddTransactionSheet(vm: AddTxViewModel) {
                         modifier = Modifier.testTag("chip_project"),
                     )
                 }
+                if (form.id == 0L && form.type == TransactionType.EXPENSE) FilterChip(
+                    selected = form.split != null,
+                    onClick = { dialog = "split" },
+                    enabled = whole != null,
+                    label = { Text(splitLabel(whole, form.split), maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis) },
+                    modifier = Modifier.testTag("chip_split"),
+                )
                 AssistChip(
                     onClick = { vm.update { it.copy(showMore = !it.showMore) } },
                     label = { Text(stringResource(R.string.tx_more)) },
@@ -214,18 +229,29 @@ fun AddTransactionSheet(vm: AddTxViewModel) {
                 MoreFields(vm, form, refs, currency, transfer, onPickProject = { dialog = "project" })
             }
 
+            if (form.splitError) Text(stringResource(R.string.split_error), color = MaterialTheme.colorScheme.error)
             form.error?.let { Text(stringResource(it.messageRes()), color = MaterialTheme.colorScheme.error) }
 
+            val label = refs.categories.firstOrNull { it.id == form.categoryId }?.let { categoryName(it) }
             Keypad(minorUnits = currency?.minorUnits ?: 2, decimalSeparator = separator, onKey = vm::key, onClear = vm::clearAmount)
             Button(
-                onClick = { vm.save(separator) },
+                onClick = {
+                    // Names of built-in categories are string resources, so the sheet supplies them.
+                    vm.update { it.copy(splitLabel = label) }
+                    vm.save(separator)
+                },
                 modifier = Modifier.fillMaxWidth().heightIn(min = 56.dp).testTag("save_tx"),
             ) { Text(stringResource(R.string.action_save)) }
             Box(Modifier.height(8.dp))
         }
     }
 
+    val bill = currency?.let { c -> KeypadExpression.evaluate(form.expr, c) }?.takeIf { it.minor > 0 }
     when (dialog) {
+        "split" -> if (bill != null) {
+            val people by vm.people.collectAsStateWithLifecycle()
+            SplitSheet(bill, form.split, people, onDone = { vm.setSplit(it); dialog = null }, onDismiss = { dialog = null })
+        }
         "from", "to" -> {
             val isFrom = dialog == "from"
             OptionDialog(

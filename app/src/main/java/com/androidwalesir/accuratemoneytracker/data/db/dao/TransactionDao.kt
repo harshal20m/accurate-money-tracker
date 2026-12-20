@@ -148,7 +148,10 @@ interface TransactionDao {
      * [selfId] is the detection being checked (0 = not saved yet).
      */
     @Query(
-        """SELECT id FROM transactions t WHERE isDeleted = 0 AND amountMinor = :amountMinor AND currency = :currency
+        """SELECT id FROM transactions t WHERE isDeleted = 0 AND currency = :currency
+           AND (amountMinor = :amountMinor OR amountMinor + (SELECT COALESCE(SUM(l.amountMinor), 0) FROM lend_borrow l WHERE l.splitTxId = t.id AND l.direction = 'LENT') = :amountMinor)
+           AND NOT EXISTS (SELECT 1 FROM lend_borrow l WHERE l.id = t.lendBorrowId AND l.splitTxId IS NOT NULL
+             AND t.type = CASE l.direction WHEN 'LENT' THEN 'EXPENSE' ELSE 'INCOME' END)
            AND (type = 'TRANSFER' OR (type = 'INCOME') = :incoming)
            AND (
              (dateTime BETWEEN :from AND :to AND (:accountId IS NULL OR accountId = :accountId OR toAccountId = :accountId
@@ -168,9 +171,10 @@ interface TransactionDao {
         day: Int, dayBefore: Int, dayAfter: Int, twoDaysAfter: Int, selfId: Long,
     ): Long?
 
-    /** Another entry of the same kind, amount and currency on the same day (to warn about a double entry). */
+    /** Another entry of the same kind, amount and currency on the same day (to warn about a double entry). Equal shares of a split bill are none. */
     @Query(
         """$ROW_SELECT WHERE t.isDeleted = 0 AND t.id != :exceptId AND t.type = :type AND t.amountMinor = :amountMinor
+           AND t.lendBorrowId IS NULL
            AND t.currency = :currency AND t.localDate = :day ORDER BY t.createdAt DESC LIMIT 1"""
     )
     suspend fun sameDayTwin(type: TransactionType, amountMinor: Long, currency: String, day: Int, exceptId: Long): TransactionRow?

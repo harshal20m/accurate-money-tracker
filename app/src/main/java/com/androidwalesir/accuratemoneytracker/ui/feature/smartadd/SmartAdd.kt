@@ -1,5 +1,12 @@
 package com.androidwalesir.accuratemoneytracker.ui.feature.smartadd
 
+import com.androidwalesir.accuratemoneytracker.ui.components.splitText
+import com.androidwalesir.accuratemoneytracker.ui.components.splitLabel
+import com.androidwalesir.accuratemoneytracker.ui.components.SplitSheet
+import com.androidwalesir.accuratemoneytracker.data.repo.LendRepository
+import com.androidwalesir.accuratemoneytracker.domain.SplitReader
+import com.androidwalesir.accuratemoneytracker.domain.SplitMath
+import com.androidwalesir.accuratemoneytracker.domain.Split
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.map
 import androidx.compose.ui.res.painterResource
@@ -174,6 +181,8 @@ data class EntryDraft(
     val merchant: String? = null,
     /** The model on the phone thought about what it is; the user checks it. */
     val categoryAssumed: Boolean = false,
+    /** Shared with friends: the amount is the whole bill. Without people the user is asked who. */
+    val split: Split? = null,
 )
 
 /** A bank message shown above the entry it was read from. */
@@ -217,7 +226,7 @@ sealed interface Reply {
     /** An answer from an opened chat, as it was shown then. */
     data class Past(val text: String) : Reply
     /** The entries the user saved from this message. */
-    data class Saved(val items: List<Item>) : Reply { data class Item(val note: String?, val categoryId: Long?, val money: Money) }
+    data class Saved(val items: List<Item>) : Reply { data class Item(val note: String?, val categoryId: Long?, val money: Money, val with: String? = null) }
     data class Balances(val totals: List<Money>, val accounts: Int) : Reply
 }
 
@@ -294,7 +303,10 @@ class SmartAddViewModel @Inject constructor(
     private val local: LiteRtProvider,
     private val money: MoneyFacts,
     private val tools: MoneyTools,
+    private val lending: LendRepository,
 ) : ViewModel() {
+    /** People the user already has loans with, for splitting. */
+    val people: StateFlow<List<String>> = lending.observePeople().map { l -> l.map { it.name } }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
     private val detectionId = savedState.toRoute<SmartAddRoute>().detectionId
     private var nextKey = (history.turns.maxOfOrNull { it.id } ?: 0L) + 1
     private var job: Job? = null
@@ -468,6 +480,8 @@ class SmartAddViewModel @Inject constructor(
         }
         val talk = SmallTalk.read(text)
         if (talk == SmallTalk.Talk.Say(SmallTalk.Kind.DISTRESS)) return say(text, Reply.Said(SmallTalk.Kind.DISTRESS, 0))
+        // "dinner 1200 split with Raj and Amit": the people are read by rules, the rest is an entry like any other.
+        SplitReader.read(text)?.takeIf { r -> r.rest.any(Char::isDigit) && '?' !in text }?.let { return readEntries(text, names, sep, it) }
         val isTopic = { w: String -> topicOf(listOf(w), names) != null }
         (MoneyQuestions.read(text, isTopic) ?: _ui.value.chat.lastOrNull()?.asked?.let { MoneyQuestions.followUp(text, it) })?.let { return answer(text, it, names) }
         val command = ChatCommands.read(text, LocalDate.now(clock))
@@ -936,7 +950,8 @@ class SmartAddViewModel @Inject constructor(
         return txRepo.rowsBetween(today.minusDays(400), today).lastOrNull { r -> r.tx.categoryId != null && listOfNotNull(r.tx.note, r.tx.merchant).any { it.trim().equals(name.trim(), ignoreCase = true) } }?.tx?.categoryId
     }
 
-    private suspend fun readEntries(text: String, names: Map<Long, String>, sep: Char) {
+    private suspend fun readEntries(message: String, names: Map<Long, String>, sep: Char, split: SplitReader.Read? = null) {
+        val text = split?.rest ?: message
         val r = refs.value
         val today = LocalDate.now(clock)
         val incomeIds = r.categories.filter { it.type == CategoryType.INCOME }.map { it.id }.toSet()
@@ -1001,9 +1016,10 @@ class SmartAddViewModel @Inject constructor(
                 categoryId = fits(d.categoryId, d.type),
                 accountId = d.accountId ?: fallbackAccount, accountAssumed = d.accountId == null,
                 note = d.note, source = d.source, categoryAssumed = d in thought,
+                split = split?.split?.takeIf { d.type == TransactionType.EXPENSE },
             )
         }
-        if (drafts.isEmpty()) return say(text, Reply.Note(if (ai.isAvailable()) NoteKind.NO_ANSWER else NoteKind.NEEDS_AI))
+        if (drafts.isEmpty()) return say(message, Reply.Note(if (ai.isAvailable()) NoteKind.NO_ANSWER else NoteKind.NEEDS_AI))
         _ui.update { it.copy(working = false, understood = true, readBy = readBy, drafts = drafts) }
     }
 
@@ -1105,7 +1121,13 @@ val YES = Regex("(?i)(yes|yeah|yep|yup|ok|okay|sure|do it|confirm|haan?|ha|ji)[.
 
     /** What still has to be answered before saving: amount, category and account. */
     fun missing(d: EntryDraft, sep: Char): Int =
-        listOf(amountOf(d, sep) == null && d.accountId != null || d.amountText.isBlank(), d.categoryId == null, d.accountId == null).count { it }
+        listOf(amountOf(d, sep) == null && d.accountId != null || d.amountText.isBlank(), d.categoryId == null, d.accountId == null, !splitWorks(d, sep)).count { it }
+
+    /** Nobody named yet, or typed shares that leave nothing: the user has to look at it. */
+    fun splitWorks(d: EntryDraft, sep: Char): Boolean {
+        val s = d.split?.takeIf { d.type == TransactionType.EXPENSE } ?: return true
+        return s.people.isNotEmpty() && amountOf(d, sep)?.let { SplitMath.shares(it.minor, s) != null } != false
+    }
 
     /** Before the confirmation: which drafts look like entries the user already has. */
     fun checkTwins(sep: Char) = viewModelScope.launch {
@@ -1119,15 +1141,18 @@ val YES = Regex("(?i)(yes|yeah|yep|yup|ok|okay|sure|do it|confirm|haan?|ha|ji)[.
     private var saving = false
     private var savedTurn: Long? = null
 
-    fun save(sep: Char) {
+    /** [categoryNames]: display names, for the friends' shares of an entry without a note. */
+    fun save(sep: Char, categoryNames: Map<Long, String> = emptyMap()) {
         if (saving) return
         val s = _ui.value
         val r = refs.value
         val zone = ZoneId.systemDefault()
         val now = ZonedDateTime.now(clock.withZone(zone))
         val det = s.detection
-        val entities = s.drafts.map { d ->
-            val amount = amountOf(d, sep) ?: return
+        val splits = s.drafts.map { d -> d.split?.takeIf { d.type == TransactionType.EXPENSE } }
+        val entities = s.drafts.mapIndexed { i, d ->
+            val whole = amountOf(d, sep) ?: return
+            val amount = splits[i]?.let { Money((SplitMath.shares(whole.minor, it) ?: return).mine, whole.currency) } ?: whole
             val input = TransactionInput(
                 type = d.type, amount = amount, accountId = d.accountId ?: return,
                 categoryId = d.categoryId, note = d.note?.ifBlank { null },
@@ -1141,7 +1166,10 @@ val YES = Regex("(?i)(yes|yeah|yep|yup|ok|okay|sure|do it|confirm|haan?|ha|ji)[.
         }
         saving = true
         viewModelScope.launch {
-            val ids = entities.map { txRepo.save(it) }
+            val ids = entities.mapIndexed { i, e ->
+                val split = splits[i] ?: return@mapIndexed txRepo.save(e)
+                lending.saveSplit(e, emptyList(), amountOf(s.drafts[i], sep)!!, split, e.note ?: e.merchant ?: categoryNames[e.categoryId])
+            }
             if (det != null) ids.firstOrNull()?.let { detections.markAccepted(det.id, it) }
             s.drafts.lastOrNull()?.accountId?.let { prefs.setLastUsedAccount(it) }
             scheduler.checkBudgetsSoon()
@@ -1149,7 +1177,7 @@ val YES = Regex("(?i)(yes|yeah|yep|yup|ok|okay|sure|do it|confirm|haan?|ha|ji)[.
             // Into the conversation, so its history tells what came of the message.
             val turn = if (det != null) null else ChatTurn(
                 nextKey++, s.text.trim().ifEmpty { s.drafts.joinToString(", ") { d -> d.source }.ifBlank { "+" } },
-                Reply.Saved(entities.map { e -> Reply.Saved.Item(e.note, e.categoryId, Money(e.amountMinor, CurrencyCode(e.currency))) }), null,
+                Reply.Saved(entities.mapIndexed { i, e -> Reply.Saved.Item(e.note, e.categoryId, Money(e.amountMinor, CurrencyCode(e.currency)), splits[i]?.people?.joinToString(", ") { it.name }) }), null,
             )
             savedTurn = turn?.id
             _ui.update { it.copy(savedIds = ids, streak = streak, chat = it.chat + listOfNotNull(turn)) }
@@ -1352,7 +1380,7 @@ fun SmartAddScreen(onBack: () -> Unit, onAiSettings: () -> Unit, onReminder: () 
     if (showHistory) ChatHistorySheet(onOpen = { c -> showHistory = false; vm.openChat(c.id, c.updatedAt) }, onDeleted = vm::chatsDeleted, onDismiss = { showHistory = false })
     if (showModels) ModelSheet(onAiSettings = { showModels = false; onAiSettings() }, onDismiss = { showModels = false })
     if (confirm) {
-        ConfirmDialog(s.drafts, s.twins, refs, names, vm, sep, onSave = { confirm = false; vm.save(sep) }, onDismiss = { confirm = false })
+        ConfirmDialog(s.drafts, s.twins, refs, names, vm, sep, onSave = { confirm = false; vm.save(sep, names) }, onDismiss = { confirm = false })
     }
 }
 
@@ -1456,6 +1484,24 @@ private fun DraftCard(
                 AssistChip(onClick = { pickCategory = true }, label = { Text(stringResource(R.string.smart_more)) }, modifier = Modifier.testTag("smart_cat_more"))
             }
 
+            if (d.type == TransactionType.EXPENSE) {
+                val whole = vm.amountOf(d, sep)
+                var pickSplit by remember { mutableStateOf(false) }
+                if (d.split != null) {
+                    val works = vm.splitWorks(d, sep)
+                    Question(stringResource(if (d.split.people.isEmpty()) R.string.split_q_who else if (!works) R.string.split_error else R.string.split_q_shared), !works)
+                }
+                FilterChip(
+                    selected = d.split != null, onClick = { pickSplit = true }, enabled = whole != null,
+                    label = { Text(splitLabel(whole, d.split), maxLines = 1, overflow = TextOverflow.Ellipsis) }, modifier = Modifier.testTag("smart_split"),
+                )
+                if (d.split != null && whole != null) splitText(whole, d.split)?.let { Text(it, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant) }
+                if (pickSplit && whole != null) {
+                    val people by vm.people.collectAsStateWithLifecycle()
+                    SplitSheet(whole, d.split, people, onDone = { sp -> vm.edit(d.key) { it.copy(split = sp) }; pickSplit = false }, onDismiss = { pickSplit = false })
+                }
+            }
+
             val accountQuestion = d.accountId == null || d.accountAssumed
             Question(
                 when {
@@ -1551,6 +1597,7 @@ private fun ConfirmDialog(
                                     style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
                                     maxLines = 1, overflow = TextOverflow.Ellipsis,
                                 )
+                                if (d.split != null && d.type == TransactionType.EXPENSE) Text(splitLabel(m, d.split), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.primary)
                                 if (d.key in twins) Text(
                                     "⚠️ " + stringResource(R.string.smart_twin), style = MaterialTheme.typography.bodySmall,
                                     color = MaterialTheme.colorScheme.error,

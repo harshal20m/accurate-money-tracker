@@ -85,6 +85,9 @@ interface LendDao {
                     WHERE t.lendBorrowId = lb.id AND t.isDeleted = 0
                       AND t.type = CASE lb.direction WHEN 'LENT' THEN 'INCOME' ELSE 'EXPENSE' END), 0) AS settledMinor
         FROM lend_borrow lb JOIN people pe ON pe.id = lb.personId
+        WHERE (lb.splitTxId IS NULL
+            OR EXISTS (SELECT 1 FROM transactions s WHERE s.id = lb.splitTxId AND s.isDeleted = 0)
+            OR EXISTS (SELECT 1 FROM transactions r WHERE r.lendBorrowId = lb.id AND r.isDeleted = 0))
         ORDER BY settledMinor >= lb.amountMinor, COALESCE(lb.dueDate, 99999999), lb.localDate DESC, lb.id DESC
         """
     )
@@ -97,6 +100,9 @@ interface LendDao {
                     WHERE t.lendBorrowId = lb.id AND t.isDeleted = 0
                       AND t.type = CASE lb.direction WHEN 'LENT' THEN 'INCOME' ELSE 'EXPENSE' END), 0) AS settledMinor
         FROM lend_borrow lb JOIN people pe ON pe.id = lb.personId WHERE lb.id = :id
+          AND (lb.splitTxId IS NULL
+            OR EXISTS (SELECT 1 FROM transactions s WHERE s.id = lb.splitTxId AND s.isDeleted = 0)
+            OR EXISTS (SELECT 1 FROM transactions r WHERE r.lendBorrowId = lb.id AND r.isDeleted = 0))
         """
     )
     suspend fun loanRow(id: Long): LoanRow?
@@ -145,9 +151,32 @@ interface LendDao {
                       AND t.type = CASE lb.direction WHEN 'LENT' THEN 'INCOME' ELSE 'EXPENSE' END), 0) AS settledMinor
         FROM lend_borrow lb JOIN people pe ON pe.id = lb.personId
         WHERE lb.dueDate IS NOT NULL AND lb.dueDate <= :day AND settledMinor < lb.amountMinor
+          AND (lb.splitTxId IS NULL
+            OR EXISTS (SELECT 1 FROM transactions s WHERE s.id = lb.splitTxId AND s.isDeleted = 0)
+            OR EXISTS (SELECT 1 FROM transactions r WHERE r.lendBorrowId = lb.id AND r.isDeleted = 0))
         """
     )
     suspend fun due(day: Int): List<LoanRow>
+
+    /** The people a split entry is shared with. */
+    @Query("SELECT pe.name FROM lend_borrow lb JOIN people pe ON pe.id = lb.personId WHERE lb.splitTxId = :txId ORDER BY lb.id")
+    suspend fun splitWith(txId: Long): List<String>
+
+    /**
+     * Deletes or brings back what a split entry recorded for the others, together with the entry. A share that was
+     * already (partly) paid back stays: that money really moved.
+     */
+    @Query(
+        """
+        UPDATE transactions SET isDeleted = :deleted, updatedAt = :now
+        WHERE lendBorrowId IN (
+            SELECT lb.id FROM lend_borrow lb WHERE lb.splitTxId = :txId AND NOT EXISTS (
+                SELECT 1 FROM transactions p WHERE p.lendBorrowId = lb.id AND p.isDeleted = 0
+                  AND p.type = CASE lb.direction WHEN 'LENT' THEN 'INCOME' ELSE 'EXPENSE' END))
+          AND type = (SELECT CASE lb.direction WHEN 'LENT' THEN 'EXPENSE' ELSE 'INCOME' END FROM lend_borrow lb WHERE lb.id = transactions.lendBorrowId)
+        """
+    )
+    suspend fun setSplitDeleted(txId: Long, deleted: Boolean, now: Long)
 
     @Query("SELECT id FROM lend_borrow")
     suspend fun allIds(): List<Long>

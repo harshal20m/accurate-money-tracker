@@ -156,7 +156,7 @@ private fun replyText(r: Reply, names: Map<Long, String>): String {
         is Reply.FromAi -> r.text
         is Reply.Past -> if (f.hidesAmounts) maskAmounts(r.text) else r.text
         is Reply.Saved -> "✅ " + pluralStringResource(R.plurals.smart_saved, r.items.size, r.items.size) + r.items.joinToString("") { i ->
-            "\n• " + (i.note ?: i.categoryId?.let { names[it] } ?: "").trim() + "  " + f.format(i.money)
+            "\n• " + (i.note ?: i.categoryId?.let { names[it] } ?: "").trim() + "  " + f.format(i.money) + i.with?.let { "  👥 $it" }.orEmpty()
         }
         is Reply.Facts -> ownWords(r.lead) ?: r.facts.first().let { if (it is Fact.Tip) stringResource(R.string.fact_nothing) else factText(it) }
         Reply.AskAmount -> stringResource(R.string.chat_ask_amount)

@@ -146,6 +146,13 @@ class TransactionRepository @Inject constructor(
     suspend fun countForRule(ruleId: Long, day: Int) = dao.countForRule(ruleId, day)
 
     /** Soft delete, so it can be undone. */
-    suspend fun delete(id: Long) = dao.setDeleted(id, true, clock.millis())
-    suspend fun restore(id: Long) = dao.setDeleted(id, false, clock.millis())
+    suspend fun delete(id: Long) = setDeleted(id, true)
+    suspend fun restore(id: Long) = setDeleted(id, false)
+
+    /** With the shares of the others, when the entry is a split bill. */
+    private suspend fun setDeleted(id: Long, deleted: Boolean) = db.withTransaction {
+        val now = clock.millis()
+        dao.setDeleted(id, deleted, now)
+        db.lendDao().setSplitDeleted(id, deleted, now)
+    }
 }

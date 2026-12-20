@@ -73,7 +73,10 @@ fun TransactionItem(
     val amountText = when (sign) { 1 -> "+" + f.format(shown); -1 -> "−" + f.format(shown); else -> f.format(shown) }
     val accountOnly = if (tx.type == TransactionType.TRANSFER) "${row.accountName} → ${row.toAccountName.orEmpty()}" else row.accountName
     // A small project marker so trip/event entries are recognisable in the normal lists.
-    val account = row.projectName?.let { "$accountOnly · ${row.projectIcon.orEmpty()} $it".replace("  ", " ") } ?: accountOnly
+    val place = row.projectName?.let { "$accountOnly · ${row.projectIcon.orEmpty()} $it".replace("  ", " ") } ?: accountOnly
+    // Whose money it is: the shares of a split bill all carry the bill's name.
+    val person = row.personName?.takeIf { tx.lendBorrowId != null && (tx.note != null || tx.merchant != null) }
+    val account = if (person != null) stringResource(R.string.loan_payment_with, person) + " · " + place else place
     val spoken = "$title, $account, ${if (sign < 0) "−" else ""}${f.formatSpoken(shown)}"
 
     ListItem(
