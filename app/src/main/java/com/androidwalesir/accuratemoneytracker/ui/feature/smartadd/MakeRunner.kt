@@ -73,7 +73,7 @@ class MakeRunner @Inject constructor(
                 val money = commands.money(m.amount!!, k.base) ?: return Reply.Note(NoteKind.FAILED)
                 val known = lending.observePeople().first().map { it.name }
                 val name = known.firstOrNull { it.equals(m.person, true) } ?: known.singleOrNull { it.substringBefore(' ').equals(m.person, true) } ?: m.person!!
-                Reply.Confirm(NewThing.Loan(name, m.lent, money, account, m.due, m.note))
+                Reply.Confirm(NewThing.Loan(name, m.lent, money, account.takeIf { m.moved }, m.due, m.note))
             }
             is MakeCommands.Settle -> {
                 val all = LoanMath.open(lending.observeLoans().first())

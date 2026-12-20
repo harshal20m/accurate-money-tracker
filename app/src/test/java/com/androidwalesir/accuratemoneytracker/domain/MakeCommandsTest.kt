@@ -36,7 +36,7 @@ class MakeCommandsTest {
         "lent Raj 500" to Loan("Raj", true, n("500")),
         "lend 2000 to amit for 10 days" to Loan("Amit", true, n("2000"), today.plusDays(10)),
         "gave 1,500 loan to my brother" to Loan("Brother", true, n("1500")),
-        "Raj owes me 300 for dinner" to Loan("Raj", true, n("300"), note = "Dinner"),
+        "Raj owes me 300 for dinner" to Loan("Raj", true, n("300"), note = "Dinner", moved = false),
         "Neha borrowed 1000 from me till friday" to Loan("Neha", true, n("1000"), LocalDate.of(2026, 12, 25)),
         "add a loan of 5k to Raj Sharma" to Loan("Raj Sharma", true, n("5000")),
         "Raj ko 500 udhaar diya" to Loan("Raj", true, n("500")),
@@ -48,8 +48,8 @@ class MakeCommandsTest {
 
     @Test fun loansTaken() = check(
         "borrowed 800 from Raj" to Loan("Raj", false, n("800")),
-        "I owe Neha 250" to Loan("Neha", false, n("250")),
-        "i owe 250 to neha for movie" to Loan("Neha", false, n("250"), note = "Movie"),
+        "I owe Neha 250" to Loan("Neha", false, n("250"), moved = false),
+        "i owe 250 to neha for movie" to Loan("Neha", false, n("250"), note = "Movie", moved = false),
         "Amit lent me 5000" to Loan("Amit", false, n("5000")),
         "took a loan of 10000 from papa" to Loan("Papa", false, n("10000")),
         "Raj se 500 udhaar liya" to Loan("Raj", false, n("500")),
@@ -62,6 +62,30 @@ class MakeCommandsTest {
         "barrowed 800 from raj" to Loan("Raj", false, n("800")),
         "let me see" to null, "let it be" to null,
     )
+
+    /** What the real model on the phone was asked, 2026-12-21. The kind and the name behind it are its answers. */
+    @Test fun freeWordings() {
+        fun read(kind: MakeCommands.Kind, text: String, about: String?) = norm(MakeCommands.named(MakeCommands.readAs(kind, text, today), about))
+        assertEquals(norm(Loan("Sameer", true, n("800"))), read(MakeCommands.Kind.LEND, "my colleague sameer wanted 800 so i gave it", "sameer"))
+        assertEquals(norm(Loan("Sameer", true, n("800"))), read(MakeCommands.Kind.LEND, "my colleague sameer wanted 800 so i gave it", null))
+        assertEquals(norm(Habit("Quit smoking", HabitRuleType.NO_SPEND_CATEGORY, topic = "smoking")), read(MakeCommands.Kind.HABIT, "i want to quit smoking", "smoking"))
+        assertEquals(norm(Category(listOf("Cat"), false)), read(MakeCommands.Kind.CATEGORY, "i need something for my cat expenses as category", "cat"))
+        assertEquals(norm(Habit("Read a book", HabitRuleType.MANUAL)), read(MakeCommands.Kind.HABIT, "help me read a book daily", "book"))
+        assertEquals(norm(Loan("Landlord", false, n("600"), moved = false)), read(MakeCommands.Kind.BORROW, "i have to give 600 to my landlord", "landlord"))
+        assertEquals(norm(Project("Wedding", false)), read(MakeCommands.Kind.PROJECT, "i need to track my wedding spending as project", "wedding"))
+        check(
+            "rohit must give me 350" to Loan("Rohit", true, n("350"), moved = false),
+            "sameer gave the money back" to Settle("Sameer", null),
+            "wifi bill 799 comes each month" to Repeat("Wifi bill", n("799"), false, Frequency.MONTHLY, today),
+            "keep food under 4000 this month" to Budget(n("4000"), "food"),
+            "gave the dress back" to Settle(null, null),
+            "vikram took 1200 he will return on salary day" to Loan("Vikram", true, n("1200")),
+            "trip to kerala next week budget 30000" to Project("Trip to kerala", true, n("30000")),
+            "i need to track my wedding spending as project" to Project("Wedding", false),
+            "took 500 from atm" to null,
+            "keep the change" to null, "spend more time" to null,
+        )
+    }
 
     @Test fun severalLoansAreNotGuessed() = check(
         "lent 500 to Raj and 300 to Amit" to MakeCommands.OneAtATime,
@@ -114,7 +138,7 @@ class MakeCommandsTest {
         "make habbit of drinking water" to Habit("Drinking water", HabitRuleType.MANUAL),
         "create a habit no swiggy" to Habit("No swiggy", HabitRuleType.NO_SPEND_CATEGORY, topic = "swiggy"),
         "add habit max 300 per day on food" to Habit("Max 300 per day on food", HabitRuleType.MAX_PER_PERIOD, n("300"), "food"),
-        "create habit to log my expenses every day" to Habit("Log my expenses every day", HabitRuleType.LOG_EVERY_DAY),
+        "create habit to log my expenses every day" to Habit("Log my expenses", HabitRuleType.LOG_EVERY_DAY),
         "start a no spend day habit" to Habit("No spend day", HabitRuleType.NO_SPEND_DAY),
         "new habit: read 10 pages" to Habit("Read 10 pages", HabitRuleType.MANUAL),
     )

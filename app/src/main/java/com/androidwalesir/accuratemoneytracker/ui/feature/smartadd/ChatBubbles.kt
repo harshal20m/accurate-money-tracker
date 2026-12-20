@@ -392,10 +392,14 @@ private fun changeText(c: PendingChange, names: Map<Long, String>, done: Boolean
         is NewThing.Loan -> {
             val money = f.format(c.money)
             listOfNotNull(
-                stringResource(if (done) (if (c.lent) R.string.made_lent else R.string.made_borrowed) else if (c.lent) R.string.make_lent else R.string.make_borrowed, money, c.person) +
+                stringResource(when {
+                    c.account == null -> if (c.lent) (if (done) R.string.made_owes_you else R.string.make_owes_you) else if (done) R.string.made_you_owe else R.string.make_you_owe
+                    done -> if (c.lent) R.string.made_lent else R.string.made_borrowed
+                    else -> if (c.lent) R.string.make_lent else R.string.make_borrowed
+                }, money, c.person) +
                     c.note?.let { " ($it)" }.orEmpty() + if (done) "." else "?",
                 c.due?.let { stringResource(R.string.make_due, dateLabel(it)) },
-                c.account?.takeIf { !done }?.let { stringResource(if (c.lent) R.string.make_from_account else R.string.make_to_account, it.name) },
+                if (done) null else if (c.account == null) stringResource(R.string.make_debt) else stringResource(if (c.lent) R.string.make_from_account else R.string.make_to_account, c.account.name),
             ).joinToString(" ")
         }
         is NewThing.PaidBack -> {

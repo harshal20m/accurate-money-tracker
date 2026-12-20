@@ -223,6 +223,8 @@ The product spec is `theorder.md` and the approved Phase 0 plan is `PLAN.md`. Wo
   - A missing part is asked for (`Reply.Ask`, `MakeCommands.fill` reads the answer), then `NewThing` is confirmed, saved, and can be undone. Several loans in one message aren't guessed (`OneAtATime`).
   - Add a `MakeCommandsTest` case for new wordings, also under `otherMessagesAreLeftAlone`: "paid monthly rent 15000" stays an entry. Keyboards turn "lent" into "let", which is understood.
   - Measured with 0.8B on messages of the new kinds: 16 of 20 right; 30 older ones 24 (25 before the new tools).
+  - Tried on the user's Xiaomi with 0.8B (2026-12-21): it finds the kind, and `MakeCommands.named` takes the name it cut out of a long sentence. Those sentences are in `freeWordings`.
+  - "owes", "must give", "have to give" are only debts (`Loan.moved = false`): no account changes until they're paid.
   - Regex replacements with an optional group need a lambda: Android 10 writes "null" for `$1` when the group is empty, a PC doesn't.
 - **Amounts come from where a thing stands**: `EntryThinker.pair` gives each thing the amount beside it, whatever the model said. Without commas 0.8B got 42 of 60 amounts right ("250 geyser repair 200 pani puri" became geyser 200). `EntryThinkerTest` holds its real replies.
 - **Entries are read in steps** (`ai/EntryThinker`, in `readEntries` for the phone's model): first every thing with its amount, then one thing at a time what it is and where it belongs ("a street snack -> Restaurants"). Measured with 0.8B: 24 of 24 amounts; categories 9 of 24 when done together, 25 of 30 one by one. 2B: 24 of 24 and 20 of 24 even together. Qwen's own thinking mode (`ThinkingConfig(true)`) took 20 s and gave no answer: don't use it.

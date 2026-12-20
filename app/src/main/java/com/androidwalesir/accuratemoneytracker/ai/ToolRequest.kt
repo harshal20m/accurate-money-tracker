@@ -182,7 +182,7 @@ object RequestRepair {
             else if (tool == Tool.BORROW && I_GAVE.containsMatchIn(t) && !BACK.containsMatchIn(t)) tool = Tool.LEND
             else if (tool == Tool.LEND && I_GOT.containsMatchIn(t)) tool = Tool.BORROW
             // Without a person or a word for lending it's spending like any other.
-            else if (MakeCommands.personIn(text) == null && !LOAN.containsMatchIn(t)) tool = if (price) Tool.ADD else Tool.CHAT
+            else if (MakeCommands.personIn(text) == null && !LOAN.containsMatchIn(t) && (r.about?.takeIf { mentioned(it, words) } == null || SPENT.containsMatchIn(t))) tool = if (price) Tool.ADD else Tool.CHAT
         }
 
         val those = THOSE.containsMatchIn(t.replace(THIS_PERIOD, " "))
@@ -232,6 +232,7 @@ object RequestRepair {
     private val I_GAVE = Regex("\\bi (?:\\w+ )?(gave|give|lent|sent|transferred|paid)\\b")
     private val I_GOT = Regex("\\bi (?:\\w+ )?(got|took|borrowed|owe)\\b|\\b(gave|lent|sent) me\\b")
     private val BACK = Regex("\\b(back|return\\w*|repay|wapas)\\b")
+    private val SPENT = Regex("\\b(spent|bought|paid for|ordered|ticket|bill)\\b")
     private val WHO = Regex("^(who|whom|how|what|which|kis\\w*|kaun|show|list)\\b")
     private val LOAN = Regex("\\b(loan|lent|lend|borrow\\w*|owes?|udha+r\\w*|udhar\\w*|karz\\w*|return\\w*|back|wapas|settle\\w*|repa(y|id))\\b")
     private val THIS_PERIOD = Regex("\\b(this|is) (week|month|year|mahine|hafte|saal)\\b")

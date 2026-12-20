@@ -989,6 +989,11 @@ Or let me set things up:
     <string name="freq_year">every year</string>
     <string name="make_lent">Add that you lent %1$s to %2$s</string>
     <string name="make_borrowed">Add that you borrowed %1$s from %2$s</string>
+    <string name="make_owes_you">Note that %2$s owes you %1$s</string>
+    <string name="make_you_owe">Note that you owe %2$s %1$s</string>
+    <string name="made_owes_you">✅ %2$s owes you %1$s</string>
+    <string name="made_you_owe">✅ You owe %2$s %1$s</string>
+    <string name="make_debt">Your accounts don\'t change until it\'s paid.</string>
     <string name="make_due">Due %1$s.</string>
     <string name="make_from_account">It leaves %1$s and doesn\'t count as spending.</string>
     <string name="make_to_account">It goes into %1$s and doesn\'t count as income.</string>

@@ -44,6 +44,7 @@ class RequestReaderTest {
     /** Replies of the real 0.8B model. */
     @Test fun settingThingsUp() {
         assertEquals("the app asks how much", Tool.BUDGET, read("i want to set up a budget", """{"do":"budget"}""").tool)
+        assertEquals("the model knows who it is", Tool.LEND, read("my colleague sameer wanted 800 so i gave it", """{"do":"lend","about":"sameer","amount":800}""").tool)
         assertEquals("who gave whom is in the words", Tool.LEND, read("cousin asked for 2000 and i gave", """{"do":"borrow","amount":2000}""").tool)
         assertEquals("nobody to get it back from", Tool.ADD, read("gave 100 to the watchman", """{"do":"borrow","amount":100}""").tool)
         assertEquals(Tool.ADD, read("spent 100 at the fair", """{"do":"lend","amount":100}""").tool)

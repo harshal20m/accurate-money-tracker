@@ -192,6 +192,10 @@ class Phase4RepositoryTest {
         undoPaid(); assertEquals(mapOf("Raj" to 50_000L), owed())
         undoLoan(); assertTrue(owed().isEmpty()); assertEquals(before, balance())
 
+        val undoDebt = make("i owe raj 250")
+        assertEquals(mapOf("Raj" to -25_000L), owed()); assertEquals("nothing was paid yet", before, balance())
+        undoDebt(); assertTrue(owed().isEmpty())
+
         val undoRule = make("netflix 199 every month")
         val rule = recurring.observeAll().first().single()
         assertEquals("Netflix", rule.merchant); assertEquals(19_900L, rule.amountMinor); assertEquals(RecurringMode.AUTO_CREATE, rule.mode)

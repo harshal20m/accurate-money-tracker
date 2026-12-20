@@ -19,7 +19,8 @@ object MakeCommands {
     enum class Need { AMOUNT, PERSON, NAME }
 
     sealed interface Make
-    data class Loan(val person: String?, val lent: Boolean, val amount: BigDecimal?, val due: LocalDate? = null, val note: String? = null) : Make
+    /** [moved]: money changed hands; "Raj owes me 300" is only a debt, so no account changes. */
+    data class Loan(val person: String?, val lent: Boolean, val amount: BigDecimal?, val due: LocalDate? = null, val note: String? = null, val moved: Boolean = true) : Make
     /** Null [amount] = everything. */
     data class Settle(val person: String?, val amount: BigDecimal?) : Make
     data class Budget(val amount: BigDecimal?, val topic: String?, val weekly: Boolean = false) : Make
@@ -85,7 +86,7 @@ object MakeCommands {
 
     /** Fills in a command somebody else recognised. */
     fun readAs(kind: Kind, text: String, today: LocalDate): Make {
-        val s = text.trim().replace('’', '\'').trimEnd('.', '!', '?').trim()
+        val s = text.trim().replace('’', '\'').replace(POLITE, "").trimEnd('.', '!', '?').trim()
         val t = s.lowercase()
         return when (kind) {
             Kind.LEND, Kind.BORROW -> loan(s, t, kind == Kind.LEND, today)
@@ -101,14 +102,17 @@ object MakeCommands {
         }
     }
 
-    /** [m] with the name a model found in the message, where the rules saw none. */
+    /**
+     * [m] with the name a model found in the message: the person where the rules saw none, and the name of a payment,
+     * category or project, which it cuts out of a long sentence better than they do.
+     */
     fun named(m: Make, about: String?): Make = when {
         about == null -> m
         m is Loan && m.person == null -> m.copy(person = person(about))
         m is Settle && m.person == null -> m.copy(person = person(about))
-        m is Repeat && m.name == null -> m.copy(name = title(about))
-        m is Category && m.names.isEmpty() -> m.copy(names = listOfNotNull(title(about)))
-        m is Project && m.name == null -> m.copy(name = title(about))
+        m is Repeat -> m.copy(name = title(thing(about)) ?: m.name)
+        m is Category && m.names.size <= 1 -> names(about).ifEmpty { m.names }.let { m.copy(names = it) }
+        m is Project -> m.copy(name = title(about.replace(PROJECT_FRAME, " ")) ?: m.name)
         else -> m
     }
 
@@ -148,7 +152,7 @@ object MakeCommands {
         val person = personIn(s)
         val note = Regex("\\bfor\\s+(?:the\\s+|his\\s+|her\\s+|my\\s+|a\\s+)?(\\p{L}{3,}(?:\\s+\\p{L}{3,})?)").findAll(rest).map { it.groupValues[1] }
             .firstOrNull { n -> !n.equals(person, true) && n.split(" ").none { it in STOP } }
-        return Loan(person, lent, sums.singleOrNull(), due?.first, note?.replaceFirstChar(Char::uppercase))
+        return Loan(person, lent, sums.singleOrNull(), due?.first, note?.replaceFirstChar(Char::uppercase), !OWED.containsMatchIn(t))
     }
 
     /** Who a loan is with: behind "to", "from" or "with", before "owes" or "ne", or right after "lent". */
@@ -159,6 +163,8 @@ object MakeCommands {
 
     private fun person(raw: String): String? {
         val words = raw.trim().split(Regex("\\s+")).map { it.trim('.', ',', '\'') }.dropWhile { it.lowercase() in setOf("my", "mere", "meri", "friend", "dost", "mr", "mrs") }
+            // "my colleague Sameer" is Sameer; "my brother" alone is Brother.
+            .let { w -> if (w.size > 1 && w[0].lowercase() in RELATIONS && w[1].lowercase() !in STOP) w.drop(1) else w }
         val first = words.firstOrNull()?.takeIf { it.length in 2..20 && it.all { c -> c.isLetter() || c == '\'' || c == '-' } && it.lowercase() !in STOP } ?: return null
         // "Raj Sharma": a surname, when both are written like names.
         val last = words.getOrNull(1)?.takeIf { first[0].isUpperCase() && it.firstOrNull()?.isUpperCase() == true && it.lowercase() !in STOP && it.all(Char::isLetter) }
@@ -266,6 +272,8 @@ object MakeCommands {
     /** The most telling places first. */
     private val PERSON = listOf(
         "(?i)\\b$NAME\\s+(?:owes?\\s+me|borrowed|took|lent\\s+me|loaned\\s+me|gave\\s+(?:me|back|it)|has\\s+(?:paid|returned|given)|(?:already\\s+)?paid\\s+(?:me|back|it)|returned|settled|paid\\b)",
+        "(?i)\\b$NAME\\s+(?:(?:must|should|will|has\\s+to|have\\s+to|needs?\\s+to)\\s+(?:give|pay|return)|wanted|needed|needs|asked)\\b",
+        "(?i)^$NAME\\s+(?:gave|sent|cleared|transferred|repaid)\\b.*\\b(?:back|dues|everything|debt|loan)\\b",
         "(?i)\\b$NAME\\s+(?:ne|ko|se)\\b",
         "(?i)\\b(?:to|from|with)\\s+$NAME",
         "(?i)\\b(?:lent|lend|loaned|loan|owe|repaid|repay|pay\\s+back|paid\\s+back|paid|give|gave|udhaa?r)\\s+$NAME",
@@ -277,24 +285,26 @@ object MakeCommands {
     private val NOT_MAKE = Regex("^(delete|remove|erase|cancel|undo|stop the|turn off|edit|change (?!.*\\bbudget\\b)|move)\\b")
 
     private val HABIT = Regex("\\bhab+it+s?\\b|\\b(challenge|aadat|adat)\\b|^$MAKE\\b.*\\bno[- ]spend\\b")
-    private val HABIT_FRAME = Regex("(?i)\\b(?:$MAKE\\s+)?(?:a\\s+|an\\s+|my\\s+|one\\s+|the\\s+)?(?:new\\s+|daily\\s+|weekly\\s+)?(?:hab+it+s?|challenge|aadat|adat)\\b(?:\\s+(?:of|to|for|called|named|that|like|where i))?|^\\s*$MAKE\\b(?:\\s+(?:a|an|my|new))*")
+    private val HABIT_FRAME = Regex("(?i)^\\s*help me(?:\\s+to)?\\b|\\b(?:daily|every ?day)\\s*$|\\b(?:$MAKE\\s+)?(?:a\\s+|an\\s+|my\\s+|one\\s+|the\\s+)?(?:new\\s+|daily\\s+|weekly\\s+)?(?:hab+it+s?|challenge|aadat|adat)\\b(?:\\s+(?:of|to|for|called|named|that|like|where i))?|^\\s*$MAKE\\b(?:\\s+(?:a|an|my|new))*")
     private val HABIT_NOISE = Regex("\\b(no|not|avoid|stop|quit|without|don'?t|never|skip|spend\\w*|buy\\w*|order\\w*|eat\\w*|max(imum)?|limit|under|less|below|within|only|most|than|more|upto|every|each|per|day|days|daily|week|weekly|month|on|for|rs|rupees|this|money|anything|kharch\\w*|band|using|going|having)\\b")
 
     private val CATEGORY = Regex("^$MAKE\\b(?!.*\\b(?:entry|expense of|to (?:it|them))\\b).*\\bcategor(?:y|ies)\\b|\\bcategor(?:y|ies)\\s+(?:banao|bana do|add karo|jodo)\\b")
-    private val CATEGORY_FRAME = Regex("(?i)\\b(?:$MAKE)\\b|\\b(?:categor(?:y|ies)|called|named|name|naam|ki|ka|ke|for|income|expense|expenses|spending|karo|do|please|a|an|the|new|some|two|three|my|one|more|of|as)\\b|[\"“”]")
+    private val CATEGORY_FRAME = Regex("(?i)\\b(?:$MAKE)\\b|\\b(?:categor(?:y|ies)|something|called|named|name|naam|ki|ka|ke|for|income|expense|expenses|spending|karo|do|please|a|an|the|new|some|two|three|my|one|more|of|as)\\b|[\"“”]")
 
-    private val PROJECT = Regex("^(?:$MAKE|plan|planning)\\b.*\\b(?:project|trip|tour|vacation)\\b(?!.*\\b(?:expense|entry)\\b)")
-    private val PROJECT_FRAME = Regex("(?i)^\\s*(?:$MAKE|plan|planning)\\b(?:\\s+(?:a|an|my|the|new))*|\\b(?:project|called|named)\\b")
+    private val PROJECT = Regex("^(?:a |my )?(?:trip|tour) to\\b.*\\bbudget\\b|^(?:$MAKE|plan|planning)\\b.*\\b(?:project|trip|tour|vacation)\\b(?!.*\\b(?:expense|entry)\\b)")
+    private val PROJECT_FRAME = Regex("(?i)^\\s*(?:$MAKE|plan|planning)\\b(?:\\s+(?:a|an|my|the|new))*|(?:\\b(?:spending|expenses?)\\s+)?\\b(?:as\\s+(?:a\\s+)?)?project\\b|\\b(?:called|named)\\b|\\b(?:next|this)\\s+(?:week|month|year)\\b|\\b(?:spending|expenses?)\\s*$")
 
     private val BUDGET = Regex("\\bbudgets?\\b")
-    private val LIMIT = Regex("^(?:set\\s+(?:a\\s+)?)?(?:monthly\\s+|weekly\\s+|my\\s+)?limit\\b.*\\d|^$MAKE\\b.*\\blimit\\b")
-    private val BUDGET_WORDS = Regex("\\b(budgets?|limit|set|make|change|keep|create|add|update|increase|decrease|raise|lower|monthly|month|per|every|each|new|overall|total|weekly|week|rakho|rakh|karo|kar|do|ka|ki|ke|mahine|hafte|banao|bana|spending|expenses?|up)\\b")
-    private val WEEKLY = Regex("\\b(week|weekly|hafte)\\b")
+    private val LIMIT = Regex("^(?:set\\s+(?:a\\s+)?)?(?:monthly\\s+|weekly\\s+|my\\s+)?limit\\b.*\\d|^$MAKE\\b.*\\blimit\\b|^(?:keep|spend)\\b.*\\b(?:under|below|within|max|less than|not more than|only)\\b.*\\d.*\\b(?:month|week)\\b")
+    private val BUDGET_WORDS = Regex("\\b(budgets?|under|below|within|max|less|more|than|only|spend|limit|set|make|change|keep|create|add|update|increase|decrease|raise|lower|monthly|month|per|every|each|new|overall|total|weekly|week|rakho|rakh|karo|kar|do|ka|ki|ke|mahine|hafte|banao|bana|spending|expenses?|up)\\b")
+    private val WEEKLY = Regex("\\b(weekly|(?:per|every|each|a|this) week|week|hafte)\\b(?<!next week)(?<!last week)")
 
     private const val LOAN = "(?:loan|udhaa?r|udhaari|karz[ae]?|debt)"
     private val PAID_BACK = Regex("\\b(?:paid|pay|gave|given|give|got|received|returned|return|transferred|sent)\\b.*\\b(?:back|wapas|wapis)\\b|\\b(?:returned|repaid|repay)\\b.*\\b(?:money|\\d|to|me|it)|\\bsettle[ds]?\\b(?:\\s+up)?|\\b(?:wapas|wapis|lauta\\w*|chuka\\w*)\\b.*\\b(?:di\\w*|de|kar\\w*)\\b|\\b(?:lauta|chuka)\\b")
     private val BORROWED = Regex("\\bi(?:'ve| have)? (?:owe|borrowed)\\b|^(?:borrowed|owe)\\b|\\b(?:lent|loaned) me\\b|\\bgave me\\b.*\\b$LOAN\\b|\\b(?:took|take|got)\\b.*\\b$LOAN\\b.*\\bfrom\\b|\\b$LOAN\\b.*\\b(?:from|li[ya]\\w*)\\b|\\bse\\b.*\\b$LOAN\\b|\\bborrow(?:ed)?\\b.*\\bfrom\\s+(?!me\\b)")
-    private val LENT = Regex("\\b(?:i(?:'ve| have)? )?(?:lent|loaned)\\b|^lend\\b|\\bowes? me\\b|\\bborrowed\\b|\\btook\\b.*\\bfrom me\\b|\\b(?:gave|give|given)\\b.*\\b$LOAN\\b|\\b$LOAN\\b.*\\b(?:to|di[ya]\\w*|de)\\b|\\bko\\b.*\\b$LOAN\\b|^$MAKE\\b.*\\b$LOAN\\b(?!.*\\b(?:emi|monthly|every)\\b)")
+    private val RELATIONS = setOf("colleague", "cousin", "roommate", "flatmate", "neighbour", "neighbor", "boss", "brother", "sister", "uncle", "aunt", "classmate", "bhai", "didi")
+    private val OWED = Regex("\\bowes?\\b|\\b(?:must|should|has to|have to|needs? to) (?:give|pay|return)\\b")
+    private val LENT = Regex("\\b(?<!i )took\\b.*\\b(?:return|back)\\b|\\b(?:must|should|will|has to|have to|needs? to) (?:give|pay|return)(?: it)? (?:back )?(?:to )?me\\b|\\b(?:i(?:'ve| have)? )?(?:lent|loaned)\\b|^lend\\b|\\bowes? me\\b|\\bborrowed\\b|\\btook\\b.*\\bfrom me\\b|\\b(?:gave|give|given)\\b.*\\b$LOAN\\b|\\b$LOAN\\b.*\\b(?:to|di[ya]\\w*|de)\\b|\\bko\\b.*\\b$LOAN\\b|^$MAKE\\b.*\\b$LOAN\\b(?!.*\\b(?:emi|monthly|every)\\b)")
 
     private val OFTEN = Regex("\\b(every|each|har)\\s*(month|week|day|year|mahine|mahina|hafte|din|saal|roz|\\d{1,2}(?:st|nd|rd|th)|${DayOfWeek.entries.joinToString("|") { it.name.lowercase() }})s?\\b|\\b(monthly|weekly|daily|yearly|annually|roz|rozana)\\b|\\bof (?:every|each) month\\b")
     private val REPEAT = Regex("\\brecurring\\b|\\b(?:repeat|repeats|repeating)\\b.*\\d|^$MAKE\\b.*\\b(?:subscription|emi|sip|auto ?pay)\\b")
@@ -302,7 +312,7 @@ object MakeCommands {
     /** "remind me every day at 9" is the daily reminder. */
     private val DAILY_REMINDER = Regex("\\bremind\\b.*\\b(?:daily|every ?day|every (?:night|evening|morning))\\b|\\breminders?\\b")
     private val DAY_OF_MONTH = Regex("\\b(?:on|from|every)\\s+(?:the\\s+)?(\\d{1,2})(?:st|nd|rd|th)?(?:\\s+(?:of\\s+)?(?:every|each|the)?\\s*month)?(?=\\s*$|\\s+(?:of|every|each|for|to|on|for|remind)\\b|\\s*,)|\\b(\\d{1,2})(?:st|nd|rd|th)\\b(?:\\s+of\\s+(?:every|each|the)\\s+month)?|\\b(\\d{1,2})\\s+tarikh\\b", RegexOption.IGNORE_CASE)
-    private val REPEAT_FRAME = Regex("(?i)\\b(?:$MAKE|recurring|repeat(?:s|ing)?|payments?|expenses?|entry|transactions?|rule|every|each|har|months?|weeks?|days?|years?|mahine|mahina|hafte|din|saal|monthly|weekly|daily|yearly|annually|annual|roz|rozana|remind(?:er)?|me|i|pay|paid|paying|get|receive|spend|will|my|the|a|an|of|on|for|from|to|as|is|at|in|it|tarikh|ko|ka|ki|ke|rs|rupees|inr|starting|auto|income|${DayOfWeek.entries.joinToString("|") { it.name.lowercase() }})\\b")
+    private val REPEAT_FRAME = Regex("(?i)\\b(?:$MAKE|comes?|goes|costs?|due|recurring|repeat(?:s|ing)?|payments?|expenses?|entry|transactions?|rule|every|each|har|months?|weeks?|days?|years?|mahine|mahina|hafte|din|saal|monthly|weekly|daily|yearly|annually|annual|roz|rozana|remind(?:er)?|me|i|pay|paid|paying|get|receive|spend|will|my|the|a|an|of|on|for|from|to|as|is|at|in|it|tarikh|ko|ka|ki|ke|rs|rupees|inr|starting|auto|income|${DayOfWeek.entries.joinToString("|") { it.name.lowercase() }})\\b")
     private val INCOME = Regex("\\b(income|salary|stipend|pension|i (?:get|receive|earn)|received?|credited|pocket money)\\b")
     private val EDGE = Regex("(?i)^(?:(?:a|an|the|to|of|for|on|and|with|called|named|is|it|my)\\s+)+|(?:\\s+(?:a|an|the|to|of|for|on|and|with|is|at|in|my))+$")
 
