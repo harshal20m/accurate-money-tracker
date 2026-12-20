@@ -103,6 +103,7 @@ fun UnlockAiCard(onAiSettings: () -> Unit, modifier: Modifier = Modifier, vm: Ai
                         else OutlinedButton(onClick = { vm.retry(m) }, modifier = Modifier.fillMaxWidth().testTag("unlock_${m.id}")) { Text(label) }
                     }
                     TextButton(onClick = onAiSettings) { Text(stringResource(R.string.unlock_compare)) }
+                    UseSavedCopy()
                 }
             }
         }

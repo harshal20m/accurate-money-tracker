@@ -43,8 +43,9 @@ open them. AI keys are encrypted with Android's Keystore. You can lock the app w
 
 ## Deleting your data
 
-Delete single entries in the app, or everything by uninstalling it or clearing its data in Android's settings. Backup
-files you saved elsewhere stay until you delete them.
+Delete single entries in the app, or everything by uninstalling it or clearing its data in Android's settings. If Android
+asks whether to keep the app's data when you uninstall it, say no. Backups and copies of the AI model you saved elsewhere
+stay until you delete them.
 
 ## Children
 

@@ -1,5 +1,6 @@
 package com.androidwalesir.accuratemoneytracker.ui.feature.onboarding
 
+import com.androidwalesir.accuratemoneytracker.ui.feature.ai.UseSavedCopy
 import com.androidwalesir.accuratemoneytracker.ui.feature.ai.title
 import com.androidwalesir.accuratemoneytracker.ui.feature.ai.ModelDetails
 import androidx.compose.material3.Surface
@@ -114,7 +115,7 @@ fun OnboardingScreen(vm: OnboardingViewModel = hiltViewModel()) {
                 when (s.step) {
                     0 -> LanguageRegionStep(s, onLanguage = { dialog = "language" }, onRegion = { dialog = "region" })
                     1 -> CurrencyStep(s, onChange = { dialog = "currency" })
-                    OnboardingUiState.AI_STEP -> AiStep(s, onChoose = vm::chooseModel, onMobileData = vm::setMobileData, onDownload = { vm.downloadAi(decimalSeparator, defaultName) })
+                    OnboardingUiState.AI_STEP -> AiStep(s, onChoose = vm::chooseModel, onMobileData = vm::setMobileData, onDownload = { vm.downloadAi(decimalSeparator, defaultName) }, onRestored = vm::aiRestored)
                     else -> AccountStep(
                         s,
                         defaultName = defaultName,
@@ -173,7 +174,7 @@ private fun CurrencyStep(s: OnboardingUiState, onChange: () -> Unit) {
 
 /** The assistant: what it does, and one big button. The download runs in the background. */
 @Composable
-private fun AiStep(s: OnboardingUiState, onChoose: (LocalModel) -> Unit, onMobileData: (Boolean) -> Unit, onDownload: () -> Unit) {
+private fun AiStep(s: OnboardingUiState, onChoose: (LocalModel) -> Unit, onMobileData: (Boolean) -> Unit, onDownload: () -> Unit, onRestored: () -> Unit) {
     val size = android.text.format.Formatter.formatShortFileSize(androidx.compose.ui.platform.LocalContext.current, s.aiModel.sizeBytes)
     Title("✨ " + stringResource(R.string.onboarding_ai_title), stringResource(R.string.onboarding_ai_body))
     AppCard(Modifier.fillMaxWidth()) {
@@ -201,6 +202,8 @@ private fun AiStep(s: OnboardingUiState, onChoose: (LocalModel) -> Unit, onMobil
                 Text(stringResource(R.string.onboarding_ai_mobile), Modifier.weight(1f))
                 Switch(s.mobileData, null)
             }
+            // Installed before and kept the file: no need to download it again.
+            UseSavedCopy(onRestored = onRestored)
         }
     }
 }

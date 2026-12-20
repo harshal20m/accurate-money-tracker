@@ -107,6 +107,9 @@ class OnboardingViewModel @Inject constructor(
     fun chooseModel(m: LocalModel) = _state.update { it.copy(aiModel = m) }
     fun setMobileData(on: Boolean) = _state.update { it.copy(mobileData = on) }
 
+    /** A copy saved earlier was taken back. */
+    fun aiRestored() = _state.update { it.copy(aiInstalled = true) }
+
     /** Starts the model's download, which goes on in the background, and finishes setup. */
     fun downloadAi(decimalSeparator: Char, fallbackName: String) {
         if (_state.value.saving) return

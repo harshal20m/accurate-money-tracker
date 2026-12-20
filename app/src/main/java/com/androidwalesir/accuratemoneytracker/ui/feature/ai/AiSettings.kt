@@ -19,8 +19,6 @@ import androidx.compose.material3.Surface
 import androidx.compose.ui.text.font.FontWeight
 import android.net.Uri
 import android.text.format.Formatter
-import androidx.activity.compose.rememberLauncherForActivityResult
-import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.FlowRow
@@ -105,7 +103,6 @@ data class AiSettingsUi(
     val scores: Map<AiProviderId, AiEval.Score> = emptyMap(),
     /** A provider that answered nothing valid in the test, with the error if there was one. */
     val testError: Pair<AiProviderId, String?>? = null,
-    val importing: Boolean = false,
 )
 
 @HiltViewModel
@@ -121,7 +118,7 @@ class AiSettingsViewModel @Inject constructor(
     private var testJob: Job? = null
 
     init {
-        viewModelScope.launch { prefs.prefs.collect { p -> _state.update { it.copy(ai = p.ai) } } }
+        viewModelScope.launch { prefs.prefs.collect { p -> _state.update { it.copy(ai = p.ai) }; refreshFiles() } }
         viewModelScope.launch {
             store.progress().collect { d ->
                 _state.update { it.copy(download = d) }
@@ -154,15 +151,6 @@ class AiSettingsViewModel @Inject constructor(
         local.release()
         store.delete(id)
         if (_state.value.ai.localModel == id) prefs.clearAiLocalModel()
-        refreshFiles()
-    }
-
-    fun importFile(uri: Uri) = viewModelScope.launch {
-        _state.update { it.copy(importing = true) }
-        local.release()
-        val ok = store.importFile(uri)
-        if (ok) prefs.setAiLocal(true, LocalModel.FILE_ID)
-        _state.update { it.copy(importing = false) }
         refreshFiles()
     }
 
@@ -214,7 +202,6 @@ fun AiSettingsScreen(onBack: () -> Unit, onPlayground: () -> Unit, vm: AiSetting
     val s by vm.state.collectAsStateWithLifecycle()
     val context = LocalContext.current
     fun size(bytes: Long) = Formatter.formatShortFileSize(context, bytes)
-    val filePicker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri -> uri?.let(vm::importFile) }
 
     Scaffold(
         topBar = {
@@ -282,20 +269,16 @@ fun AiSettingsScreen(onBack: () -> Unit, onPlayground: () -> Unit, vm: AiSetting
                 is LocalModelStore.DownloadState.Failed -> Text(stringResource(R.string.ai_download_failed), width.padding(horizontal = 16.dp), color = MaterialTheme.colorScheme.error)
                 null -> {}
             }
-            ListItem(
+            if (LocalModel.FILE_ID in s.installed) ListItem(
                 colors = rowColors(),
-                modifier = width,
-                leadingContent = {
-                    val installed = LocalModel.FILE_ID in s.installed
-                    RadioButton(selected = s.ai.localModel == LocalModel.FILE_ID && installed, onClick = { vm.useModel(LocalModel.FILE_ID) }, enabled = installed)
-                },
+                modifier = width.selectable(s.ai.localModel == LocalModel.FILE_ID, role = Role.RadioButton) { vm.useModel(LocalModel.FILE_ID) },
+                leadingContent = { RadioButton(selected = s.ai.localModel == LocalModel.FILE_ID, onClick = null) },
                 headlineContent = { Text(stringResource(R.string.ai_model_file)) },
-                supportingContent = { Text(stringResource(if (s.importing) R.string.ai_model_file_copying else R.string.ai_model_file_hint)) },
-                trailingContent = {
-                    if (LocalModel.FILE_ID in s.installed) TextButton(onClick = { vm.delete(LocalModel.FILE_ID) }) { Text(stringResource(R.string.action_delete)) }
-                    else TextButton(onClick = { filePicker.launch(arrayOf("*/*")) }, enabled = !s.importing) { Text(stringResource(R.string.ai_model_file_pick)) }
-                },
+                trailingContent = { TextButton(onClick = { vm.delete(LocalModel.FILE_ID) }) { Text(stringResource(R.string.action_delete)) } },
             )
+            // Uninstalling deletes the app's files, so a copy in Downloads saves the next download.
+            LocalModel.entries.filter { it.id in s.installed }.forEach { m -> SaveCopyRow(m, width) }
+            UseSavedCopy(width.padding(horizontal = 8.dp))
             val localInstalled = s.ai.localModel in s.installed
             ListItem(
                 colors = rowColors(),

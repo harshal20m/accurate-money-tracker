@@ -1078,7 +1078,7 @@
         <item>The downloaded AI works without internet. What you write to it stays on the phone.</item>
         <item>If this edition can read bank messages, it does so only after you allow it, and only on the phone. A message\'s text is deleted a day after you have dealt with it.</item>
         <item>Backups are encrypted with your password. Nobody can open them without it, and it can\'t be recovered.</item>
-        <item>To delete everything, remove the app or clear its data in Android\'s settings. Backups you saved elsewhere stay until you delete them.</item>
+        <item>To delete everything, remove the app or clear its data in Android\'s settings. Backups and copies of the AI you saved elsewhere stay until you delete them. If Android asks whether to keep the app\'s data, say no.</item>
     </string-array>
     <string-array name="licence_text">
         <item>© 2026 Harshal Mali. All rights reserved, except what the licence allows.</item>
@@ -1280,10 +1280,20 @@
     <string name="ai_downloading">Downloading %1$s of %2$s</string>
     <string name="ai_download_waiting">Waiting for Wi-Fi…</string>
     <string name="ai_download_failed">The download failed or the file didn\'t match. Try again.</string>
-    <string name="ai_model_file">Model file from this device</string>
-    <string name="ai_model_file_hint">A .litertlm model you already have</string>
-    <string name="ai_model_file_copying">Copying…</string>
-    <string name="ai_model_file_pick">Choose</string>
+    <string name="ai_model_file">Your own model file</string>
+    <string name="ai_keep_title">Keep %1$s after uninstalling</string>
+    <string name="ai_keep_hint">Android deletes the AI together with the app. A copy in Downloads stays, so you don\'t have to download it again. Needs %1$s.</string>
+    <string name="ai_keep_saved">Saved in Downloads, %1$s. Delete it there if you need the space.</string>
+    <string name="ai_keep_save">Save a copy</string>
+    <string name="ai_use_copy">Use a saved copy</string>
+    <string name="ai_copy_saving">Saving the copy: %1$s of %2$s. Keep the app open.</string>
+    <string name="ai_copy_restoring">Getting your AI back: %1$s of %2$s. Keep the app open.</string>
+    <string name="ai_copy_saved">Saved in Downloads, %1$s. After installing the app again, tap Use a saved copy and choose it there.</string>
+    <string name="ai_copy_restored">Your AI is back and switched on.</string>
+    <string name="ai_copy_no_space">Not enough free space. Make some room and try again.</string>
+    <string name="ai_copy_not_a_model">That file isn\'t an AI model. Look in Downloads for a file ending in .litertlm.</string>
+    <string name="ai_copy_damaged">The file is damaged. Please download the AI again.</string>
+    <string name="ai_copy_failed">That didn\'t work. Please try again.</string>
     <string name="ai_local_use">Use the downloaded model</string>
     <string name="ai_licence">Model licence: %1$s</string>
     <string name="ai_cloud">Your own API key (online)</string>

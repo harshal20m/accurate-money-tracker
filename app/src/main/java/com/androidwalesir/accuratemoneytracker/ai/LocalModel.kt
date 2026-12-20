@@ -167,18 +167,6 @@ class LocalModelStore @Inject constructor(@ApplicationContext private val contex
         LocalModel.byId(id)?.let { partFile(it).delete() }
     }
 
-    /** Copies a .litertlm file the user picked; the engine needs a real path. */
-    suspend fun importFile(uri: Uri): Boolean = withContext(Dispatchers.IO) {
-        val target = file(LocalModel.FILE_ID)!!
-        val tmp = File(dir, "file.part")
-        runCatching {
-            context.contentResolver.openInputStream(uri)!!.use { input -> tmp.outputStream().use { input.copyTo(it, 1 shl 20) } }
-            if (tmp.length() < 1024 * 1024) error("Too small for a model")
-            target.delete()
-            tmp.renameTo(target)
-        }.onFailure { tmp.delete() }.getOrDefault(false)
-    }
-
     companion object {
         const val WORK = "local_model_download"
         /** Left free beside the model. */
