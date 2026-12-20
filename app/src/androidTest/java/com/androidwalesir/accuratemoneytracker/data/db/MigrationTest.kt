@@ -72,5 +72,17 @@ class MigrationTest {
         }
     }
 
+    /** v5 → v6 adds the chat history; deleting a chat takes its messages along. */
+    @Test fun migrate5To6AddsChats() {
+        helper.createDatabase(NAME, 5).close()
+        helper.runMigrationsAndValidate(NAME, 6, true, Migrations.MIGRATION_5_6).use { db ->
+            db.execSQL("PRAGMA foreign_keys = ON")
+            db.execSQL("INSERT INTO chats (id, title, isPinned, createdAt, updatedAt) VALUES (1, 'hello', 0, 0, 0)")
+            db.execSQL("INSERT INTO chat_turns (chatId, turn, said, reply, fromAi) VALUES (1, 1, 'hello', 'Hi!', 1)")
+            db.execSQL("DELETE FROM chats")
+            db.query("SELECT COUNT(*) FROM chat_turns").use { c -> check(c.moveToFirst() && c.getInt(0) == 0) }
+        }
+    }
+
     private companion object { const val NAME = "migration-test" }
 }

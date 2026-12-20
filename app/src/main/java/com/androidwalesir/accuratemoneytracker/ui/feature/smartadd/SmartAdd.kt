@@ -1,5 +1,12 @@
 package com.androidwalesir.accuratemoneytracker.ui.feature.smartadd
 
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.map
+import androidx.compose.ui.res.painterResource
+import androidx.compose.material.icons.filled.KeyboardArrowDown
+import androidx.compose.foundation.layout.Box
+import com.androidwalesir.accuratemoneytracker.ui.feature.ai.title
+import com.androidwalesir.accuratemoneytracker.ai.LocalModel
 import com.androidwalesir.accuratemoneytracker.ui.feature.ai.UnlockAiCard
 import com.androidwalesir.accuratemoneytracker.ai.EntryThinker
 import com.androidwalesir.accuratemoneytracker.data.db.entity.TransactionEntity
@@ -207,6 +214,10 @@ sealed interface Reply {
     /** Nothing is called [word], or there's nothing on it in [period]; [ideas] can be asked about instead. */
     data class Missing(val word: String, val known: Boolean, val period: SmallTalk.Period?, val ideas: List<About>) : Reply
     data object Help : Reply
+    /** An answer from an opened chat, as it was shown then. */
+    data class Past(val text: String) : Reply
+    /** The entries the user saved from this message. */
+    data class Saved(val items: List<Item>) : Reply { data class Item(val note: String?, val categoryId: Long?, val money: Money) }
     data class Balances(val totals: List<Money>, val accounts: Int) : Reply
 }
 
@@ -249,8 +260,13 @@ data class SmartUi(
     val readingMessage: Boolean = false,
     /** Who filled the gaps in the message reading: null = the rules alone. */
     val messageReadBy: AiProviderId? = null,
-    /** Small talk and answers, newest last; only on this screen, never stored. */
+    /** Small talk and answers, newest last; [ChatHistory] keeps their text. */
     val chat: List<ChatTurn> = emptyList(),
+    /** When the opened chat from the history was last used. */
+    val openedFrom: Long? = null,
+    /** Who answers: a model on the phone, or with [online] the user's own key; neither = the rules. */
+    val model: LocalModel? = null,
+    val online: Boolean = false,
     /** Days in a row with entries, counted after saving. */
     val streak: Int = 0,
 )
@@ -274,13 +290,13 @@ class SmartAddViewModel @Inject constructor(
     private val clock: Clock,
     private val commands: ChatCommandRunner,
     private val toasts: ToastCenter,
-    private val memory: ChatMemory,
+    private val history: ChatHistory,
     private val local: LiteRtProvider,
     private val money: MoneyFacts,
     private val tools: MoneyTools,
 ) : ViewModel() {
     private val detectionId = savedState.toRoute<SmartAddRoute>().detectionId
-    private var nextKey = (memory.turns.maxOfOrNull { it.id } ?: 0L) + 1
+    private var nextKey = (history.turns.maxOfOrNull { it.id } ?: 0L) + 1
     private var job: Job? = null
 
     val refs: StateFlow<SmartRefs> = combine(accountRepo.observeActive(), categoryRepo.observeAll(), prefs.prefs) { a, c, p ->
@@ -289,7 +305,7 @@ class SmartAddViewModel @Inject constructor(
 
     private val _ui = MutableStateFlow(
         // A question left open on the last visit is closed: the entry may have changed since.
-        SmartUi(chat = if (detectionId > 0) emptyList() else memory.turns.map { if (it.reply is Reply.Confirm) it.copy(reply = Reply.Note(NoteKind.KEPT)) else it }),
+        SmartUi(chat = if (detectionId > 0) emptyList() else history.turns.map { if (it.reply is Reply.Confirm) it.copy(reply = Reply.Note(NoteKind.KEPT)) else it }),
     )
     val ui = _ui.asStateFlow()
 
@@ -298,17 +314,43 @@ class SmartAddViewModel @Inject constructor(
     fun setSeparator(sep: Char) { separator.complete(sep) }
 
     /** Also after coming back from the AI settings. */
-    fun refreshAi() = viewModelScope.launch { _ui.update { it.copy(aiAvailable = ai.isAvailable()) } }
+    fun refreshAi() = viewModelScope.launch {
+        val talker = ai.talker()
+        val model = LocalModel.byId(prefs.prefs.first().ai.localModel).takeIf { talker?.small == true }
+        _ui.update { it.copy(aiAvailable = talker != null, model = model, online = talker?.small == false) }
+    }
 
-    /** Forgets the conversation. */
+    /** Starts an empty conversation; the one before stays in the history. */
     fun newChat() {
         job?.cancel()
-        _ui.update { it.copy(chat = emptyList(), text = "", working = false, drafts = emptyList(), understood = false) }
+        history.startNew()
+        _ui.update { it.copy(chat = emptyList(), openedFrom = null, text = "", working = false, thinkingOf = null, drafts = emptyList(), understood = false, savedIds = emptyList()) }
+    }
+
+    /** Goes on with a chat from the history. */
+    fun openChat(id: Long, usedAt: Long) {
+        job?.cancel()
+        viewModelScope.launch {
+            val turns = history.open(id)
+            nextKey = maxOf(nextKey, (turns.maxOfOrNull { it.id } ?: 0) + 1)
+            _ui.update { it.copy(chat = turns, openedFrom = usedAt, text = "", working = false, thinkingOf = null, drafts = emptyList(), understood = false, savedIds = emptyList()) }
+        }
+    }
+
+    /** The running chat was deleted in the history. */
+    fun chatsDeleted() { if (history.current == 0L && _ui.value.chat.isNotEmpty()) newChat() }
+
+    /** [text]: the answer as shown, written once the screen has worded it. */
+    fun keepTurn(turn: ChatTurn, text: String) {
+        if (detectionId > 0) return
+        history.turns = _ui.value.chat
+        viewModelScope.launch { history.keep(turn.id, turn.said, text, turn.reply is Reply.FromAi) }
     }
 
     init {
-        refreshAi()
-        if (detectionId == 0L) viewModelScope.launch { _ui.collect { memory.turns = it.chat } }
+        // Also when the model is switched here or a download has finished.
+        viewModelScope.launch { prefs.prefs.map { it.ai }.distinctUntilChanged().collect { refreshAi() } }
+        if (detectionId == 0L) viewModelScope.launch { _ui.map { it.chat }.distinctUntilChanged().collect { history.turns = it } }
         if (detectionId > 0) viewModelScope.launch {
             val d = detections.get(detectionId) ?: return@launch
             val r = refs.first { it.accounts.isNotEmpty() || it.categories.isNotEmpty() }
@@ -638,16 +680,16 @@ class SmartAddViewModel @Inject constructor(
     private suspend fun talkTo(talker: AiProvider, text: String, names: Map<Long, String>, about: List<Fact> = emptyList()): AiTasks.Answer? {
         val sees = prefs.prefs.first().ai.cloudSeesData
         val facts = if (sees) (about + money.overview(categories(names))).filter { it !is Fact.Nothing && it !is Fact.Loans && it !is Fact.Tip }.map { it.forAi() }.distinct() else emptyList()
-        val history = _ui.value.chat.map { AiTasks.Exchange(it.said, forAi(it.reply, names, figures = sees)) }
-        return ai.runWith(talker, AiTasks.assistant(text, history, LocalDate.now(clock), refs.value.categories.map { names[it.id] ?: it.name }.distinct(), facts))
+        val before = _ui.value.chat.takeLast(FOR_AI).map { AiTasks.Exchange(it.said, forAi(it.reply, names, figures = sees)) }
+        return ai.runWith(talker, AiTasks.assistant(text, before, LocalDate.now(clock), refs.value.categories.map { names[it.id] ?: it.name }.distinct(), facts))
     }
 
     private suspend fun assist(text: String, names: Map<Long, String>, sep: Char) {
         val today = LocalDate.now(clock)
         val talker = ai.talker()
         val answer = if (talker == null) null else if (talker.small) {
-            val history = _ui.value.chat.map { AiTasks.Exchange(it.said, forAi(it.reply, names, figures = true)) }
-            SmallChat { withContext(Dispatchers.Default) { talker.complete(it) } }.answer(text, history, today) { topicOf(listOf(it), names) != null }
+            val before = _ui.value.chat.takeLast(FOR_AI).map { AiTasks.Exchange(it.said, forAi(it.reply, names, figures = true)) }
+            SmallChat { withContext(Dispatchers.Default) { talker.complete(it) } }.answer(text, before, today) { topicOf(listOf(it), names) != null }
         } else {
             talkTo(talker, text, names)
         }
@@ -966,7 +1008,9 @@ class SmartAddViewModel @Inject constructor(
     }
 
     private companion object {
-        const val MAX_TURNS = 30
+        const val MAX_TURNS = 300
+        /** How much of the conversation an AI gets to see. */
+        const val FOR_AI = 30
         val STANDARD_KINDS = setOf(MoneyQuestions.Kind.COMPARE, MoneyQuestions.Kind.BIGGEST, MoneyQuestions.Kind.AFFORD)
         /** Not the loans: who owes whom is easily turned around, and that can't be checked well. */
         val ACCURATE_KINDS = MoneyQuestions.Kind.entries.toSet() - MoneyQuestions.Kind.LOANS
@@ -1073,6 +1117,7 @@ val YES = Regex("(?i)(yes|yeah|yep|yup|ok|okay|sure|do it|confirm|haan?|ha|ji)[.
     }
 
     private var saving = false
+    private var savedTurn: Long? = null
 
     fun save(sep: Char) {
         if (saving) return
@@ -1101,7 +1146,13 @@ val YES = Regex("(?i)(yes|yeah|yep|yup|ok|okay|sure|do it|confirm|haan?|ha|ji)[.
             s.drafts.lastOrNull()?.accountId?.let { prefs.setLastUsedAccount(it) }
             scheduler.checkBudgetsSoon()
             val streak = if (det == null) streakDays().second else 0
-            _ui.update { it.copy(savedIds = ids, streak = streak) }
+            // Into the conversation, so its history tells what came of the message.
+            val turn = if (det != null) null else ChatTurn(
+                nextKey++, s.text.trim().ifEmpty { s.drafts.joinToString(", ") { d -> d.source }.ifBlank { "+" } },
+                Reply.Saved(entities.map { e -> Reply.Saved.Item(e.note, e.categoryId, Money(e.amountMinor, CurrencyCode(e.currency))) }), null,
+            )
+            savedTurn = turn?.id
+            _ui.update { it.copy(savedIds = ids, streak = streak, chat = it.chat + listOfNotNull(turn)) }
             saving = false
         }
     }
@@ -1113,7 +1164,10 @@ val YES = Regex("(?i)(yes|yeah|yep|yup|ok|okay|sure|do it|confirm|haan?|ha|ji)[.
             ids.forEach { txRepo.delete(it) }
             _ui.value.detection?.let { detections.reopen(it.id) }
             scheduler.checkBudgetsSoon()
-            _ui.update { it.copy(savedIds = emptyList()) }
+            val turn = savedTurn
+            savedTurn = null
+            _ui.update { s -> s.copy(savedIds = emptyList(), chat = s.chat.filterNot { it.id == turn }) }
+            if (turn != null) history.forget(turn)
         }
     }
 }
@@ -1130,6 +1184,9 @@ fun SmartAddScreen(onBack: () -> Unit, onAiSettings: () -> Unit, onReminder: () 
     LifecycleResumeEffect(Unit) { vm.refreshAi(); onPauseOrDispose { } }
     val names = remember(refs.categories) { refs.categories.associate { it.id to categoryName(it, res) } }
     val fixing = s.detection != null
+    var showHistory by rememberSaveable { mutableStateOf(false) }
+    var showModels by rememberSaveable { mutableStateOf(false) }
+    if (!fixing) s.chat.forEach { t -> androidx.compose.runtime.key(t.id) { KeepTurn(t, names, vm::keepTurn) } }
     var confirm by rememberSaveable { mutableStateOf(false) }
     val questions = s.drafts.sumOf { vm.missing(it, sep) }
     val width = Modifier.widthIn(max = 720.dp).fillMaxWidth()
@@ -1160,7 +1217,16 @@ fun SmartAddScreen(onBack: () -> Unit, onAiSettings: () -> Unit, onReminder: () 
                         )
                         TextButton(onClick = vm::cancel) { Text(stringResource(R.string.action_cancel)) }
                     } else {
-                        Text(
+                        // Who answers, and the way to change it.
+                        if (!fixing && !s.understood) Box(Modifier.weight(1f)) {
+                            AssistChip(
+                                onClick = { showModels = true },
+                                label = { Text(stringResource(if (s.online) R.string.brain_online else s.model?.title() ?: if (s.aiAvailable) R.string.brain_own_file else R.string.brain_rules), maxLines = 1, overflow = TextOverflow.Ellipsis) },
+                                leadingIcon = { Text(if (s.online) "🌐" else if (s.aiAvailable) "✨" else "⚙️") },
+                                trailingIcon = { Icon(Icons.Filled.KeyboardArrowDown, null) },
+                                modifier = Modifier.testTag("chat_model"),
+                            )
+                        } else Text(
                             when {
                                 !s.understood -> stringResource(if (s.aiAvailable) R.string.smart_ai_ready else R.string.smart_rules_only)
                                 s.readBy != null -> stringResource(R.string.smart_read_by, stringResource(s.readBy!!.labelRes()))
@@ -1188,6 +1254,7 @@ fun SmartAddScreen(onBack: () -> Unit, onAiSettings: () -> Unit, onReminder: () 
                 title = { Text(stringResource(if (fixing) R.string.smart_fix_title else R.string.smart_title)) },
                 navigationIcon = { IconButton(onClick = onBack) { Icon(Icons.AutoMirrored.Filled.ArrowBack, stringResource(R.string.action_back)) } },
                 actions = {
+                    if (!fixing) IconButton(onClick = { showHistory = true }, modifier = Modifier.testTag("chat_history")) { Icon(painterResource(R.drawable.ic_history), stringResource(R.string.history_title)) }
                     if (!fixing && s.chat.isNotEmpty()) TextButton(onClick = vm::newChat, modifier = Modifier.testTag("chat_new")) { Text(stringResource(R.string.chat_new)) }
                 },
             )
@@ -1249,6 +1316,14 @@ fun SmartAddScreen(onBack: () -> Unit, onAiSettings: () -> Unit, onReminder: () 
                 }
             }
             if (s.savedIds.isEmpty() && !fixing) {
+                s.openedFrom?.let { at ->
+                    item(key = "opened") {
+                        Text(
+                            stringResource(R.string.history_from, historyTime(at)), width.padding(top = 12.dp), style = MaterialTheme.typography.labelMedium,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant, textAlign = androidx.compose.ui.text.style.TextAlign.Center,
+                        )
+                    }
+                }
                 items(s.chat, key = { "chat${it.id}" }) { turn ->
                     ChatBubbles(turn, names, last = turn == s.chat.last() && !s.working, onFill = vm::setText, onAsk = { vm.ask(it, names, sep) }, onDecide = vm::decide, onOpenTx = onOpenTx, onAiSettings = onAiSettings, modifier = width.animateItem())
                 }
@@ -1274,6 +1349,8 @@ fun SmartAddScreen(onBack: () -> Unit, onAiSettings: () -> Unit, onReminder: () 
         }
     }
 
+    if (showHistory) ChatHistorySheet(onOpen = { c -> showHistory = false; vm.openChat(c.id, c.updatedAt) }, onDeleted = vm::chatsDeleted, onDismiss = { showHistory = false })
+    if (showModels) ModelSheet(onAiSettings = { showModels = false; onAiSettings() }, onDismiss = { showModels = false })
     if (confirm) {
         ConfirmDialog(s.drafts, s.twins, refs, names, vm, sep, onSave = { confirm = false; vm.save(sep) }, onDismiss = { confirm = false })
     }

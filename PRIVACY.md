@@ -8,7 +8,8 @@ server of ours. The developer never sees your data.
 ## What is stored, and where
 
 Everything you enter (entries, accounts, categories, budgets, loans, projects, habits, settings) is stored in the app's
-private storage on your phone. Conversations in Tell AI are kept only while the app is open.
+private storage on your phone. So are your conversations in Tell AI, so you can read them again; under *Your chats* there
+you can delete them or switch that off. They are part of your encrypted backups.
 
 ## When the app goes online
 

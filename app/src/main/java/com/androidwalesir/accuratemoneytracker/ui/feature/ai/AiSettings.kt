@@ -451,7 +451,7 @@ private fun KeyHelpDialog(vendor: CloudVendor, name: String, onDismiss: () -> Un
     )
 }
 
-private fun vendorLabel(v: CloudVendor) = when (v) {
+internal fun vendorLabel(v: CloudVendor) = when (v) {
     CloudVendor.OPENROUTER -> R.string.ai_vendor_openrouter
     CloudVendor.GEMINI -> R.string.ai_vendor_gemini
     CloudVendor.OPENAI -> R.string.ai_vendor_openai

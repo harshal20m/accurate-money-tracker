@@ -1076,6 +1076,7 @@
         <item>The GitHub edition also looks on GitHub once a day for a new version, without sending anything about you. You can switch that off in About.</item>
         <item>With your own AI key, the text you write to Tell AI goes to the service you chose. Your figures go along only if you switch that on as well. Bank messages and the names of people you lent to are never sent.</item>
         <item>The downloaded AI works without internet. What you write to it stays on the phone.</item>
+        <item>Your chats with the AI are kept on the phone so you can read them again. You can delete them or switch that off in Tell AI, under Your chats.</item>
         <item>If this edition can read bank messages, it does so only after you allow it, and only on the phone. A message\'s text is deleted a day after you have dealt with it.</item>
         <item>Backups are encrypted with your password. Nobody can open them without it, and it can\'t be recovered.</item>
         <item>To delete everything, remove the app or clear its data in Android\'s settings. Backups and copies of the AI you saved elsewhere stay until you delete them. If Android asks whether to keep the app\'s data, say no.</item>
@@ -1090,6 +1091,50 @@
         <item>Parts by others keep their own licences: AndroidX, Jetpack Compose, Kotlin, Hilt, Vico, PdfBox-Android and LiteRT-LM (Apache 2.0), Bouncy Castle (MIT), and the Qwen models (Apache 2.0, Alibaba Cloud).</item>
     </string-array>
     <string name="chat_new">New chat</string>
+    <string name="chat_copy">Copy</string>
+    <string name="chat_copied">Copied</string>
+    <string name="history_title">Your chats</string>
+    <string name="history_search">Search your chats</string>
+    <string name="history_empty">No chats yet. What you talk about here is kept in this list.</string>
+    <string name="history_nothing_found">No chat with these words.</string>
+    <string name="history_pinned">Pinned</string>
+    <string name="history_yesterday">Yesterday</string>
+    <string name="history_week">Last 7 days</string>
+    <string name="history_pin">Pin to the top</string>
+    <string name="history_unpin">Unpin</string>
+    <string name="history_rename">Rename</string>
+    <string name="history_select">Select</string>
+    <string name="history_more">More for this chat</string>
+    <string name="history_open_now">open now</string>
+    <string name="history_from">Chat from %1$s</string>
+    <string name="history_delete_all">Delete all</string>
+    <string name="history_delete_all_title">Delete all chats?</string>
+    <string name="history_delete_all_text">Only the conversations go. Entries you added through them stay.</string>
+    <string name="history_deleted">Chat deleted</string>
+    <string name="history_deleted_many">Chats deleted</string>
+    <string name="history_keep">Keep my chats</string>
+    <string name="history_keep_hint">Only on this phone, and in your encrypted backups. When off, new chats are forgotten when the app closes.</string>
+    <plurals name="history_selected">
+        <item quantity="one">%1$d selected</item>
+        <item quantity="other">%1$d selected</item>
+    </plurals>
+    <plurals name="history_messages">
+        <item quantity="one">%1$d message</item>
+        <item quantity="other">%1$d messages</item>
+    </plurals>
+    <string name="brain_title">Who answers?</string>
+    <string name="brain_on_phone">On this phone, works offline · %1$s</string>
+    <string name="brain_not_here">Not downloaded yet · %1$s</string>
+    <string name="brain_downloading">Downloading… · %1$s</string>
+    <string name="brain_no_ram">Needs a phone with more memory · %1$s</string>
+    <string name="brain_no_space">Not enough free storage · %1$s</string>
+    <string name="brain_own_file">Your own model</string>
+    <string name="brain_own_file_hint">The file you chose</string>
+    <string name="brain_online">Online AI</string>
+    <string name="brain_online_hint">%1$s, with your own key. Needs internet.</string>
+    <string name="brain_rules">Simple rules</string>
+    <string name="brain_rules_hint">No AI. Quick, and fine for adding entries.</string>
+    <string name="brain_settings">All AI settings</string>
     <string name="onboarding_ai_title">Meet your AI assistant</string>
     <string name="onboarding_ai_body">It\'s the best part of this app, so do try it. It needs one download, and then works without internet.</string>
     <string name="onboarding_ai_point_talk">💬 Write \"coffee 120, uber 240 yesterday\" and it fills in the entries</string>

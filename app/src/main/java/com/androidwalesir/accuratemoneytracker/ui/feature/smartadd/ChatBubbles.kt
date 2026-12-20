@@ -1,5 +1,19 @@
 package com.androidwalesir.accuratemoneytracker.ui.feature.smartadd
 
+import com.androidwalesir.accuratemoneytracker.ui.components.LocalToasts
+import kotlinx.coroutines.launch
+import androidx.compose.ui.platform.LocalHapticFeedback
+import androidx.compose.ui.platform.LocalClipboard
+import androidx.compose.ui.platform.ClipEntry
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.foundation.combinedClickable
+import androidx.compose.foundation.ExperimentalFoundationApi
+import android.os.Build
+import android.content.ClipData
 import com.androidwalesir.accuratemoneytracker.importer.Amounts
 import com.androidwalesir.accuratemoneytracker.domain.MoneyQuestions
 import com.androidwalesir.accuratemoneytracker.ui.theme.incomeColor
@@ -48,7 +62,7 @@ import com.androidwalesir.accuratemoneytracker.domain.SmallTalk
 import com.androidwalesir.accuratemoneytracker.ui.LocalFormatting
 
 /** One exchange: the user's words, the short answer and, on the [last] one, tappable suggestions. */
-@OptIn(ExperimentalLayoutApi::class)
+@OptIn(ExperimentalLayoutApi::class, ExperimentalFoundationApi::class)
 @Composable
 internal fun ChatBubbles(
     turn: ChatTurn, names: Map<Long, String>, last: Boolean, onFill: (String) -> Unit, onAsk: (String) -> Unit,
@@ -59,7 +73,8 @@ internal fun ChatBubbles(
             shape = RoundedCornerShape(20.dp, 6.dp, 20.dp, 20.dp), color = MaterialTheme.colorScheme.primaryContainer,
             modifier = Modifier.align(Alignment.End).widthIn(max = 300.dp),
         ) {
-            Text(turn.said, Modifier.padding(horizontal = 14.dp, vertical = 10.dp), style = MaterialTheme.typography.bodyMedium, maxLines = 4, overflow = TextOverflow.Ellipsis)
+            val copy = rememberCopy()
+            Text(turn.said, Modifier.combinedClickable(onLongClickLabel = stringResource(R.string.chat_copy), onLongClick = { copy(turn.said) }) {}.padding(horizontal = 14.dp, vertical = 10.dp), style = MaterialTheme.typography.bodyMedium, maxLines = 4, overflow = TextOverflow.Ellipsis)
         }
         Row(verticalAlignment = Alignment.Top, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             Text("✨", style = MaterialTheme.typography.titleMedium, modifier = Modifier.padding(top = 8.dp))
@@ -67,7 +82,9 @@ internal fun ChatBubbles(
                 shape = RoundedCornerShape(6.dp, 20.dp, 20.dp, 20.dp), color = MaterialTheme.colorScheme.surfaceContainerHigh,
                 modifier = Modifier.widthIn(max = 320.dp).testTag("chat_reply"),
             ) {
-                Column(Modifier.padding(horizontal = 14.dp, vertical = 10.dp).semantics { liveRegion = LiveRegionMode.Polite }, verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                val copy = rememberCopy()
+                val whole = fullText(turn, names)
+                Column(Modifier.combinedClickable(onLongClickLabel = stringResource(R.string.chat_copy), onLongClick = { copy(whole) }) {}.padding(horizontal = 14.dp, vertical = 10.dp).semantics { liveRegion = LiveRegionMode.Polite }, verticalArrangement = Arrangement.spacedBy(4.dp)) {
                     Text(replyText(turn.reply, names), style = MaterialTheme.typography.bodyMedium)
                     (turn.reply as? Reply.Facts)?.let { r ->
                         val lead = ownWords(r.lead)
@@ -137,6 +154,10 @@ private fun replyText(r: Reply, names: Map<Long, String>): String {
     val f = LocalFormatting.current.money
     return when (r) {
         is Reply.FromAi -> r.text
+        is Reply.Past -> if (f.hidesAmounts) maskAmounts(r.text) else r.text
+        is Reply.Saved -> "✅ " + pluralStringResource(R.plurals.smart_saved, r.items.size, r.items.size) + r.items.joinToString("") { i ->
+            "\n• " + (i.note ?: i.categoryId?.let { names[it] } ?: "").trim() + "  " + f.format(i.money)
+        }
         is Reply.Facts -> ownWords(r.lead) ?: r.facts.first().let { if (it is Fact.Tip) stringResource(R.string.fact_nothing) else factText(it) }
         Reply.AskAmount -> stringResource(R.string.chat_ask_amount)
         Reply.Help -> stringArrayResource(R.array.chat_help).first()
@@ -187,6 +208,59 @@ private fun replyText(r: Reply, names: Map<Long, String>): String {
             val top = if (r.top != null && r.topMoney != null) stringResource(R.string.chat_top, "${r.top.icon} ${names[r.top.id] ?: r.top.name}".trim(), f.format(r.topMoney)) else null
             val left = if (r.unconverted > 0) pluralStringResource(R.plurals.chat_unconverted, r.unconverted, r.unconverted) else null
             listOfNotNull(main, top, left).joinToString(" ")
+        }
+    }
+}
+
+/** The whole answer as text: what is copied, and what the history keeps. */
+@Composable
+private fun fullText(turn: ChatTurn, names: Map<Long, String>): String {
+    val r = turn.reply
+    val lines = mutableListOf(replyText(r, names))
+    val entries = mutableListOf<TransactionRow>()
+    if (r is Reply.Facts) {
+        val lead = ownWords(r.lead)
+        r.facts.forEachIndexed { i, fact ->
+            if (fact is Fact.Tip) lines += "💡 " + factText(fact) else if (i > 0 || lead != null) lines += factText(fact)
+            if (fact is Fact.Biggest) entries += fact.rows
+            if (fact is Fact.LastTime) entries += fact.row
+        }
+        ownWords(r.words)?.let { lines += "💡 $it" }
+    }
+    if (r is Reply.Entries) entries += r.rows
+    ((r as? Reply.Confirm)?.change as? PendingChange.DeleteEntries)?.let { entries += it.rows }
+    val f = LocalFormatting.current
+    // A date, not "Today": this is read again on other days.
+    val day = remember(f.locale) { java.time.format.DateTimeFormatter.ofLocalizedDate(java.time.format.FormatStyle.MEDIUM).withLocale(f.locale) }
+    entries.forEach { row ->
+        lines += "• " + TransactionTitle(row) + "  " + f.money.format(Money(row.tx.amountMinor, CurrencyCode(row.tx.currency))) + "  (" + day.format(DayKey.toDate(row.tx.localDate)) + ")"
+    }
+    return lines.joinToString("\n")
+}
+
+/** Hands the worded answer over to the history, again when it changes (a question that was decided). */
+@Composable
+internal fun KeepTurn(turn: ChatTurn, names: Map<Long, String>, keep: (ChatTurn, String) -> Unit) {
+    if (turn.reply is Reply.Past) return
+    // With its amounts even while they are hidden: they can be shown again later.
+    CompositionLocalProvider(LocalFormatting provides LocalFormatting.current.copy(hideAmounts = false)) {
+        val text = fullText(turn, names)
+        LaunchedEffect(turn.id, text) { keep(turn, text) }
+    }
+}
+
+/** Puts text on the clipboard. Android 13 and newer confirm that themselves. */
+@Composable
+private fun rememberCopy(): (String) -> Unit {
+    val clipboard = LocalClipboard.current
+    val scope = rememberCoroutineScope()
+    val toasts = LocalToasts.current
+    val haptics = LocalHapticFeedback.current
+    return { text ->
+        haptics.performHapticFeedback(HapticFeedbackType.LongPress)
+        scope.launch {
+            clipboard.setClipEntry(ClipEntry(ClipData.newPlainText("chat", text)))
+            if (Build.VERSION.SDK_INT < 33) toasts.saved(R.string.chat_copied)
         }
     }
 }
