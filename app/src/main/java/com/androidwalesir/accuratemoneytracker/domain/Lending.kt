@@ -43,6 +43,32 @@ object LoanMath {
             PersonBalance(id, loans.first().personName, by, loans.count { outstanding(it) > 0 })
         }.sortedWith(compareByDescending<PersonBalance> { it.openLoans > 0 }.thenBy { it.name.lowercase() })
 
+    /** Everything still open with one person in one currency. [net]: + they owe you, − you owe them. */
+    data class Open(val personId: Long, val name: String, val currency: String, val loans: List<LoanRow>) {
+        val net: Long = loans.sumOf(::signed)
+        /** Loans in both directions: then only everything at once can be settled, by paying the difference. */
+        val mixed: Boolean = loans.map { it.loan.direction }.distinct().size > 1
+        fun overdue(today: Int) = loans.any { (it.loan.dueDate ?: Int.MAX_VALUE) < today }
+    }
+
+    /** Open loans by person, in the order of [rows] (the earliest due first). */
+    fun open(rows: List<LoanRow>): List<Open> = rows.filter { outstanding(it) > 0 }
+        .groupBy { it.loan.personId to it.loan.currency }
+        .map { (k, l) -> Open(k.first, l.first().personName, k.second, l) }
+
+    /**
+     * How [amountMinor] pays back [open], by loan id: the oldest loans first. With loans in both directions everything is
+     * settled, whatever the amount: the payments then add up to the difference. Null when it's more than is owed.
+     */
+    fun allocate(open: Open, amountMinor: Long): List<Pair<Long, Long>>? {
+        if (open.mixed) return open.loans.map { it.loan.id to outstanding(it) }
+        if (amountMinor <= 0 || amountMinor > kotlin.math.abs(open.net)) return null
+        var left = amountMinor
+        return open.loans.sortedWith(compareBy({ it.loan.localDate }, { it.loan.id })).mapNotNull { r ->
+            minOf(left, outstanding(r)).takeIf { it > 0 }?.let { left -= it; r.loan.id to it }
+        }
+    }
+
     /** Totals across everyone, per currency: (owed to you, you owe). */
     fun totals(rows: List<LoanRow>): Map<String, Pair<Long, Long>> =
         rows.groupBy { it.loan.currency }.mapValues { (_, l) ->

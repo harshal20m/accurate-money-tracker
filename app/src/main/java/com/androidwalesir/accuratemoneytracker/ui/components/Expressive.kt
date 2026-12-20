@@ -234,6 +234,8 @@ fun FeatureTile(
     subtitle: String? = null,
     tone: Tone = Tone.SECONDARY,
     badge: Int = 0,
+    /** The badge is red: something is late. */
+    urgent: Boolean = false,
 ) {
     val source = remember { MutableInteractionSource() }
     Surface(
@@ -247,7 +249,7 @@ fun FeatureTile(
             Row(verticalAlignment = Alignment.Top) {
                 RowIcon(icon, tone, size = 44)
                 Spacer(Modifier.weight(1f))
-                if (badge > 0) Badge(containerColor = MaterialTheme.colorScheme.primary) { Text(badge.toString()) }
+                if (badge > 0) Badge(containerColor = if (urgent) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.primary) { Text(badge.toString()) }
             }
             Text(title, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold, color = tone.onContainer())
             if (subtitle != null) {

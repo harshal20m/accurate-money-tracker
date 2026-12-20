@@ -96,6 +96,8 @@ data class UserPrefs(
     val updates: UpdatePrefs = UpdatePrefs(),
     /** Conversations in Tell AI go into its history. */
     val keepChats: Boolean = true,
+    /** Lending also lists what is settled. */
+    val showSettled: Boolean = false,
     /** Phase 7 (play): scheduled backup to Google Drive's app data folder. */
     val cloud: CloudBackupPrefs = CloudBackupPrefs(),
 )
@@ -179,6 +181,7 @@ class UserPrefsRepository @Inject constructor(private val store: DataStore<Prefe
             detectionEnabled = p[DETECTION] ?: false,
             smsEnabled = p[SMS] ?: false,
             keepChats = p[KEEP_CHATS] ?: true,
+            showSettled = p[SHOW_SETTLED] ?: false,
             updates = UpdatePrefs(
                 enabled = p[UPDATES] ?: true,
                 version = p[UPDATE_VERSION],
@@ -255,6 +258,7 @@ class UserPrefsRepository @Inject constructor(private val store: DataStore<Prefe
         }
     }
     suspend fun setTourDone() = store.edit { it[TOUR_DONE] = true }
+    suspend fun setShowSettled(on: Boolean) = store.edit { it[SHOW_SETTLED] = on }
     suspend fun setKeepChats(on: Boolean) = store.edit { it[KEEP_CHATS] = on }
     suspend fun setUpdatesEnabled(on: Boolean) = store.edit { it[UPDATES] = on }
     suspend fun setUpdateNotified(version: String) = store.edit { it[UPDATE_NOTIFIED] = version }
@@ -364,6 +368,7 @@ class UserPrefsRepository @Inject constructor(private val store: DataStore<Prefe
         private val LAST_EXPENSE_CATEGORY = longPreferencesKey("last_expense_category")
         private val LAST_INCOME_CATEGORY = longPreferencesKey("last_income_category")
         private val LAST_PAYMENT_MODE = stringPreferencesKey("last_payment_mode")
+        private val SHOW_SETTLED = booleanPreferencesKey("show_settled")
         private val KEEP_CHATS = booleanPreferencesKey("keep_chats")
         private val UPDATES = booleanPreferencesKey("updates")
         private val UPDATE_VERSION = stringPreferencesKey("update_version")

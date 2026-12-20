@@ -137,6 +137,33 @@ class Phase4RepositoryTest {
         assertEquals(-80_000, balance())
     }
 
+    @Test fun settlingAPersonPaysTheOldestFirst() = runBlocking {
+        lending.saveSplit(tx(40_000, 20261218), emptyList(), dinner, friends("Raj", "Amit"), "Dinner")
+        lending.saveSplit(tx(30_000, 20261210), emptyList(), Money(60_000, inr), friends("Raj"), "Cab")
+        suspend fun raj() = LoanMath.open(lending.observeLoans().first()).firstOrNull { it.name == "Raj" }
+        assertEquals(70_000, raj()!!.net)
+        assertNull("more than is owed", LoanMath.allocate(raj()!!, 70_001))
+        val before = balance()
+        val undo = lending.settleAll(LoanMath.allocate(raj()!!, 50_000)!!, inr, bank, LocalDate.of(2026, 12, 18))
+        assertEquals(before + 50_000, balance())
+        assertEquals("the cab is gone, the dinner half paid", listOf("Dinner" to 20_000L), raj()!!.loans.map { it.loan.note to LoanMath.outstanding(it) })
+        undo()
+        assertEquals(before, balance()); assertEquals(70_000, raj()!!.net)
+        lending.settleAll(LoanMath.allocate(raj()!!, 70_000)!!, inr, bank, LocalDate.of(2026, 12, 18))
+        assertNull("settled people leave the list", raj())
+    }
+
+    @Test fun owingEachOtherIsSettledByTheDifference() = runBlocking {
+        lending.saveSplit(tx(40_000, 20261218), emptyList(), Money(80_000, inr), friends("Raj"), "Dinner")
+        lending.saveSplit(tx(30_000, 20261218), emptyList(), Money(60_000, inr), friends("Raj", paidBy = "Raj"), "Cab")
+        val o = LoanMath.open(lending.observeLoans().first()).single()
+        assertEquals(10_000, o.net); assertTrue(o.mixed)
+        val before = balance()
+        lending.settleAll(LoanMath.allocate(o, o.net)!!, inr, bank, LocalDate.of(2026, 12, 18))
+        assertEquals("only the difference moves", before + 10_000, balance())
+        assertTrue(LoanMath.open(lending.observeLoans().first()).isEmpty())
+    }
+
     @Test fun whenAFriendPaidNothingLeavesTheAccount() = runBlocking {
         lending.saveSplit(tx(40_000, 20261218), emptyList(), dinner, friends("Raj", "Amit", paidBy = "Raj"), "Dinner")
         assertEquals(0, balance())

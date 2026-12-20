@@ -1,5 +1,6 @@
 package com.androidwalesir.accuratemoneytracker.data.repo
 
+import com.androidwalesir.accuratemoneytracker.core.money.CurrencyCode
 import com.androidwalesir.accuratemoneytracker.data.db.entity.TransactionEntity
 import com.androidwalesir.accuratemoneytracker.domain.SplitMath
 import com.androidwalesir.accuratemoneytracker.domain.Split
@@ -151,21 +152,31 @@ class LendRepository @Inject constructor(
         syncStatus(l.id)
     }
 
-    /** "Settle up": records a repayment in [accountId] and updates the loan's status. */
-    suspend fun settle(loanId: Long, amount: Money, accountId: Long, date: LocalDate, note: String? = null) {
-        val loan = dao.loan(loanId) ?: return
-        payment(loanId, LoanMath.settlementType(loan.direction), amount, accountId, date, note)
+    /** "Settle up": records a repayment in [accountId] and updates the loan's status. Returns the payment's id. */
+    suspend fun settle(loanId: Long, amount: Money, accountId: Long, date: LocalDate, note: String? = null): Long? {
+        val loan = dao.loan(loanId) ?: return null
+        val id = payment(loanId, LoanMath.settlementType(loan.direction), amount, accountId, date, note)
         syncStatus(loanId)
+        return id
     }
 
-    private suspend fun payment(loanId: Long, type: TransactionType, amount: Money, accountId: Long, date: LocalDate, note: String?) {
+    /** Several loans of one person at once, see [LoanMath.allocate]. Returns the way back. */
+    suspend fun settleAll(parts: List<Pair<Long, Long>>, currency: CurrencyCode, accountId: Long, date: LocalDate): suspend () -> Unit {
+        val ids = db.withTransaction { parts.mapNotNull { (loan, minor) -> settle(loan, Money(minor, currency), accountId, date, dao.loan(loan)?.note) } }
+        return {
+            ids.forEach { transactions.delete(it) }
+            parts.forEach { syncStatus(it.first) }
+        }
+    }
+
+    private suspend fun payment(loanId: Long, type: TransactionType, amount: Money, accountId: Long, date: LocalDate, note: String?): Long? {
         val base = prefs.prefs.first().baseCurrency ?: amount.currency
         val zone = clock.zone
         val input = TransactionInput(
             type = type, amount = amount, accountId = accountId, date = date, note = note, lendBorrowId = loanId,
         )
         val built = TransactionBuilder.build(input, base, zone, ZonedDateTime.now(clock.withZone(zone)))
-        if (built is BuildResult.Ok) transactions.save(built.entity)
+        return if (built is BuildResult.Ok) transactions.save(built.entity) else null
     }
 
     /** Stores OPEN / PARTIAL / SETTLED from the linked payments (the displayed state is always computed live). */

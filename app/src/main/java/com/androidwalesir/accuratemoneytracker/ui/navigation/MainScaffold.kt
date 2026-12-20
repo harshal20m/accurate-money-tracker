@@ -1,5 +1,6 @@
 package com.androidwalesir.accuratemoneytracker.ui.navigation
 
+import com.androidwalesir.accuratemoneytracker.ui.feature.lending.LendingBadgeViewModel
 import com.androidwalesir.accuratemoneytracker.data.db.entity.TransactionType
 import com.androidwalesir.accuratemoneytracker.ui.feature.settings.AboutScreen
 import com.androidwalesir.accuratemoneytracker.ui.tour.tourTarget
@@ -343,6 +344,7 @@ fun MainScaffold(prefs: UserPrefs, launch: LaunchEvent? = null) {
                     }
                     composable<RecurringEditRoute> { RecurringEditScreen(onBack = { back() }) }
                     composable<MoreRoute> {
+                        val lendingBadge by hiltViewModel<LendingBadgeViewModel>().badge.collectAsStateWithLifecycle()
                         MoreScreen(
                             onCategories = { nav.navigate(CategoriesRoute) },
                             onRecurring = { nav.navigate(RecurringRoute) },
@@ -353,6 +355,7 @@ fun MainScaffold(prefs: UserPrefs, launch: LaunchEvent? = null) {
                             onReview = { nav.navigate(ReviewRoute) },
                             onImport = { nav.navigate(ImportRoute) },
                             reviewCount = reviewCount,
+                            lending = lendingBadge,
                         )
                     }
                     composable<ReviewRoute> {

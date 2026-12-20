@@ -1,5 +1,16 @@
 package com.androidwalesir.accuratemoneytracker.ui.feature.lending
 
+import com.androidwalesir.accuratemoneytracker.ui.components.MoneyStatTile
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.res.pluralStringResource
+import androidx.compose.ui.draw.clip
+import androidx.compose.material3.Surface
+import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.FilledTonalButton
+import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.layout.size
 import com.androidwalesir.accuratemoneytracker.ui.components.ToastKind
 import com.androidwalesir.accuratemoneytracker.ui.components.ToastCenter
 import androidx.compose.foundation.clickable
@@ -109,28 +120,55 @@ import javax.inject.Inject
 
 data class LendingUi(
     val loading: Boolean = true,
-    val balances: List<PersonBalance> = emptyList(),
     val totals: Map<String, Pair<Long, Long>> = emptyMap(),
-    val loans: List<LoanRow> = emptyList(),
+    val open: List<LoanMath.Open> = emptyList(),
+    val settled: List<LoanRow> = emptyList(),
+    val showSettled: Boolean = false,
+    val accounts: List<AccountEntity> = emptyList(),
 )
 
 @HiltViewModel
-class LendingViewModel @Inject constructor(repo: LendRepository) : ViewModel() {
-    val state: StateFlow<LendingUi> = repo.observeLoans().map { loans ->
-        LendingUi(false, LoanMath.balances(loans), LoanMath.totals(loans), loans)
+class LendingViewModel @Inject constructor(
+    private val repo: LendRepository,
+    accounts: AccountRepository,
+    private val prefs: UserPrefsRepository,
+    private val scheduler: WorkScheduler,
+    private val toasts: ToastCenter,
+) : ViewModel() {
+    val state: StateFlow<LendingUi> = combine(repo.observeLoans(), accounts.observeActive(), prefs.prefs) { loans, accs, p ->
+        LendingUi(false, LoanMath.totals(loans), LoanMath.open(loans), loans.filter { LoanMath.outstanding(it) == 0L }, p.showSettled, accs)
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), LendingUi())
 
     init {
         viewModelScope.launch { repo.syncAll() }
     }
+
+    fun setShowSettled(on: Boolean) = viewModelScope.launch { prefs.setShowSettled(on) }
+
+    fun settle(open: LoanMath.Open, amount: Money, accountId: Long, date: LocalDate) = viewModelScope.launch {
+        val parts = LoanMath.allocate(open, amount.minor) ?: return@launch
+        val undo = repo.settleAll(parts, amount.currency, accountId, date)
+        scheduler.refreshWidgets()
+        toasts.show(ToastKind.SAVED, R.string.toast_payment_saved, amount, detail = open.name, onUndo = { undo(); scheduler.refreshWidgets() })
+    }
+}
+
+/** For the corner of the Lending card under More: how many people something is open with, and whether it's late. */
+@HiltViewModel
+class LendingBadgeViewModel @Inject constructor(repo: LendRepository) : ViewModel() {
+    data class Badge(val people: Int = 0, val overdue: Boolean = false)
+
+    val badge: StateFlow<Badge> = repo.observeLoans().map { loans ->
+        val open = LoanMath.open(loans)
+        Badge(open.map { it.personId }.distinct().size, open.any { it.overdue(DayKey.of(LocalDate.now())) })
+    }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), Badge())
 }
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun LendingScreen(onBack: () -> Unit, onOpen: (Long) -> Unit, onAdd: () -> Unit, vm: LendingViewModel = hiltViewModel()) {
     val s by vm.state.collectAsStateWithLifecycle()
-    val f = LocalFormatting.current.money
-    val res = androidx.compose.ui.platform.LocalResources.current
+    var settling by remember { mutableStateOf<LoanMath.Open?>(null) }
     Scaffold(
         topBar = {
             TopAppBar(
@@ -144,77 +182,128 @@ fun LendingScreen(onBack: () -> Unit, onOpen: (Long) -> Unit, onAdd: () -> Unit,
     ) { padding ->
         LazyColumn(Modifier.padding(padding).fillMaxSize(), horizontalAlignment = Alignment.CenterHorizontally) {
             val width = Modifier.widthIn(max = 720.dp).fillMaxWidth()
-            if (!s.loading && s.loans.isEmpty()) item {
-                Text(stringResource(R.string.lending_empty), width.padding(32.dp), style = MaterialTheme.typography.bodyLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
-            }
-            if (s.totals.isNotEmpty()) item {
-                AppCard(width.padding(horizontal = 16.dp, vertical = 8.dp)) {
-                    Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                        s.totals.forEach { (code, t) ->
-                            val c = CurrencyCode(code)
-                            Text(stringResource(R.string.lending_owed_to_you, f.format(Money(t.first, c))), color = incomeColor())
-                            Text(stringResource(R.string.lending_you_owe, f.format(Money(t.second, c))), color = expenseColor())
-                        }
-                    }
-                }
-            }
-            if (s.balances.isNotEmpty()) item { SectionHeader(stringResource(R.string.lending_people), width) }
-            items(s.balances, key = { "p${it.personId}" }) { b ->
-                ListItem(
-                    headlineContent = { Text(b.name) },
-                    supportingContent = {
-                        Text(
-                            if (b.byCurrency.isEmpty()) stringResource(R.string.lending_settled)
-                            else b.byCurrency.entries.joinToString("\n") { (code, v) ->
-                                val m = f.format(Money(kotlin.math.abs(v), CurrencyCode(code)))
-                                res.getString(if (v > 0) R.string.lending_they_owe else R.string.lending_you_owe_them, m)
-                            },
-                        )
-                    },
-                    modifier = width,
+            if (!s.loading && s.open.isEmpty()) item {
+                Text(
+                    stringResource(if (s.settled.isEmpty()) R.string.lending_empty else R.string.lending_all_settled), width.padding(32.dp),
+                    style = MaterialTheme.typography.bodyLarge, color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
             }
-            if (s.loans.isNotEmpty()) item { SectionHeader(stringResource(R.string.lending_loans), width) }
-            items(s.loans, key = { it.loan.id }) { row -> LoanItem(row, width.clickable { onOpen(row.loan.id) }.testTag("loan_row")) }
+            items(s.totals.entries.toList(), key = { "t${it.key}" }) { (code, t) ->
+                val c = CurrencyCode(code)
+                Row(width.padding(horizontal = 16.dp, vertical = 6.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    MoneyStatTile("📥", stringResource(R.string.lending_tile_in), Money(t.first, c), incomeColor(), Modifier.weight(1f))
+                    MoneyStatTile("📤", stringResource(R.string.lending_tile_out), Money(t.second, c), expenseColor(), Modifier.weight(1f))
+                }
+            }
+            items(s.open, key = { "o${it.personId}${it.currency}" }) { o ->
+                PersonCard(o, onOpen, onSettle = { settling = o }, modifier = width.padding(horizontal = 16.dp, vertical = 6.dp).animateItem())
+            }
+            if (s.settled.isNotEmpty()) item(key = "toggle") {
+                TextButton(onClick = { vm.setShowSettled(!s.showSettled) }, modifier = Modifier.padding(top = 8.dp).testTag("lending_show_settled")) {
+                    Text(if (s.showSettled) stringResource(R.string.lending_hide_settled) else pluralStringResource(R.plurals.lending_show_settled, s.settled.size, s.settled.size))
+                }
+            }
+            if (s.showSettled) items(s.settled, key = { "s${it.loan.id}" }) { row ->
+                SettledItem(row, width.clickable { onOpen(row.loan.id) }.testTag("loan_settled_row").animateItem())
+            }
             item { Box(Modifier.heightIn(min = 88.dp)) }
+        }
+    }
+    settling?.let { o ->
+        val c = CurrencyCode(o.currency)
+        SettleDialog(Money(kotlin.math.abs(o.net), c), o.name, s.accounts.filter { it.currency == o.currency }, fixed = o.mixed, { m, acc, d -> vm.settle(o, m, acc, d) }, { settling = null })
+    }
+}
+
+/** One person: the total, what it is made of, and the two things to do about it. */
+@Composable
+private fun PersonCard(o: LoanMath.Open, onOpen: (Long) -> Unit, onSettle: () -> Unit, modifier: Modifier) {
+    val f = LocalFormatting.current.money
+    val c = CurrencyCode(o.currency)
+    val owed = o.net > 0
+    val color = if (owed) incomeColor() else expenseColor()
+    AppCard(modifier.testTag("person_card")) {
+        Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                Surface(shape = CircleShape, color = MaterialTheme.colorScheme.secondaryContainer) {
+                    Box(Modifier.size(44.dp), contentAlignment = Alignment.Center) { Text(o.name.take(1).uppercase(), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold) }
+                }
+                Column(Modifier.weight(1f)) {
+                    Text(o.name, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    Text(
+                        stringResource(if (o.net == 0L) R.string.lending_even else if (owed) R.string.lending_owes_label else R.string.lending_you_owe_label),
+                        style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                }
+                Text(f.format(Money(kotlin.math.abs(o.net), c)), style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.SemiBold, color = color)
+            }
+            o.loans.forEach { row -> LoanLine(row, showSign = o.mixed) { onOpen(row.loan.id) } }
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                FilledTonalButton(onClick = onSettle, modifier = Modifier.weight(1f).testTag("person_settle")) { Text("✅ " + stringResource(R.string.loan_settle_up)) }
+                if (owed) AskButton(o.name, Money(o.net, c), o.loans.filter { it.loan.direction == LendDirection.LENT }.mapNotNull { it.loan.note }.distinct().joinToString(", ").ifEmpty { null }, Modifier.weight(1f))
+            }
         }
     }
 }
 
+/** What one loan was for and when; opens its details. */
 @Composable
-private fun LoanItem(row: LoanRow, modifier: Modifier) {
+private fun LoanLine(row: LoanRow, showSign: Boolean, onClick: () -> Unit) {
     val f = LocalFormatting.current.money
     val c = CurrencyCode(row.loan.currency)
-    val left = LoanMath.outstanding(row)
     val lent = row.loan.direction == LendDirection.LENT
-    ListItem(
-        leadingContent = { Text(if (lent) "↗" else "↙", style = MaterialTheme.typography.titleLarge) },
-        headlineContent = {
-            Text(stringResource(if (lent) R.string.loan_lent_to else R.string.loan_borrowed_from, row.personName))
-        },
-        supportingContent = {
-            val due = row.loan.dueDate?.let { DayKey.toDate(it) }
+    val due = row.loan.dueDate?.let { DayKey.toDate(it) }
+    val late = due != null && due.isBefore(LocalDate.now())
+    Row(
+        Modifier.fillMaxWidth().clip(MaterialTheme.shapes.medium).clickable(onClickLabel = stringResource(R.string.loan_details), onClick = onClick).padding(vertical = 8.dp).testTag("loan_row"),
+        verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp),
+    ) {
+        Column(Modifier.weight(1f)) {
+            Text(row.loan.note ?: stringResource(if (lent) R.string.loan_i_lent else R.string.loan_i_borrowed), style = MaterialTheme.typography.bodyMedium, maxLines = 1, overflow = TextOverflow.Ellipsis)
             Text(
-                row.loan.note?.let { "$it · " }.orEmpty() + when {
-                    left == 0L -> stringResource(R.string.lending_settled)
-                    due != null && due.isBefore(LocalDate.now()) -> stringResource(R.string.loan_overdue, mediumDate(due))
+                when {
+                    late -> stringResource(R.string.loan_overdue, mediumDate(due))
                     due != null -> stringResource(R.string.loan_due, mediumDate(due))
                     else -> stringResource(R.string.loan_since, mediumDate(DayKey.toDate(row.loan.localDate)))
                 },
-                color = if (left > 0 && row.loan.dueDate?.let { DayKey.toDate(it).isBefore(LocalDate.now()) } == true) MaterialTheme.colorScheme.error
-                else MaterialTheme.colorScheme.onSurfaceVariant,
+                style = MaterialTheme.typography.bodySmall, color = if (late) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurfaceVariant,
             )
-        },
-        trailingContent = {
-            Column(horizontalAlignment = Alignment.End) {
-                Text(f.format(Money(left, c)), style = MaterialTheme.typography.titleSmall, color = if (lent) incomeColor() else expenseColor())
-                if (left != row.loan.amountMinor) {
-                    Text(stringResource(R.string.loan_of, f.format(Money(row.loan.amountMinor, c))), style = MaterialTheme.typography.bodySmall)
-                }
-            }
-        },
+        }
+        Column(horizontalAlignment = Alignment.End) {
+            val left = LoanMath.outstanding(row)
+            Text((if (!showSign) "" else if (lent) "+" else "−") + f.format(Money(left, c)), style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.Medium)
+            if (left != row.loan.amountMinor) Text(stringResource(R.string.loan_of, f.format(Money(row.loan.amountMinor, c))), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        }
+        Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, null, tint = MaterialTheme.colorScheme.onSurfaceVariant)
+    }
+}
+
+/** Paid back in full: with the amount it was about, not a zero. */
+@Composable
+private fun SettledItem(row: LoanRow, modifier: Modifier) {
+    val lent = row.loan.direction == LendDirection.LENT
+    ListItem(
+        leadingContent = { Text("✅", style = MaterialTheme.typography.titleMedium) },
+        headlineContent = { Text(stringResource(if (lent) R.string.loan_lent_to else R.string.loan_borrowed_from, row.personName)) },
+        supportingContent = { Text(listOfNotNull(row.loan.note, stringResource(R.string.lending_settled), mediumDate(DayKey.toDate(row.loan.localDate))).joinToString(" · ")) },
+        trailingContent = { Text(LocalFormatting.current.money.format(Money(row.loan.amountMinor, CurrencyCode(row.loan.currency))), style = MaterialTheme.typography.titleSmall, color = MaterialTheme.colorScheme.onSurfaceVariant) },
         modifier = modifier,
     )
+}
+
+/** Opens a ready message in an app of the user's choice; nothing is sent by itself. */
+@Composable
+private fun AskButton(name: String, left: Money, what: String?, modifier: Modifier = Modifier) {
+    val context = androidx.compose.ui.platform.LocalContext.current
+    val exact = LocalFormatting.current.exact.format(left)
+    val text = what?.let { stringResource(R.string.loan_ask_for, name, exact, it) } ?: stringResource(R.string.loan_ask, name, exact)
+    OutlinedButton(
+        onClick = {
+            val send = android.content.Intent(android.content.Intent.ACTION_SEND).setType("text/plain").putExtra(android.content.Intent.EXTRA_TEXT, text)
+            runCatching { context.startActivity(android.content.Intent.createChooser(send, null)) }
+        },
+        modifier = modifier.testTag("loan_ask"),
+    ) { Text("💬 " + stringResource(R.string.loan_ask_button)) }
 }
 
 // ---------------- New loan ----------------
@@ -418,8 +507,8 @@ class LoanDetailViewModel @Inject constructor(
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), LoanDetailUi())
 
     fun settle(amount: Money, accountId: Long, date: LocalDate) = viewModelScope.launch {
-        repo.settle(id, amount, accountId, date)
-        toasts.show(ToastKind.SAVED, R.string.toast_payment_saved, amount)
+        val undo = repo.settleAll(listOf(id to amount.minor), amount.currency, accountId, date)
+        toasts.show(ToastKind.SAVED, R.string.toast_payment_saved, amount, onUndo = { undo(); scheduler.refreshWidgets() })
         scheduler.refreshWidgets()
     }
 
@@ -482,18 +571,7 @@ fun LoanDetailScreen(onBack: () -> Unit, onOpenTx: (Long) -> Unit, vm: LoanDetai
                             onClick = { dialog = "settle" },
                             modifier = Modifier.fillMaxWidth().testTag("settle_up"),
                         ) { Text(stringResource(R.string.loan_settle_up)) }
-                        if (left > 0 && lent) {
-                            val context = androidx.compose.ui.platform.LocalContext.current
-                            val exact = LocalFormatting.current.exact.format(Money(left, c))
-                            val ask = row.loan.note?.let { stringResource(R.string.loan_ask_for, row.personName, exact, it) } ?: stringResource(R.string.loan_ask, row.personName, exact)
-                            androidx.compose.material3.OutlinedButton(
-                                onClick = {
-                                    val send = android.content.Intent(android.content.Intent.ACTION_SEND).setType("text/plain").putExtra(android.content.Intent.EXTRA_TEXT, ask)
-                                    runCatching { context.startActivity(android.content.Intent.createChooser(send, null)) }
-                                },
-                                modifier = Modifier.fillMaxWidth().testTag("loan_ask"),
-                            ) { Text("💬 " + stringResource(R.string.loan_ask_button)) }
-                        }
+                        if (left > 0 && lent) AskButton(row.personName, Money(left, c), row.loan.note, Modifier.fillMaxWidth())
                     }
                 }
             }
@@ -512,7 +590,7 @@ fun LoanDetailScreen(onBack: () -> Unit, onOpenTx: (Long) -> Unit, vm: LoanDetai
         }
     }
     when (dialog) {
-        "settle" -> if (row != null) SettleDialog(row, s.accounts, { a, acc, d -> vm.settle(a, acc, d) }, { dialog = null })
+        "settle" -> if (row != null) SettleDialog(Money(LoanMath.outstanding(row), CurrencyCode(row.loan.currency)), row.personName, s.accounts, fixed = false, { a, acc, d -> vm.settle(a, acc, d) }, { dialog = null })
         "due" -> DatePickDialog(
             row?.loan?.dueDate?.let(DayKey::toDate), { vm.setDue(it) }, { dialog = null }, onClear = { vm.setDue(null) },
         )
@@ -528,9 +606,9 @@ fun LoanDetailScreen(onBack: () -> Unit, onOpenTx: (Long) -> Unit, vm: LoanDetai
 
 /** "Settle up": records a repayment (full by default, or part of it) in an account of the loan's currency. */
 @Composable
-private fun SettleDialog(row: LoanRow, accounts: List<AccountEntity>, onSettle: (Money, Long, LocalDate) -> Unit, onDismiss: () -> Unit) {
-    val c = CurrencyCode(row.loan.currency)
-    val left = LoanMath.outstanding(row)
+private fun SettleDialog(owed: Money, name: String, accounts: List<AccountEntity>, fixed: Boolean, onSettle: (Money, Long, LocalDate) -> Unit, onDismiss: () -> Unit) {
+    val c = owed.currency
+    val left = owed.minor
     val decimal = LocalFormatting.current.exact.decimalSeparator
     var text by rememberSaveable { mutableStateOf(Money(left, c).toMajor().stripTrailingZeros().toPlainString()) }
     var accountId by rememberSaveable { mutableStateOf(accounts.firstOrNull()?.id) }
@@ -539,10 +617,12 @@ private fun SettleDialog(row: LoanRow, accounts: List<AccountEntity>, onSettle: 
     var picking by remember { mutableStateOf<String?>(null) }
     AlertDialog(
         onDismissRequest = onDismiss,
-        title = { Text(stringResource(R.string.loan_settle_up)) },
+        title = { Text(stringResource(R.string.loan_settle_with, name)) },
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                OutlinedTextField(
+                // Owed both ways: the difference settles everything, so there is nothing to type.
+                if (fixed) Text(stringResource(R.string.loan_settle_mixed, LocalFormatting.current.exact.format(owed)))
+                else OutlinedTextField(
                     value = text, onValueChange = { text = it; error = false },
                     label = { Text(stringResource(R.string.loan_amount) + " (${c.code})") },
                     isError = error,
@@ -561,6 +641,7 @@ private fun SettleDialog(row: LoanRow, accounts: List<AccountEntity>, onSettle: 
                 onClick = {
                     val m = (AmountParser.parse(text, c, decimal) as? AmountParser.Result.Ok)?.money
                     val acc = accountId
+                    if (fixed && acc != null) { onSettle(owed, acc, date); onDismiss(); return@TextButton }
                     if (m == null || m.minor <= 0 || m.minor > left || acc == null) { error = true; return@TextButton }
                     onSettle(m, acc, date); onDismiss()
                 },
