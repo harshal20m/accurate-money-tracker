@@ -1028,6 +1028,17 @@
     <string name="unlock_turn_on">Turn my AI on</string>
     <string name="unlock_no_room">This phone has too little memory or free storage for an AI of its own. An online one with your own key works on any phone.</string>
     <string name="unlock_own_key">Use my own key</string>
+    <string name="about_title">About</string>
+    <string name="about_made_by">Made by</string>
+    <string name="about_author" translatable="false">Harshal Mali</string>
+    <string name="about_work">Works at IBM</string>
+    <string name="about_github" translatable="false">GitHub</string>
+    <string name="about_github_name" translatable="false">harshal20m</string>
+    <string name="about_github_url" translatable="false">https://github.com/harshal20m</string>
+    <string name="about_instagram" translatable="false">Instagram</string>
+    <string name="about_instagram_name" translatable="false">\@20harshal</string>
+    <string name="about_instagram_url" translatable="false">https://www.instagram.com/20harshal</string>
+    <string name="about_version">Version %1$s</string>
     <string name="chat_new">New chat</string>
     <string name="onboarding_ai_title">Meet your AI assistant</string>
     <string name="onboarding_ai_body">It\'s the best part of this app, so do try it. It needs one download, and then works without internet.</string>

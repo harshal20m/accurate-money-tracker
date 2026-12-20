@@ -69,6 +69,9 @@ The product spec is `theorder.md` and the approved Phase 0 plan is `PLAN.md`. Wo
   - Without that file, release builds fall back to the debug key with a Gradle warning. Never publish such a build.
   - Upload key: RSA 4096 PKCS12, alias `upload`, CN "Accurate Money Tracker", valid until 2054. Enrol in Play App Signing so a lost upload key can be reset.
   - Debug builds have their own package (`.debug` suffix, also `.foss.debug`), name ("Test Money Tracker") and orange icon from `src/debug`, so they run next to the signed app with separate data. adb commands for a debug build need the suffixed package; class names don't change.
+  - The APK on the user's phone is signed with their own key (Android Studio → Generate Signed APK, output in `app/play/release`, untracked), not with the upload key. Which one stays is undecided; updates need the same key.
+  - Play Protect in India blocks APKs opened from chat apps, browsers or file managers when they declare sensitive permissions (seen 2026-12-20 with an APK sent over WhatsApp). Installing from Android Studio worked. For others, use a Play testing track.
+  - Raise `versionCode`/`versionName` for builds that go to a phone: Settings → About (`AboutSection.kt`) shows the version.
   - Debug installs from before 2026-12-20 used the real package with the debug key: a signed build won't install over one until it's uninstalled (back up first).
 
 ## Phase 2 structure

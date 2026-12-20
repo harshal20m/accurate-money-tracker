@@ -187,6 +187,8 @@ fun SettingsScreen(onBack: () -> Unit, onCategories: () -> Unit, onProjects: () 
                 GroupDivider()
                 NavRow("🔁", stringResource(R.string.settings_rerun_setup), { dialog = "rerun" }, subtitle = stringResource(R.string.settings_rerun_setup_hint))
             }
+
+            AboutSection()
             Spacer(Modifier.height(24.dp))
         }
     }
