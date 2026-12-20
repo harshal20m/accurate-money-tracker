@@ -60,6 +60,11 @@ android {
     }
 
     buildTypes {
+        debug {
+            // Its own package, name and icon colour (src/debug), so it installs next to the signed app.
+            applicationIdSuffix = ".debug"
+            versionNameSuffix = "-debug"
+        }
         release {
             // The upload key when its properties file exists; otherwise the debug key, so the
             // release build still runs on other machines (such builds must never be published).

@@ -68,7 +68,8 @@ The product spec is `theorder.md` and the approved Phase 0 plan is `PLAN.md`. Wo
   - The keystore and properties file stay outside the repo; `.gitignore` also blocks `*.jks`, `*.keystore` and `signing.properties`.
   - Without that file, release builds fall back to the debug key with a Gradle warning. Never publish such a build.
   - Upload key: RSA 4096 PKCS12, alias `upload`, CN "Accurate Money Tracker", valid until 2054. Enrol in Play App Signing so a lost upload key can be reset.
-  - A release build won't install over a debug install (different signature): uninstall first.
+  - Debug builds have their own package (`.debug` suffix, also `.foss.debug`), name ("Test Money Tracker") and orange icon from `src/debug`, so they run next to the signed app with separate data. adb commands for a debug build need the suffixed package; class names don't change.
+  - Debug installs from before 2026-12-20 used the real package with the debug key: a signed build won't install over one until it's uninstalled (back up first).
 
 ## Phase 2 structure
 - The add/edit sheet (`ui/feature/addtx`) is hosted once in `MainScaffold`, driven by `AddTxViewModel.open(AddRequest)`. Screens get `onOpenTx` / `onDuplicateTx` / `onDeleteTx` lambdas; they never host their own sheet.
@@ -131,7 +132,7 @@ The product spec is `theorder.md` and the approved Phase 0 plan is `PLAN.md`. Wo
 - Scheduling: `WorkScheduler.setCloudBackup` (unique periodic `cloud-backup`, UPDATE policy, initial delay of one period, battery not low, UNMETERED or CONNECTED). A failed run stores a `CloudError` name in `cloud_last_error`, which Settings shows.
 - Prefs `cloud_*` are device-only (`NOT_BACKED_UP`).
 - UI: `ui/feature/settings/CloudBackupSection.kt` under Settings → Backup. Consent uses `StartIntentSenderForResult` with the `PendingIntent` from `DriveToken.NeedsConsent`.
-- Drive only works after a Google Cloud project has the Drive API enabled, an OAuth consent screen, and an Android OAuth client for `com.androidwalesir.accuratemoneytracker` with the signing key's SHA-1 (debug and upload key). Without it, authorization fails and Settings shows "Couldn't sign in to Google".
+- Drive only works after a Google Cloud project has the Drive API enabled, an OAuth consent screen, and an Android OAuth client for `com.androidwalesir.accuratemoneytracker` with the upload key's SHA-1 (and the Play signing key's), plus one for `….debug` with the debug key to try it in the test app. Without it, authorization fails and Settings shows "Couldn't sign in to Google".
 - Test tags: `cloud_toggle`, `cloud_error`, `cloud_frequency`, `cloud_wifi`, `cloud_now`, `cloud_restore`, `cloud_backup_item`. The backup password dialog now exposes `backup_password`/`backup_password_again` to UI Automator.
 
 ## Duplicates
