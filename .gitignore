@@ -19,3 +19,5 @@ local.properties
 *.jks
 *.keystore
 signing.properties
+# Screenshots to show Claude: private, never in Git.
+/ss/
