@@ -23,6 +23,7 @@ A calendar-first expense tracker for Android with an AI assistant that runs **on
   money go?" or "can I afford shoes for 3000?". English and Hinglish.
 - **Calendar, budgets, charts and reports**, recurring payments, loans, projects and habits
 - **Split bills with friends:** "dinner 1200 split with Raj and Amit". Only your share counts as spending, and you see who owes you
+- **Reminders behind a bell:** money to get back, bills to pay and budgets running low, each cleared with one tap
 - **Import** of bank statements (CSV, Excel, PDF)
 - **Chat history** you can search, and a choice of who answers: a model on the phone, your own online key, or simple rules
 - **Private:** your data stays on the phone, with app lock and encrypted backups. See [PRIVACY.md](PRIVACY.md)
