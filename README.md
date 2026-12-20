@@ -2,15 +2,33 @@
 
 A calendar-first expense tracker for Android with an AI assistant that runs **on your phone**. Free, no account, no ads, no tracking.
 
+<table>
+<tr>
+<td align="center"><img src="docs/screenshots/calendar.png" width="200" alt="Calendar with the spending of each day, the monthly budget and totals"><br><b>Every day at a glance</b></td>
+<td align="center"><img src="docs/screenshots/ask.png" width="200" alt="Chat: where the money went this month and whether shoes for 3,000 rupees fit the budget"><br><b>Ask about your money</b></td>
+<td align="center"><img src="docs/screenshots/entries.png" width="200" alt="Three entries read from one sentence, ready to check and save"><br><b>Just say what you spent</b></td>
+<td align="center"><img src="docs/screenshots/months.png" width="200" alt="A wheel of months with entries and spending"><br><b>Slide through the months</b></td>
+</tr>
+<tr>
+<td align="center"><img src="docs/screenshots/charts.png" width="200" alt="Ring chart of spending by category"><br><b>See where it goes</b></td>
+<td align="center"><img src="docs/screenshots/budgets.png" width="200" alt="Budgets with how much is left or over"><br><b>Budgets that warn you</b></td>
+<td align="center"><img src="docs/screenshots/accounts.png" width="200" alt="Net worth with bank, cash and credit card"><br><b>All accounts together</b></td>
+<td align="center"><img src="docs/screenshots/dark.png" width="200" alt="The calendar in the dark theme"><br><b>Light and dark</b></td>
+</tr>
+</table>
+
+<sub>The entries in the pictures are made up.</sub>
+
 - **Tell AI:** write "250 geyser repair, 200 pani puri aur 60 sandwich" and check the entries it makes. Ask "where did my
   money go?" or "can I afford shoes for 3000?". English and Hinglish.
 - **Calendar, budgets, charts and reports**, recurring payments, loans, projects and habits
 - **Import** of bank statements (CSV, Excel, PDF)
+- **Chat history** you can search, and a choice of who answers: a model on the phone, your own online key, or simple rules
 - **Private:** your data stays on the phone, with app lock and encrypted backups. See [PRIVACY.md](PRIVACY.md)
 
 ## Install
 
-1. Download the APK whose name contains **github** from this repository's Releases page.
+1. Download **app-github-release.apk** from the [latest release](https://github.com/harshal20m/accurate-money-tracker/releases/latest).
 2. Open it and allow the installation when Android asks.
 3. In the setup, download the AI: *Accurate AI* needs a phone with 8 GB of RAM, *Standard AI* 4 GB.
 
