@@ -1,5 +1,22 @@
 package com.androidwalesir.accuratemoneytracker.ui.feature.accounts
 
+import java.time.format.DateTimeFormatter
+import java.time.YearMonth
+import kotlinx.coroutines.flow.update
+import kotlinx.coroutines.flow.distinctUntilChanged
+import com.androidwalesir.accuratemoneytracker.ui.theme.incomeColor
+import com.androidwalesir.accuratemoneytracker.ui.LocalFormatting
+import com.androidwalesir.accuratemoneytracker.data.db.dao.AccountMonth
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.res.pluralStringResource
+import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.Alignment
+import androidx.compose.material3.CardDefaults
+import androidx.compose.material.icons.filled.KeyboardArrowDown
+import androidx.compose.foundation.layout.Box
+import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -60,7 +77,10 @@ import javax.inject.Inject
 
 data class AccountDetailState(
     val account: AccountWithBalance? = null,
-    val rows: List<TransactionRow> = emptyList(),
+    val months: List<AccountMonth> = emptyList(),
+    /** The entries of the opened months, as far as they are loaded. */
+    val open: Map<Int, List<TransactionRow>> = emptyMap(),
+    val loading: Boolean = true,
     val baseCurrency: CurrencyCode? = null,
 )
 
@@ -72,16 +92,35 @@ class AccountDetailViewModel @Inject constructor(
     prefs: UserPrefsRepository,
 ) : ViewModel() {
     private val id = MutableStateFlow(0L)
-    fun select(accountId: Long) { id.value = accountId }
+    /** How many entries of which month; null = the newest month, until the user opens or closes one. */
+    private val opened = MutableStateFlow<Map<Int, Int>?>(null)
 
+    fun select(accountId: Long) {
+        if (id.value == accountId) return
+        opened.value = null
+        id.value = accountId
+    }
+
+    // Only the opened months are read, a page at a time, so thousands of entries cost no more than a few.
     val state = id.flatMapLatest { aid ->
-        if (aid == 0L) flowOf(AccountDetailState())
-        else combine(
+        if (aid == 0L) return@flatMapLatest flowOf(AccountDetailState())
+        val months = txRepo.observeAccountMonths(aid)
+        val rows = combine(months, opened) { m, o -> (o ?: newest(m)).filterKeys { k -> m.any { it.month == k } } }.distinctUntilChanged().flatMapLatest { want ->
+            if (want.isEmpty()) flowOf(emptyMap())
+            else combine(want.map { (month, limit) -> txRepo.observeAccountMonth(aid, month, limit).map { month to it } }) { it.toMap() }
+        }
+        combine(
             accounts.observeWithBalances(includeArchived = true).map { l -> l.firstOrNull { it.account.id == aid } },
-            txRepo.observeByAccount(aid),
-            prefs.prefs,
-        ) { a, rows, p -> AccountDetailState(a, rows, p.baseCurrency) }
+            months, rows, prefs.prefs,
+        ) { a, m, r, p -> AccountDetailState(a, m, r, loading = false, p.baseCurrency) }
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), AccountDetailState())
+
+    private fun newest(m: List<AccountMonth>): Map<Int, Int> = m.firstOrNull()?.let { mapOf(it.month to PAGE) }.orEmpty()
+
+    fun toggle(month: Int) = opened.update { o -> (o ?: newest(state.value.months)).let { if (month in it) it - month else it + (month to PAGE) } }
+    fun more(month: Int) = opened.update { o -> (o ?: newest(state.value.months)).let { it + (month to (it[month] ?: 0) + PAGE) } }
+
+    companion object { const val PAGE = 30 }
 }
 
 /** Balance and transactions of one account. Used as a full screen on phones and as the detail pane on wide screens. */
@@ -136,16 +175,52 @@ fun AccountDetailScreen(
                     }
                 }
             }
-            if (s.rows.isEmpty()) {
+            if (!s.loading && s.months.isEmpty()) {
                 item { Text(stringResource(R.string.account_no_transactions), modifier = Modifier.padding(16.dp), color = MaterialTheme.colorScheme.onSurfaceVariant) }
             }
-            s.rows.groupBy { it.tx.localDate }.forEach { (day, rows) ->
-                item(key = "d$day") { DateHeader(day) }
-                items(rows, key = { it.tx.id }) { row ->
-                    SwipeableRow(row, s.baseCurrency, onOpenTx, onDuplicateTx, onDeleteTx, perspectiveAccountId = accountId)
+            s.months.forEach { m ->
+                val rows = s.open[m.month]
+                item(key = "m${m.month}") { MonthCard(m, currency, open = rows != null, onClick = { vm.toggle(m.month) }, Modifier.animateItem()) }
+                rows?.groupBy { it.tx.localDate }?.forEach { (day, list) ->
+                    item(key = "d$day") { DateHeader(day) }
+                    items(list, key = { it.tx.id }) { row ->
+                        SwipeableRow(row, s.baseCurrency, onOpenTx, onDuplicateTx, onDeleteTx, perspectiveAccountId = accountId)
+                    }
+                }
+                val left = m.count - (rows?.size ?: m.count)
+                if (left > 0) item(key = "more${m.month}") {
+                    Box(Modifier.fillMaxWidth().padding(8.dp), contentAlignment = Alignment.Center) {
+                        FilledTonalButton(onClick = { vm.more(m.month) }, modifier = Modifier.testTag("account_more")) {
+                            Text(stringResource(R.string.totals_load_more, minOf(AccountDetailViewModel.PAGE, left)))
+                        }
+                    }
                 }
             }
             item { Spacer(Modifier.height(32.dp)) }
+        }
+    }
+}
+
+/** One month of an account in two lines: what came in and went out. A tap opens its entries below. */
+@Composable
+private fun MonthCard(m: AccountMonth, currency: CurrencyCode, open: Boolean, onClick: () -> Unit, modifier: Modifier) {
+    val f = LocalFormatting.current
+    val month = YearMonth.of(m.month / 100, m.month % 100)
+    val turn by animateFloatAsState(if (open) 180f else 0f, label = "arrow")
+    AppCard(
+        onClick, modifier.padding(horizontal = 16.dp, vertical = 4.dp).testTag("account_month_${m.month}"),
+        colors = CardDefaults.cardColors(containerColor = if (open) MaterialTheme.colorScheme.secondaryContainer else MaterialTheme.colorScheme.surfaceContainerLow),
+    ) {
+        Row(Modifier.fillMaxWidth().padding(start = 16.dp, end = 12.dp, top = 12.dp, bottom = 12.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+            Column(Modifier.weight(1f)) {
+                Text(DateTimeFormatter.ofPattern("LLLL yyyy", f.locale).format(month), style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                Text(pluralStringResource(R.plurals.account_month_entries, m.count, m.count), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            }
+            Column(horizontalAlignment = Alignment.End) {
+                if (m.inMinor > 0) Text("+" + f.money.format(Money(m.inMinor, currency)), style = MaterialTheme.typography.labelLarge, color = incomeColor(), maxLines = 1)
+                if (m.outMinor > 0) Text("−" + f.money.format(Money(m.outMinor, currency)), style = MaterialTheme.typography.labelLarge, color = expenseColor(), maxLines = 1)
+            }
+            Icon(Icons.Filled.KeyboardArrowDown, stringResource(if (open) R.string.cd_collapse else R.string.cd_expand), Modifier.graphicsLayer { rotationZ = turn }, tint = MaterialTheme.colorScheme.onSurfaceVariant)
         }
     }
 }

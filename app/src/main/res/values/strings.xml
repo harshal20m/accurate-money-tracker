@@ -244,6 +244,9 @@
 
     <!-- Phase 2: accounts, search, shortcut -->
     <string name="account_balance">Balance</string>
+    <plurals name="account_month_entries"><item quantity="one">%d entry</item><item quantity="other">%d entries</item></plurals>
+    <string name="cd_expand">Show entries</string>
+    <string name="cd_collapse">Hide entries</string>
     <string name="account_no_transactions">No transactions yet.</string>
     <string name="account_select_hint">Select an account to see its transactions.</string>
     <string name="search_hint">Search notes, merchants or #tag</string>

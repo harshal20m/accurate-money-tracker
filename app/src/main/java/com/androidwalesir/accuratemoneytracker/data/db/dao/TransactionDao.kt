@@ -31,6 +31,9 @@ data class DayTotal(
 /** A calendar month's sums; [month] is yyyyMM. */
 data class MonthTotal(val month: Int, val expenseMinor: Long, val incomeMinor: Long, val count: Int)
 
+/** What went into and out of one account in a calendar month (yyyyMM), in its currency, transfers and loans included. */
+data class AccountMonth(val month: Int, val inMinor: Long, val outMinor: Long, val count: Int)
+
 /** A transaction with the names needed to display it. */
 data class TransactionRow(
     @Embedded val tx: TransactionEntity,
@@ -83,8 +86,27 @@ interface TransactionDao {
     @Query("$ROW_SELECT WHERE t.isDeleted = 0 AND t.localDate = :day ORDER BY t.dateTime DESC, t.id DESC")
     fun observeDay(day: Int): Flow<List<TransactionRow>>
 
-    @Query("$ROW_SELECT WHERE t.isDeleted = 0 AND (t.accountId = :accountId OR t.toAccountId = :accountId) ORDER BY t.localDate DESC, t.dateTime DESC, t.id DESC LIMIT :limit")
-    fun observeByAccount(accountId: Long, limit: Int = 500): Flow<List<TransactionRow>>
+    /** Newest month first; the sums add up like the account's balance. */
+    @Query(
+        """
+        SELECT localDate / 100 AS month,
+          SUM(CASE WHEN type = 'INCOME' AND accountId = :accountId THEN amountMinor
+                   WHEN type = 'TRANSFER' AND toAccountId = :accountId THEN COALESCE(toAmountMinor, amountMinor) ELSE 0 END) AS inMinor,
+          SUM(CASE WHEN type != 'INCOME' AND accountId = :accountId THEN amountMinor ELSE 0 END) AS outMinor,
+          COUNT(*) AS count
+        FROM transactions
+        WHERE isDeleted = 0 AND (accountId = :accountId OR toAccountId = :accountId)
+        GROUP BY localDate / 100 ORDER BY month DESC
+        """
+    )
+    fun observeAccountMonths(accountId: Long): Flow<List<AccountMonth>>
+
+    /** The newest [limit] entries of an account in one month (yyyyMM). */
+    @Query(
+        "$ROW_SELECT WHERE t.isDeleted = 0 AND t.localDate BETWEEN :month * 100 AND :month * 100 + 99 AND (t.accountId = :accountId OR t.toAccountId = :accountId) " +
+            "ORDER BY t.localDate DESC, t.dateTime DESC, t.id DESC LIMIT :limit"
+    )
+    fun observeAccountMonth(accountId: Long, month: Int, limit: Int): Flow<List<TransactionRow>>
 
     /** Every live row in a date range, oldest first (for export; no limit). */
     @Query("$ROW_SELECT WHERE t.isDeleted = 0 AND t.localDate BETWEEN :fromDay AND :toDay ORDER BY t.localDate, t.dateTime, t.id")

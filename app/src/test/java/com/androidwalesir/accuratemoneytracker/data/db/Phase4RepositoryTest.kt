@@ -222,6 +222,24 @@ class Phase4RepositoryTest {
         assertEquals(MakeCommands.Need.AMOUNT, (ask("create a budget") as Reply.Ask).need)
     }
 
+    @Test fun anAccountShowsAllItsMonthsAPageAtATime() = runBlocking {
+        val cash = db.accountDao().insert(AccountEntity(name = "Cash", type = AccountType.CASH, currency = "INR", color = 0, icon = "", createdAt = 0, updatedAt = 0))
+        repeat(700) { txRepo.save(tx(100, 20261101 + it % 28)) }
+        txRepo.save(tx(50_000, 20261201, type = TransactionType.INCOME))
+        txRepo.save(tx(7_000, 20261202, type = TransactionType.TRANSFER).copy(toAccountId = cash))
+        txRepo.delete(txRepo.save(tx(999, 20260101)))
+
+        val months = txRepo.observeAccountMonths(bank).first()
+        assertEquals("nothing left out, deleted ones don't count", listOf(202612 to 2, 202611 to 700), months.map { it.month to it.count })
+        assertEquals(listOf(50_000L to 7_000L, 0L to 70_000L), months.map { it.inMinor to it.outMinor })
+        assertEquals("adds up to the balance", balance(), months.sumOf { it.inMinor - it.outMinor })
+        assertEquals("the other side of the transfer", listOf(7_000L to 0L), txRepo.observeAccountMonths(cash).first().map { it.inMinor to it.outMinor })
+
+        val page = txRepo.observeAccountMonth(bank, 202611, 30).first()
+        assertEquals(30, page.size); assertEquals("the newest first", 20261128, page.first().tx.localDate)
+        assertEquals(700, txRepo.observeAccountMonth(bank, 202611, 1_000).first().size)
+    }
+
     @Test fun settledLoansAreGroupedAndCanBeRemoved() = runBlocking {
         lending.saveSplit(tx(40_000, 20261218), emptyList(), dinner, friends("Raj", "Amit"), "Dinner")
         lending.saveSplit(tx(30_000, 20261210), emptyList(), Money(60_000, inr), friends("Raj"), "Cab")
