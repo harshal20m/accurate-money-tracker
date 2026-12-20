@@ -28,6 +28,7 @@ import kotlinx.coroutines.flow.first
 /** A change the user asked for in words, shown to them before it happens. */
 sealed interface PendingChange {
     data class DeleteEntry(val row: TransactionRow) : PendingChange
+    data class DeleteEntries(val rows: List<TransactionRow>) : PendingChange
     data class ChangeEntry(val row: TransactionRow, val amount: Money?, val date: LocalDate?, val category: CategoryEntity?) : PendingChange
     data class SetBudget(val money: Money, val category: CategoryEntity?, val before: Money?) : PendingChange
     data class SetReminder(val on: Boolean, val minuteOfDay: Int) : PendingChange
@@ -70,6 +71,10 @@ class ChatCommandRunner @Inject constructor(
         is PendingChange.DeleteEntry -> {
             transactions.delete(c.row.tx.id)
             suspend { transactions.restore(c.row.tx.id) }
+        }
+        is PendingChange.DeleteEntries -> {
+            c.rows.forEach { transactions.delete(it.tx.id) }
+            suspend { c.rows.forEach { transactions.restore(it.tx.id) } }
         }
         is PendingChange.ChangeEntry -> change(c)
         is PendingChange.SetBudget -> {

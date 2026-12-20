@@ -37,6 +37,19 @@ object DayEntryParser {
         "bucks", "dollars", "i", "my", "me", "by", "via", "using", "with", "from", "of", "in", "bought", "buy", "had", "have", "went", "was", "did", "add", "log", "record", "note", "please", "entry",
     )
 
+    /** "chai 20 samosa 30": words and a number, again and again, without commas. */
+    private fun unpunctuated(piece: String): List<String> {
+        if (!run.matches(piece)) return listOf(piece)
+        val parts = one.findAll(piece).map { it.value }.toList()
+        // "bought 2 shirts 900" counts things: small numbers aren't taken for amounts here.
+        val amounts = parts.map { p -> Regex("""\d[\d,]*""").find(p)!!.value.replace(",", "").toLongOrNull() ?: 0 }
+        return if (amounts.all { it >= 10 }) parts else listOf(piece)
+    }
+
+    private const val ONE = """\s*\p{L}[\p{L}' ]*\s(?:rs\.?\s?|₹\s?)?\d[\d,]*(?:\.\d{1,2})?(?:\s(?:rs|rupees|inr|today|yesterday|cash|card|upi)\b)*"""
+    private val one = Regex(ONE, RegexOption.IGNORE_CASE)
+    private val run = Regex("""(?:$ONE){2,}\s*""", RegexOption.IGNORE_CASE)
+
     fun parse(
         text: String,
         today: LocalDate,
@@ -45,7 +58,7 @@ object DayEntryParser {
         incomeCategoryIds: Set<Long>,
     ): List<Draft> {
         // "coffee120" is coffee 120.
-        val pieces = text.replace(glued, "$1 $2").replace(':', ' ').split(separators).map { it.trim() }.filter { it.isNotEmpty() }
+        val pieces = text.replace(glued, "$1 $2").replace(':', ' ').split(separators).flatMap(::unpunctuated).map { it.trim() }.filter { it.isNotEmpty() }
         // Join number-less pieces onto the previous entry ("lunch 350, paid by card"); leading ones
         // ("Yesterday: coffee 120") go onto the next entry instead.
         val segments = mutableListOf<String>()

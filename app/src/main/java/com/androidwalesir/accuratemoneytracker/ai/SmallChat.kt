@@ -45,11 +45,12 @@ class SmallChat(private val complete: suspend (AiRequest) -> String) {
         return Intent.entries.firstOrNull { it.name == word }
     }
 
-    private suspend fun reply(text: String, history: List<Exchange>): String? {
+    /** Plain talk, with the earlier turns. */
+    suspend fun reply(text: String, history: List<Exchange>, country: String? = null): String? {
         // Trimmed on purpose: the runtime refuses some histories with loose ends.
         val before = history.takeLast(TURNS).map { Exchange(it.said.take(300).trim(), it.reply.take(400).trim()) }.filter { it.said.isNotEmpty() && it.reply.isNotEmpty() }
         val known = text + " " + before.joinToString(" ") { it.said + " " + it.reply }
-        val request = AiRequest(SYSTEM, text.take(600).trim(), NO_SCHEMA, 160, creative = true, conversation = true, history = before)
+        val request = AiRequest(SYSTEM + country?.let { " The user lives in $it." }.orEmpty(), text.take(600).trim(), NO_SCHEMA, 160, creative = true, conversation = true, history = before)
         for (r in listOf(request, request.copy(noRepeat = true))) {
             val said = tidy(ask(r) ?: continue) ?: continue
             if (loops(said) || before.any { it.reply.equals(said, ignoreCase = true) }) continue
@@ -72,7 +73,8 @@ class SmallChat(private val complete: suspend (AiRequest) -> String) {
         private const val TIMEOUT_MS = 60_000L
         private val NO_SCHEMA = JsonObject(emptyMap())
 
-        private const val SYSTEM = "You are a helpful, friendly assistant chatting with the user on their phone. Answer their last message directly and " +
+        private const val SYSTEM = "You are Penny, the friendly money assistant inside an expense tracker app on the user's phone. You help them note and understand their spending; the app itself asks before it changes anything. " +
+            "Chat about anything. Stay kind when they are rude, and ask what they mean when a message makes no sense. Answer their last message directly and " +
             "concretely in one to three short sentences, without lists. Use what they told you earlier in the chat."
 
         private const val FACTS_SYSTEM = "You are the friendly assistant in an expense tracker app. These facts were just looked up in the user's entries and are exact:\n{facts}\n\n" +

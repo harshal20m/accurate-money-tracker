@@ -36,7 +36,7 @@ sealed interface Fact {
     data class Compare(val about: About?, val now: Money, val before: Money, val week: Boolean) : Fact
     data class Grew(val about: About, val by: Money) : Fact
     data class Top(val items: List<Pair<About, Money>>, val total: Money, val period: SmallTalk.Period) : Fact
-    data class Biggest(val rows: List<TransactionRow>, val about: About?, val period: SmallTalk.Period) : Fact
+    data class Biggest(val rows: List<TransactionRow>, val about: About?, val period: SmallTalk.Period?, val smallest: Boolean = false) : Fact
     data class Average(val about: About?, val perMonth: Money, val months: Int) : Fact
     data class LastTime(val row: TransactionRow, val about: About?) : Fact
     data class Never(val about: About) : Fact
@@ -87,7 +87,7 @@ class MoneyFacts @Inject constructor(
         fun money(minor: Long) = Money(minor, base)
         val facts: List<Fact> = when (q.kind) {
             Kind.COMPARE -> compare(q, rows, scope.about, cats, base)
-            Kind.BIGGEST -> biggest(rows, scope.about, q.period ?: SmallTalk.Period.ThisMonth, BIGGEST)
+            Kind.BIGGEST -> biggest(rows, scope.about, q.period ?: SmallTalk.Period.ThisMonth, if (q.many) BIGGEST else 1)
             Kind.MOST -> (q.period ?: SmallTalk.Period.ThisMonth).let { if (q.shops) shops(rows, it, base) else top(rows, it, cats, base) }
             Kind.AVERAGE -> listOfNotNull(average(rows, history, scope.about, base))
             Kind.LAST_TIME -> listOfNotNull(rows.lastOrNull()?.let { Fact.LastTime(it, scope.about) })
@@ -134,7 +134,7 @@ class MoneyFacts @Inject constructor(
         return Scope(About(word)) { has(it, word) }
     }
 
-    private suspend fun range(period: SmallTalk.Period): DateRange {
+    internal suspend fun range(period: SmallTalk.Period): DateRange {
         val p = prefs.prefs.first()
         val today = LocalDate.now(clock)
         val week = Periods.weekContaining(today, p.firstDayOfWeek ?: RegionDefaults.firstDayOfWeekFor(p.region.ifEmpty { "US" }))
@@ -146,6 +146,7 @@ class MoneyFacts @Inject constructor(
             SmallTalk.Period.LastWeek -> DateRange(week.start.minusDays(7), week.start.minusDays(1))
             SmallTalk.Period.ThisMonth -> month
             SmallTalk.Period.LastMonth -> Periods.monthContaining(month.start.minusDays(1), p.monthStartDay)
+            SmallTalk.Period.ThisYear -> DateRange(today.withDayOfYear(1), today)
             is SmallTalk.Period.LastDays -> DateRange(today.minusDays(period.days - 1L), today)
             is SmallTalk.Period.Month -> Periods.namedMonth(period.month, today, p.monthStartDay)
         }
@@ -239,7 +240,7 @@ internal fun Fact.forAi(): String {
         }
         is Fact.Grew -> "${about.name} grew most: ${m(by)} more."
         is Fact.Top -> "Most money went to: " + items.joinToString(", ") { "${it.first.name} ${m(it.second)}" } + "."
-        is Fact.Biggest -> "Biggest expenses${on(about)}: " + rows.joinToString(", ") { "${title(it)} ${m(Money(it.tx.amountMinor, CurrencyCode(it.tx.currency)))} on ${day(DayKey.toDate(it.tx.localDate))}" } + "."
+        is Fact.Biggest -> "${if (smallest) "Smallest" else "Biggest"} ${if (rows.size == 1) "expense" else "expenses"}${on(about)}: " + rows.joinToString(", ") { "${title(it)} ${m(Money(it.tx.amountMinor, CurrencyCode(it.tx.currency)))} on ${day(DayKey.toDate(it.tx.localDate))}" } + "."
         is Fact.Average -> "Average per month${on(about)}: ${m(perMonth)}."
         is Fact.LastTime -> "Last time${on(about)}: ${day(DayKey.toDate(row.tx.localDate))}, ${title(row)}, ${m(Money(row.tx.amountMinor, CurrencyCode(row.tx.currency)))}."
         is Fact.Never -> "No entries about ${about.name}."

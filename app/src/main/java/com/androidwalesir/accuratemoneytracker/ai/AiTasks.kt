@@ -526,7 +526,8 @@ For other actions, for example: {"action": "delete", "which": "last"} or {"actio
     private val MONEY_FIGURE = Regex("(?i)(?:rs\\.?|inr|₹|\\$|€|£)\\s?(\\d[\\d,]*(?:\\.\\d+)?)|\\byou(?:'ve| have)? (?:spent|earned|saved|received|have)\\D{0,20}?(\\d[\\d,]*(?:\\.\\d+)?)")
     private val NOT_IN_CHAT = Regex(
         "(?i)https?:|www\\.|<[a-z/]|\\bi(?:'ve| have| just|'ll)?(?: just| now| already)? (?:saved|added|recorded|logged|deleted|removed|updated|set)\\b|" +
-            "\\b(?:has|have) been (?:saved|added|recorded|logged|deleted|removed|updated|set)\\b|\\byou should (?:buy|sell|invest)\\b"
+            "\\b(?:has|have) been (?:saved|added|recorded|logged|deleted|removed|updated|set)\\b|\\byou should (?:buy|sell|invest)\\b|" +
+            "\\bi(?:'ll| will| can| am going to|'m going to)(?: \\w+)? (?:delete|remove|erase)\\b"
     )
 
     /** At most this many entries from one description. */

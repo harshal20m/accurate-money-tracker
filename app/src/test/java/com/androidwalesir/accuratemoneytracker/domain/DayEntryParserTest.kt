@@ -45,6 +45,15 @@ class DayEntryParserTest {
         assertEquals(3L, d[1].categoryId)
     }
 
+    @Test fun entriesWithoutCommas() {
+        assertEquals(listOf("20", "30"), parse("chai 20 samosa 30").map { it.amount!!.toPlainString() })
+        val d = parse("uber 240 yesterday lunch 350 coffee 60")
+        assertEquals(listOf("240", "350", "60"), d.map { it.amount!!.toPlainString() })
+        assertEquals(listOf(today.minusDays(1), null, null), d.map { it.date })
+        assertEquals("a number of things isn't an amount", 1, parse("bought 2 shirts 900").size)
+        assertEquals(1, parse("paid 300 for pizza").size)
+    }
+
     @Test fun numberGluedToTheWord() {
         val d = parse("had lunch with friends250, coffee120")
         assertEquals(listOf("250", "120"), d.map { it.amount!!.toPlainString() })

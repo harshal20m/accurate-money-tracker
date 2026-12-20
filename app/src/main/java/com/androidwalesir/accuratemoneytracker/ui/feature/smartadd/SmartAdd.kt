@@ -1,5 +1,11 @@
 package com.androidwalesir.accuratemoneytracker.ui.feature.smartadd
 
+import com.androidwalesir.accuratemoneytracker.data.db.entity.TransactionEntity
+import com.androidwalesir.accuratemoneytracker.domain.MoneyMath
+import com.androidwalesir.accuratemoneytracker.ai.ToolRequest
+import com.androidwalesir.accuratemoneytracker.ai.Tool
+import com.androidwalesir.accuratemoneytracker.ai.RequestReader
+import com.androidwalesir.accuratemoneytracker.ai.AiRequest
 import com.androidwalesir.accuratemoneytracker.domain.MoneyQuestions
 import com.androidwalesir.accuratemoneytracker.ai.AiProvider
 import com.androidwalesir.accuratemoneytracker.ui.feature.ai.AiDownloadCard
@@ -194,11 +200,14 @@ sealed interface Reply {
         /** The answer in the words of the model on this phone, checked against the facts. */
         val lead: String? = null,
     ) : Reply
+    /** Nothing is called [word], or there's nothing on it in [period]; [ideas] can be asked about instead. */
+    data class Missing(val word: String, val known: Boolean, val period: SmallTalk.Period?, val ideas: List<About>) : Reply
+    data object Help : Reply
     data class Balances(val totals: List<Money>, val accounts: Int) : Reply
 }
 
 /** Short fixed answers about commands. */
-enum class NoteKind { NOT_FOUND, KEPT, UNDONE, NOTHING_TO_UNDO, NOT_HERE, NO_CATEGORY, TRANSFER, FAILED, NO_ANSWER, NEEDS_AI }
+enum class NoteKind { NOT_FOUND, KEPT, UNDONE, NOTHING_TO_UNDO, NOT_HERE, NO_CATEGORY, TRANSFER, FAILED, NO_ANSWER, NEEDS_AI, TOO_MANY, CHANGE_WHAT }
 
 /** A little push towards today's entries, at most once per visit. */
 sealed interface Nudge {
@@ -213,6 +222,8 @@ data class ChatTurn(
     val question: SmallTalk.Talk.HowMuch? = null,
     /** The same for a question answered with facts. */
     val asked: MoneyQuestions.Question? = null,
+    /** What the message asked the app to do, for "show those" and "and last month?". */
+    val request: ToolRequest? = null,
 )
 
 data class SmartUi(
@@ -260,6 +271,7 @@ class SmartAddViewModel @Inject constructor(
     private val memory: ChatMemory,
     private val local: LiteRtProvider,
     private val money: MoneyFacts,
+    private val tools: MoneyTools,
 ) : ViewModel() {
     private val detectionId = savedState.toRoute<SmartAddRoute>().detectionId
     private var nextKey = (memory.turns.maxOfOrNull { it.id } ?: 0L) + 1
@@ -411,12 +423,24 @@ class SmartAddViewModel @Inject constructor(
         val isTopic = { w: String -> topicOf(listOf(w), names) != null }
         (MoneyQuestions.read(text, isTopic) ?: _ui.value.chat.lastOrNull()?.asked?.let { MoneyQuestions.followUp(text, it) })?.let { return answer(text, it, names) }
         val command = ChatCommands.read(text, LocalDate.now(clock))
+        val small = ai.talker()?.takeIf { it.small }
+        if (small != null) {
+            // Instant and exact without the model; the rest is for it to understand.
+            val clear = command == ChatCommands.Command.Undo || command is ChatCommands.Command.Reminder || command is ChatCommands.Command.SetBudget || command is ChatCommands.Command.Change && command.date != null
+            if (clear) return run(command!!, text, names)
+            if (looksLikeEntries(text, names) && !NOT_AN_ENTRY.containsMatchIn(text)) return readEntries(text, names, sep)
+            return act(small, text, names, sep)
+        }
         // "make it vegetarian" reads like "make it food", but vegetarian is no category: that's talk, not an edit.
         val onlyTalk = aiOn && command is ChatCommands.Command.Change && command.category != null && topicOf(listOf(command.category), names) == null
         if (command != null && !onlyTalk) return run(command, text, names)
         _ui.value.chat.lastOrNull()?.question?.let { SmallTalk.followUp(text, it) }?.let { return say(text, total(it, names), it) }
         when {
-            talk is SmallTalk.Talk.HowMuch -> say(text, total(talk, names), talk)
+            talk is SmallTalk.Talk.HowMuch -> {
+                // "tell me transport cost": the subject isn't always behind "on". Never answer about everything instead.
+                val topic = talk.topic ?: MoneyQuestions.leftover(text).firstOrNull()
+                talk.copy(topic = topic).let { say(text, total(it, names), it) }
+            }
             talk == SmallTalk.Talk.Balance -> say(text, balance())
             talk == null && (!aiOn || looksLikeEntries(text, names)) -> readEntries(text, names, sep)
             // Bought something but no amount: keep the words so only the number has to be added.
@@ -436,21 +460,170 @@ class SmartAddViewModel @Inject constructor(
         return found.isNotEmpty() && (found.any { it.categoryId != null } || SPENT.containsMatchIn(text) || text.trim().split(Regex("\\s+")).size <= 4)
     }
 
-    private fun categories(names: Map<Long, String>) = MoneyFacts.Categories(refs.value.categories, names) { topicOf(listOf(it), names) }
+    // ---- tools for the model on this phone ----
+
+    /**
+     * The model says which of the app's tools a message needs; the app looks things up, and asks before it changes any.
+     * Whatever isn't about the user's money is plain conversation.
+     */
+    private suspend fun act(model: AiProvider, text: String, names: Map<Long, String>, sep: Char) {
+        val complete: suspend (AiRequest) -> String = { withContext(Dispatchers.Default) { model.complete(it) } }
+        val last = _ui.value.chat.lastOrNull()
+        val r = RequestReader(complete).read(text, last?.let { t -> t.request?.let { t.said to it } }) ?: ToolRequest(Tool.CHAT)
+        val cats = categories(names)
+        val shown = last?.let { shownIds(it.reply) }.orEmpty()
+        fun question(kind: MoneyQuestions.Kind) = MoneyQuestions.Question(kind, r.period, listOfNotNull(r.about ?: r.maybe), r.amount, r.about, r.split == ToolRequest.Split.SHOP)
+        when (r.tool) {
+            Tool.CHAT -> {
+                // Only small talk, plus the figures just shown: a "delete" further up would colour every later answer.
+                val history = _ui.value.chat.filter { t -> t.reply is Reply.FromAi || t === last && (t.reply is Reply.Facts || t.reply is Reply.Total || t.reply is Reply.Entries || t.reply is Reply.Balances) }
+                    .map { AiTasks.Exchange(it.said, forAi(it.reply, names, figures = true)) }
+                val said = SmallChat(complete).reply(text, history, prefs.prefs.first().region.ifEmpty { null }?.let { java.util.Locale.Builder().setRegion(it).build().getDisplayCountry(java.util.Locale.ENGLISH) })
+                // Small models write nonsense in Hinglish; about spending, the user's own figures are the better answer.
+                if (said != null && HINGLISH_SPENDING.containsMatchIn(text) && !local.isAccurate()) return answer(text, MoneyQuestions.Question(MoneyQuestions.Kind.OVERVIEW, null, emptyList()), names)
+                say(text, said?.let(Reply::FromAi) ?: Reply.Note(NoteKind.NO_ANSWER))
+            }
+            Tool.HELP -> say(text, Reply.Help)
+            Tool.COMPARE, Tool.ADVICE, Tool.AFFORD -> answer(text, question(MoneyQuestions.Kind.valueOf(r.tool.name)), names, r)
+            Tool.STATUS -> when (r.of) {
+                ToolRequest.Status.ACCOUNTS -> say(text, balance(), request = r)
+                ToolRequest.Status.BILLS -> answer(text, question(MoneyQuestions.Kind.BILLS), names, r)
+                ToolRequest.Status.LOANS -> answer(text, question(MoneyQuestions.Kind.LOANS), names, r)
+                ToolRequest.Status.OVERVIEW -> answer(text, question(MoneyQuestions.Kind.OVERVIEW), names, r)
+                else -> answer(text, question(MoneyQuestions.Kind.BUDGET), names, r)
+            }
+            Tool.TOTAL, Tool.SHOW -> {
+                if (r.those && r.tool == Tool.SHOW && r.about == null && shown.isNotEmpty()) tools.rows(shown).let { return say(text, Reply.Entries(it, it.size, null, null, null), request = r) }
+                when (val f = tools.find(r, cats)) {
+                    is MoneyTools.Found.Unknown -> say(text, Reply.Missing(f.word, false, null, f.ideas), request = r)
+                    is MoneyTools.Found.Rows -> look(text, r, f, names)
+                }
+            }
+            Tool.ADD -> when {
+                r.sample -> sampleEntries(r.entries, names, sep)
+                r.entries.isEmpty() -> say(text, Reply.AskAmount)
+                else -> readEntries(text, names, sep)
+            }
+            Tool.DELETE -> {
+                val bare = r.about == null && r.amount == null && r.period == null && (r.count == null || r.count == 1 && r.those)
+                val named = r.about != null || r.amount != null || r.period != null || r.count != null || r.maybe != null
+                val rows = if (bare && shown.isNotEmpty() && r.maybe == null) tools.rows(shown).let { if (r.every || THEM.containsMatchIn(text)) it else it.take(1) }
+                else when (val f = tools.find(r, cats)) {
+                    is MoneyTools.Found.Unknown -> return say(text, Reply.Missing(f.word, false, null, emptyList()), request = r)
+                    // One unless the user said several: "delete swiggy" is the newest, "delete all swiggy" every one.
+                    is MoneyTools.Found.Rows -> f.rows.take(r.count ?: if (r.every) f.rows.size else 1)
+                }
+                say(text, when {
+                    rows.isEmpty() -> Reply.Note(NoteKind.NOT_FOUND)
+                    rows.size > MAX_DELETE || r.every && !named -> Reply.Note(NoteKind.TOO_MANY)
+                    rows.size == 1 -> Reply.Confirm(PendingChange.DeleteEntry(rows.single()))
+                    else -> Reply.Confirm(PendingChange.DeleteEntries(rows))
+                }, request = r)
+            }
+            Tool.CHANGE -> {
+                val named = r.about != null || r.oldAmount != null || r.maybe != null || r.period != null
+                val row = if (!named && shown.isNotEmpty()) tools.rows(shown).firstOrNull() else when (val f = tools.find(r, cats)) {
+                    is MoneyTools.Found.Unknown -> return say(text, Reply.Missing(f.word, false, null, emptyList()), request = r)
+                    is MoneyTools.Found.Rows -> f.rows.firstOrNull()
+                }
+                val category = r.category?.let { w -> topicOf(w.lowercase().split(Regex("[^\\p{L}]+")), names) }
+                say(text, when {
+                    row == null -> Reply.Note(NoteKind.NOT_FOUND)
+                    row.tx.type == TransactionType.TRANSFER -> Reply.Note(NoteKind.TRANSFER)
+                    r.amount == null && r.category == null -> Reply.Note(NoteKind.CHANGE_WHAT)
+                    r.amount == null && fits(category?.id, row.tx.type) == null -> Reply.Note(NoteKind.NO_CATEGORY)
+                    else -> Reply.Confirm(PendingChange.ChangeEntry(row, r.amount?.let { commands.money(it, CurrencyCode(row.tx.currency)) }, null, category?.takeIf { r.amount == null }))
+                }, request = r)
+            }
+            Tool.BUDGET -> r.amount?.let { run(ChatCommands.Command.SetBudget(it, r.about), text, names) } ?: answer(text, question(MoneyQuestions.Kind.BUDGET), names, r)
+            Tool.REMIND -> run(ChatCommands.read(text, LocalDate.now(clock)) as? ChatCommands.Command.Reminder ?: ChatCommands.Command.Reminder(true, ChatCommands.time(text.lowercase())), text, names)
+        }
+    }
+
+    /** Answers a question with the entries found for it. */
+    private suspend fun look(text: String, asked: ToolRequest, f: MoneyTools.Found.Rows, names: Map<Long, String>) {
+        // With the period that was really used, so "show those" lists exactly these.
+        val r = asked.copy(period = f.period)
+        val base = refs.value.base ?: return say(text, Reply.Note(NoteKind.FAILED))
+        val label = f.subject?.about?.name
+        if (f.rows.isEmpty() && label != null) return say(text, Reply.Missing(r.about ?: label, true, f.period, f.ideas), request = r)
+        if (r.tool == Tool.TOTAL && r.split != null) return answer(text, MoneyQuestions.Question(MoneyQuestions.Kind.MOST, r.period, listOfNotNull(r.about), shops = r.split == ToolRequest.Split.SHOP), names, r)
+        if (r.sort != ToolRequest.Sort.NEWEST && f.rows.isNotEmpty())
+            return show(text, MoneyQuestions.Kind.BIGGEST, listOf(Fact.Biggest(f.rows.take(r.count ?: if (r.every) 3 else 1), f.subject?.about, f.period, r.sort == ToolRequest.Sort.SMALLEST)), null, names, r)
+        val known = f.rows.filter { it.tx.baseAmountMinor != null }
+        val sum = Money(known.sumOf { it.tx.baseAmountMinor ?: 0 }, base)
+        if (r.tool == Tool.TOTAL) {
+            val top = if (f.subject != null) null else topCategory(known.map { it.tx })
+            return say(text, Reply.Total(f.period ?: SmallTalk.Period.ThisMonth, f.income == true, sum, f.rows.size, f.rows.size - known.size, f.subject?.category, top?.first, top?.let { Money(it.second, base) }, f.subject?.word), request = r)
+        }
+        val oneKind = f.rows.map { it.tx.type }.distinct().size == 1 && known.size == f.rows.size && (f.period != null || f.subject != null)
+        say(text, Reply.Entries(f.rows.take(r.count ?: ChatCommands.MAX_SHOWN), f.rows.size, sum.takeIf { oneKind }, f.period, label), request = r)
+    }
+
+    /** The main category with the most spending, as in "where does my money go", or null when there is only one. */
+    private fun topCategory(rows: List<TransactionEntity>): Pair<CategoryEntity, Long>? {
+        val byId = refs.value.categories.associateBy { it.id }
+        val sums = MoneyMath.top(rows) { tx -> tx.categoryId?.let { byId[it]?.parentId ?: it } }
+        return if (sums.size < 2) null else sums.first().let { (id, sum) -> byId[id]?.let { it to sum } }
+    }
+
+    /** The entries an answer showed, which "it" and "those" mean. */
+    private fun shownIds(r: Reply): List<Long> = when (r) {
+        is Reply.Entries -> r.rows.map { it.tx.id }
+        is Reply.Facts -> r.facts.flatMap { f -> when (f) { is Fact.Biggest -> f.rows.map { it.tx.id }; is Fact.LastTime -> listOf(f.row.tx.id); else -> emptyList() } }
+        is Reply.Done -> (r.change as? PendingChange.ChangeEntry)?.let { listOf(it.row.tx.id) }.orEmpty()
+        else -> emptyList()
+    }
+
+    /** Made-up examples the user asked for: ordinary drafts, so nothing is saved before they check and confirm them. */
+    private suspend fun sampleEntries(items: List<ToolRequest.Item>, names: Map<Long, String>, sep: Char) {
+        val r = refs.value
+        val today = LocalDate.now(clock)
+        val use = items.takeIf { it.size >= 2 } ?: SAMPLES
+        val account = r.accounts.firstOrNull { it.id == r.lastAccountId }?.id ?: r.accounts.firstOrNull()?.id
+        val other = r.categories.firstOrNull { it.nameResKey == "other_expense" }?.id
+        val drafts = use.mapIndexed { i, x ->
+            val category = fits(topicOf(x.name.lowercase().split(Regex("[^\\p{L}]+")), names)?.id, TransactionType.EXPENSE) ?: other
+            EntryDraft(nextKey++, TransactionType.EXPENSE, amountText(x.amount, sep), today.minusDays((i % 3).toLong()), false, category, account, false, x.name, x.name)
+        }
+        _ui.update { it.copy(working = false, understood = true, text = "", readBy = AiProviderId.LOCAL, drafts = drafts) }
+    }
+
+    private fun categories(names: Map<Long, String>): MoneyFacts.Categories {
+        val plain = MoneyFacts.Categories(refs.value.categories, names) { topicOf(listOf(it), names) }
+        // Also "vehicle" and "travelling".
+        return MoneyFacts.Categories(refs.value.categories, names) { tools.subject(it, emptyList(), plain, sure = true)?.category }
+    }
 
     /** A question about the user's data: the app looks it up; a strong online model that may see the data adds a comment where one is asked for. */
-    private suspend fun answer(text: String, q: MoneyQuestions.Question, names: Map<Long, String>) {
+    private suspend fun answer(text: String, q: MoneyQuestions.Question, names: Map<Long, String>, request: ToolRequest? = null) {
         val facts = money.answer(q, categories(names))
-        val open = q.kind in setOf(MoneyQuestions.Kind.ADVICE, MoneyQuestions.Kind.OVERVIEW, MoneyQuestions.Kind.AFFORD) && facts.none { it is Fact.Nothing || it is Fact.Never }
+        (facts.singleOrNull() as? Fact.Never)?.let { return say(text, Reply.Missing(it.about.name, false, null, emptyList()), request = request) }
+        show(text, q.kind, facts, q, names, request ?: requestOf(q))
+    }
+
+    /** A question the rules understood, as a request, so the model can follow on from it. */
+    private fun requestOf(q: MoneyQuestions.Question): ToolRequest? = when (q.kind) {
+        MoneyQuestions.Kind.BIGGEST -> ToolRequest(Tool.SHOW, q.on, period = q.period ?: SmallTalk.Period.ThisMonth, sort = ToolRequest.Sort.BIGGEST)
+        MoneyQuestions.Kind.MOST -> ToolRequest(Tool.TOTAL, q.on, period = q.period ?: SmallTalk.Period.ThisMonth, split = if (q.shops) ToolRequest.Split.SHOP else ToolRequest.Split.CATEGORY)
+        MoneyQuestions.Kind.COMPARE, MoneyQuestions.Kind.AVERAGE -> ToolRequest(Tool.COMPARE, q.on, period = q.period ?: SmallTalk.Period.ThisMonth)
+        MoneyQuestions.Kind.LAST_TIME -> ToolRequest(Tool.SHOW, q.on ?: q.words.lastOrNull(), count = 1)
+        MoneyQuestions.Kind.BUDGET -> ToolRequest(Tool.STATUS, of = ToolRequest.Status.BUDGET)
+        else -> null
+    }
+
+    /** Shows facts; the model puts them in its own words where that is checked to agree. */
+    private suspend fun show(text: String, kind: MoneyQuestions.Kind, facts: List<Fact>, q: MoneyQuestions.Question?, names: Map<Long, String>, request: ToolRequest?) {
+        val open = kind in setOf(MoneyQuestions.Kind.ADVICE, MoneyQuestions.Kind.OVERVIEW, MoneyQuestions.Kind.AFFORD) && facts.none { it is Fact.Nothing || it is Fact.Never }
         // The model on this phone answers from the facts; the 0.8B one only the questions it can handle.
         val accurate = local.isAccurate()
-        val lead = if (ai.talker()?.small == true && q.kind in (if (accurate) ACCURATE_KINDS else STANDARD_KINDS) && facts.none { it is Fact.Nothing || it is Fact.Never }) {
+        val lead = if (ai.talker()?.small == true && kind in (if (accurate) ACCURATE_KINDS else STANDARD_KINDS) && facts.none { it is Fact.Nothing || it is Fact.Never }) {
             val given = facts.filter { it !is Fact.Tip && it !is Fact.Loans }.take(if (accurate) 5 else 2)
             SmallChat { withContext(Dispatchers.Default) { local.complete(it) } }.fromFacts(text, given.map { it.forAi() }) { AnswerCheck.agrees(it, text, given) }
         } else null
         val talker = if (open && prefs.prefs.first().ai.cloudSeesData) ai.talker()?.takeUnless { it.small } else null
         val words = talker?.let { (talkTo(it, text, names, facts) as? AiTasks.Answer.Say)?.text }
-        say(text, Reply.Facts(if (words == null) facts else facts.filter { it !is Fact.Tip }.ifEmpty { facts }, words, lead), asked = q)
+        say(text, Reply.Facts(if (words == null) facts else facts.filter { it !is Fact.Tip }.ifEmpty { facts }, words, lead), asked = q, request = request)
     }
 
     /** Asks the user's own online model. It gets figures only when they allowed it. */
@@ -510,6 +683,7 @@ class SmartAddViewModel @Inject constructor(
         SmallTalk.Period.LastWeek -> "last week"
         SmallTalk.Period.ThisMonth -> "this month"
         SmallTalk.Period.LastMonth -> "last month"
+        SmallTalk.Period.ThisYear -> "this year"
         is SmallTalk.Period.LastDays -> "in the last $days days"
         is SmallTalk.Period.Month -> "in " + java.time.Month.of(month).getDisplayName(java.time.format.TextStyle.FULL, java.util.Locale.ENGLISH)
     }
@@ -531,9 +705,9 @@ class SmartAddViewModel @Inject constructor(
         return if (kind == SmallTalk.Kind.OTHER || before >= 1) Reply.Note(NoteKind.NEEDS_AI) else Reply.Said(kind, nextKey.toInt())
     }
 
-    private suspend fun say(text: String, reply: Reply, question: SmallTalk.Talk.HowMuch? = null, keepText: Boolean = false, asked: MoneyQuestions.Question? = null) {
+    private suspend fun say(text: String, reply: Reply, question: SmallTalk.Talk.HowMuch? = null, keepText: Boolean = false, asked: MoneyQuestions.Question? = null, request: ToolRequest? = null) {
         val nudge = if (reply is Reply.Said && reply.kind == SmallTalk.Kind.HELLO && _ui.value.chat.none { it.nudge != null }) nudge() else null
-        val turn = ChatTurn(nextKey++, text, reply, nudge, question, asked)
+        val turn = ChatTurn(nextKey++, text, reply, nudge, question, asked, request)
         _ui.update { it.copy(working = false, text = if (keepText) "$text " else "", drafts = emptyList(), understood = false, chat = (it.chat + turn).takeLast(MAX_TURNS)) }
     }
 
@@ -599,7 +773,7 @@ class SmartAddViewModel @Inject constructor(
         if (undo == null) return@launch answer(Reply.Note(NoteKind.FAILED))
         lastUndo = undo
         scheduler.checkBudgetsSoon()
-        val deleted = change is PendingChange.DeleteEntry
+        val deleted = change is PendingChange.DeleteEntry || change is PendingChange.DeleteEntries
         toasts.show(if (deleted) ToastKind.DELETED else ToastKind.SAVED, if (deleted) R.string.tx_deleted else R.string.toast_updated, onUndo = {
             undo()
             lastUndo = null
@@ -647,6 +821,7 @@ class SmartAddViewModel @Inject constructor(
             SmallTalk.Period.LastWeek -> week.minusDays(7) to week.minusDays(1)
             SmallTalk.Period.ThisMonth -> month.start to today
             SmallTalk.Period.LastMonth -> Periods.monthContaining(month.start.minusDays(1), p.monthStartDay).let { it.start to it.endInclusive }
+            SmallTalk.Period.ThisYear -> today.withDayOfYear(1) to today
             is SmallTalk.Period.LastDays -> today.minusDays(period.days - 1L) to today
             is SmallTalk.Period.Month -> Periods.namedMonth(period.month, today, p.monthStartDay).let { it.start to it.endInclusive }
         }
@@ -657,7 +832,7 @@ class SmartAddViewModel @Inject constructor(
         val base = p.baseCurrency ?: return Reply.Said(SmallTalk.Kind.OTHER, 0)
         val (from, to) = range(q.period)
         val type = if (q.income) TransactionType.INCOME else TransactionType.EXPENSE
-        val category = q.topic?.let { topicOf(it.lowercase().split(Regex("[^\\p{L}]+")), names) }
+        val category = q.topic?.let { tools.subject(it, emptyList(), categories(names))?.category }
         // "how much on biscuits": no category, so look in notes and shop names instead of answering with everything.
         val word = q.topic?.takeIf { category == null }
         val cats = refs.value.categories.associateBy { it.id }
@@ -666,11 +841,10 @@ class SmartAddViewModel @Inject constructor(
             .filter { category == null || it.categoryId == category.id || cats[it.categoryId]?.parentId == category.id }
             .filter { tx -> word == null || listOfNotNull(tx.merchant, tx.note).any { it.contains(word, ignoreCase = true) } }
         val known = rows.filter { it.baseAmountMinor != null }
-        val top = known.groupBy { it.categoryId }.mapValues { (_, l) -> l.sumOf { it.baseAmountMinor ?: 0 } }.maxByOrNull { it.value }
-            ?.takeIf { category == null && word == null && known.map { it.categoryId }.distinct().size > 1 }
+        val top = if (category == null && word == null) topCategory(known) else null
         return Reply.Total(
             q.period, q.income, Money(known.sumOf { it.baseAmountMinor ?: 0 }, base), rows.size, rows.size - known.size,
-            category, top?.key?.let(cats::get), top?.let { Money(it.value, base) }, word,
+            category, top?.first, top?.let { Money(it.second, base) }, word,
         )
     }
 
@@ -692,7 +866,7 @@ class SmartAddViewModel @Inject constructor(
     fun cancel() { job?.cancel(); _ui.update { it.copy(working = false) } }
 
     private fun catItems(names: Map<Long, String>) = refs.value.categories.map { c ->
-        QuickEntryParser.NamedItem(c.id, listOfNotNull(names[c.id], c.name) + (c.nameResKey?.let { CategoryKeywords.byKey[it] } ?: emptyList()))
+        QuickEntryParser.NamedItem(c.id, listOfNotNull(names[c.id], c.name) + (c.nameResKey?.let { CategoryKeywords.byKey[it].orEmpty() + CategoryKeywords.broad[it].orEmpty() } ?: emptyList()))
     }
 
     private fun acctItems() = refs.value.accounts.map { QuickEntryParser.AccountItem(it.id, it.name, it.type) }
@@ -755,6 +929,11 @@ class SmartAddViewModel @Inject constructor(
         val STANDARD_KINDS = setOf(MoneyQuestions.Kind.COMPARE, MoneyQuestions.Kind.BIGGEST, MoneyQuestions.Kind.AFFORD)
         /** Not the loans: who owes whom is easily turned around, and that can't be checked well. */
         val ACCURATE_KINDS = MoneyQuestions.Kind.entries.toSet() - MoneyQuestions.Kind.LOANS
+        const val MAX_DELETE = 20
+        /** Amounts in these belong to a command or a question, not to a new entry. */
+        val NOT_AN_ENTRY = Regex("(?i)\\b(not|limit|budget|afford|delete|del|remove|erase|change|edit|update|correct|make it|it was|can i|should i|show|find|total|how|last|hata\\w*|kar ?do)\\b")
+        val THEM = Regex("(?i)\\b(them|those|these|all|both|unko|inko|sab)\\b")
+        val SAMPLES = listOf("lunch" to 120, "bus" to 30, "tea" to 20).map { (n, a) -> ToolRequest.Item(n, BigDecimal(a)) }
         val HINGLISH_SPENDING = Regex("(?i)\\bkharch\\w*\\b")
 val YES = Regex("(?i)(yes|yeah|yep|yup|ok|okay|sure|do it|confirm|haan?|ha|ji)[.! ]*(please|delete( it)?|change( it)?|do it)?[.!]*")
         val NO = Regex("(?i)(no|nope|nah|don'?t|cancel|stop|keep( it)?|nahi)[.! ]*(thanks?|thank you)?[.!]*")

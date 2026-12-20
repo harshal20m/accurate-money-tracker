@@ -17,6 +17,7 @@ object SmallTalk {
         data object LastWeek : Period
         data object ThisMonth : Period
         data object LastMonth : Period
+        data object ThisYear : Period
         data class LastDays(val days: Int) : Period
         /** "in november": the latest one, 1-12. */
         data class Month(val month: Int) : Period
@@ -74,6 +75,7 @@ object SmallTalk {
         "week" in t -> Period.ThisWeek
         "today" in t || "so far" in t && "month" !in t -> Period.Today
         "month" in t -> Period.ThisMonth
+        Regex("\\b(this year|is saal|year)\\b").containsMatchIn(t) -> Period.ThisYear
         else -> null
     }
 

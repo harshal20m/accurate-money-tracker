@@ -5,6 +5,15 @@ package com.androidwalesir.accuratemoneytracker.domain
  * "lunch 350" or "uber 240" without an AI model. Renamed categories lose their key and these words.
  */
 object CategoryKeywords {
+    /** Other names for a whole category, so "vehicle" means all of Transport even if one entry mentions it. */
+    val broad: Map<String, List<String>> = mapOf(
+        "transport" to listOf("vehicle", "vehicles", "commute", "commuting", "car", "bike", "scooter", "conveyance", "gaadi", "gadi"),
+        "fuel" to listOf("petrol", "diesel"), "taxi" to listOf("cab", "cabs", "taxis"), "public_transport" to listOf("buses", "trains"),
+        "food" to listOf("khana", "khane", "eating", "meals", "eat"), "groceries" to listOf("ration", "sabzi", "grocery"),
+        "health" to listOf("medical", "dawai", "dawa"), "clothing" to listOf("clothes", "kapde"), "bills" to listOf("bill"),
+        "entertainment" to listOf("fun", "masti"), "travel" to listOf("trips", "vacation", "holidays"), "gifts" to listOf("presents"),
+    )
+
     val byKey: Map<String, List<String>> = mapOf(
         "groceries" to listOf("grocery", "groceries", "vegetables", "veggies", "milk", "fruits", "supermarket", "kirana", "bigbasket", "blinkit", "zepto"),
         "restaurants" to listOf("lunch", "dinner", "breakfast", "brunch", "restaurant", "meal", "dosa", "pizza", "burger", "biryani", "thali"),

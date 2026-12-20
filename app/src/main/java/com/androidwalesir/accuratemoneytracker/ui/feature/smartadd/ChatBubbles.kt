@@ -87,6 +87,7 @@ internal fun ChatBubbles(
                         }
                     }
                     (turn.reply as? Reply.Entries)?.rows?.forEach { row -> EntryLine(row) { onOpenTx(row.tx.id) } }
+                    ((turn.reply as? Reply.Confirm)?.change as? PendingChange.DeleteEntries)?.rows?.forEach { row -> EntryLine(row) { onOpenTx(row.tx.id) } }
                     if (last && turn.reply is Reply.Confirm) {
                         val askPermission = rememberNotificationPermission()
                         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -96,7 +97,7 @@ internal fun ChatBubbles(
                                     onDecide(true)
                                 },
                                 modifier = Modifier.testTag("chat_yes"),
-                            ) { Text(stringResource(if (turn.reply.change is PendingChange.DeleteEntry) R.string.action_delete else R.string.chat_yes)) }
+                            ) { Text(stringResource(if (turn.reply.change is PendingChange.DeleteEntry || turn.reply.change is PendingChange.DeleteEntries) R.string.action_delete else R.string.chat_yes)) }
                             TextButton(onClick = { onDecide(false) }, modifier = Modifier.testTag("chat_no")) { Text(stringResource(R.string.chat_no)) }
                         }
                     }
@@ -108,12 +109,20 @@ internal fun ChatBubbles(
             }
         }
         // Suggestions only where the user may not know what to write; in a conversation they get in the way.
-        val unsure = turn.reply is Reply.Said && turn.reply.kind != SmallTalk.Kind.DISTRESS || (turn.reply as? Reply.Note)?.kind == NoteKind.NOT_HERE
+        val unsure = turn.reply is Reply.Said && turn.reply.kind != SmallTalk.Kind.DISTRESS || (turn.reply as? Reply.Note)?.kind in setOf(NoteKind.NOT_HERE, NoteKind.NO_ANSWER) || turn.reply is Reply.Help || turn.reply is Reply.Missing && turn.reply.ideas.isEmpty()
+        // "Nothing on Travel. Did you mean Transport?": one tap asks the same about that.
+        if (last && turn.reply is Reply.Missing && turn.reply.ideas.isNotEmpty()) FlowRow(Modifier.fillMaxWidth().padding(start = 28.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            turn.reply.ideas.forEach { idea ->
+                val ask = stringResource(R.string.chat_ask_about, idea.name) + turn.reply.period?.let { " " + periodText(it) }.orEmpty()
+                SuggestionChip(onClick = { onAsk(ask) }, label = { Text("${idea.icon.orEmpty()} ${idea.name}".trim()) }, modifier = Modifier.testTag("chat_idea"))
+            }
+        }
         if (last && unsure) FlowRow(Modifier.fillMaxWidth().padding(start = 28.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             val example = stringResource(R.string.chat_chip_example)
             SuggestionChip(onClick = { onFill(example) }, label = { Text("✏️ $example") }, modifier = Modifier.testTag("chat_chip_example"))
             listOf(
                 R.string.chat_chip_today to R.string.chat_ask_today, R.string.chat_chip_week to R.string.chat_ask_week, R.string.chat_chip_month to R.string.chat_ask_month,
+                R.string.chat_chip_biggest to R.string.chat_ask_biggest, R.string.chat_chip_where to R.string.chat_ask_where,
                 R.string.chat_chip_compare to R.string.chat_ask_compare, R.string.chat_chip_save to R.string.chat_ask_save,
             ).forEach { (label, question) ->
                 val q = stringResource(question)
@@ -130,6 +139,11 @@ private fun replyText(r: Reply, names: Map<Long, String>): String {
         is Reply.FromAi -> r.text
         is Reply.Facts -> ownWords(r.lead) ?: r.facts.first().let { if (it is Fact.Tip) stringResource(R.string.fact_nothing) else factText(it) }
         Reply.AskAmount -> stringResource(R.string.chat_ask_amount)
+        Reply.Help -> stringArrayResource(R.array.chat_help).first()
+        is Reply.Missing -> {
+            val none = if (!r.known) stringResource(R.string.chat_unknown, r.word) else r.period?.let { stringResource(R.string.chat_none_category, "“${r.word}”", periodText(it)) } ?: stringResource(R.string.fact_never, "“${r.word}”")
+            none + if (r.ideas.isEmpty()) "" else " " + stringResource(R.string.chat_did_you_mean)
+        }
         is Reply.Note -> stringResource(
             when (r.kind) {
                 NoteKind.NOT_FOUND -> R.string.chat_not_found
@@ -142,6 +156,8 @@ private fun replyText(r: Reply, names: Map<Long, String>): String {
                 NoteKind.FAILED -> R.string.chat_failed
                 NoteKind.NO_ANSWER -> R.string.chat_no_answer
                 NoteKind.NEEDS_AI -> R.string.chat_needs_ai
+                NoteKind.TOO_MANY -> R.string.chat_too_many
+                NoteKind.CHANGE_WHAT -> R.string.chat_change_what
             },
         )
         is Reply.Confirm -> changeText(r.change, names, done = false)
@@ -230,7 +246,7 @@ private fun factText(x: Fact): String {
             R.string.fact_top, periodText(x.period),
             x.items.joinToString(", ") { (a, m) -> "${label(a)} ${f.format(m)}" + if (x.total.minor > 0) " (${Math.round(m.minor * 100.0 / x.total.minor)}%)" else "" },
         )
-        is Fact.Biggest -> pluralStringResource(R.plurals.fact_biggest, x.rows.size, periodText(x.period), x.about?.let { " " + stringResource(R.string.fact_on, label(it)) }.orEmpty())
+        is Fact.Biggest -> pluralStringResource(if (x.smallest) R.plurals.fact_smallest else R.plurals.fact_biggest, x.rows.size, x.period?.let { periodText(it) } ?: stringResource(R.string.chat_period_ever), x.about?.let { " " + stringResource(R.string.fact_on, label(it)) }.orEmpty())
         is Fact.Average -> pluralStringResource(R.plurals.fact_average, x.months, f.format(x.perMonth), x.about?.let { " " + stringResource(R.string.fact_on, label(it)) }.orEmpty(), x.months)
         is Fact.LastTime -> x.about?.let { stringResource(R.string.fact_last_about, label(it), dateLabel(DayKey.toDate(x.row.tx.localDate))) } ?: stringResource(R.string.fact_last, dateLabel(DayKey.toDate(x.row.tx.localDate)))
         is Fact.Never -> stringResource(R.string.fact_never, label(x.about))
@@ -267,6 +283,7 @@ private fun changeText(c: PendingChange, names: Map<Long, String>, done: Boolean
     fun label(cat: com.androidwalesir.accuratemoneytracker.data.db.entity.CategoryEntity) = "${cat.icon} ${names[cat.id] ?: cat.name}".trim()
     return when (c) {
         is PendingChange.DeleteEntry -> stringResource(if (done) R.string.chat_deleted else R.string.chat_delete_ask, entryText(c.row))
+        is PendingChange.DeleteEntries -> pluralStringResource(if (done) R.plurals.chat_deleted_many else R.plurals.chat_delete_many, c.rows.size, c.rows.size)
         is PendingChange.ChangeEntry -> {
             val to = c.amount?.let { f.format(it) } ?: c.category?.let { label(it) } ?: c.date?.let { dateLabel(it) }.orEmpty()
             stringResource(if (done) R.string.chat_changed else R.string.chat_change_ask, entryText(c.row), to)
@@ -325,6 +342,7 @@ private fun periodText(p: SmallTalk.Period): String = when (p) {
     SmallTalk.Period.LastWeek -> stringResource(R.string.chat_period_last_week)
     SmallTalk.Period.ThisMonth -> stringResource(R.string.chat_period_month)
     SmallTalk.Period.LastMonth -> stringResource(R.string.chat_period_last_month)
+    SmallTalk.Period.ThisYear -> stringResource(R.string.chat_period_year)
     is SmallTalk.Period.LastDays -> pluralStringResource(R.plurals.chat_period_days, p.days, p.days)
     is SmallTalk.Period.Month -> stringResource(R.string.chat_period_named, java.time.Month.of(p.month).getDisplayName(java.time.format.TextStyle.FULL_STANDALONE, LocalFormatting.current.locale))
 }

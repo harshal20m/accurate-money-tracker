@@ -15,8 +15,8 @@ import java.time.temporal.ChronoUnit
 object MoneyQuestions {
     enum class Kind { COMPARE, BIGGEST, MOST, AVERAGE, LAST_TIME, BUDGET, BILLS, LOANS, AFFORD, ADVICE, OVERVIEW }
 
-    /** [words]: what's left of the question and may name a category, a shop or something in the notes; [on] surely does ("on biscuits"). [shops]: by shop, not by category. */
-    data class Question(val kind: Kind, val period: SmallTalk.Period?, val words: List<String>, val amount: BigDecimal? = null, val on: String? = null, val shops: Boolean = false)
+    /** [words]: what's left of the question and may name a category, a shop or something in the notes; [on] surely does ("on biscuits"). [shops]: by shop, not by category. [many]: several, "my biggest expenses". */
+    data class Question(val kind: Kind, val period: SmallTalk.Period?, val words: List<String>, val amount: BigDecimal? = null, val on: String? = null, val shops: Boolean = false, val many: Boolean = false)
 
     /** [isTopic] says whether a word names a category, so "more on food than last month" counts as a money question. */
     fun read(text: String, isTopic: (String) -> Boolean = { false }): Question? {
@@ -44,8 +44,17 @@ object MoneyQuestions {
         // A number in any other question means it is about something else, or an entry.
         if (kind != Kind.AFFORD && amount != null) return null
         val on = ON.findAll(t).map { it.groupValues[1] }.lastOrNull { it in words }
-        return Question(kind, SmallTalk.periodOrNull(t), words, amount, on, SHOPS.containsMatchIn(t))
+        return Question(kind, SmallTalk.periodOrNull(t), words, amount, on, SHOPS.containsMatchIn(t), MANY.containsMatchIn(t))
     }
+
+    /** What's left of a message without grammar, question and money words: it may name something. */
+    fun leftover(text: String): List<String> = text.lowercase().split(Regex("[^\\p{L}]+")).filter { it.length >= 3 && it !in STOP && it !in MORE_STOP }
+
+    private val MORE_STOP = setOf(
+        "exact", "those", "these", "them", "same", "list", "recent", "latest", "transaction", "transactions", "expensive", "cheapest", "smallest", "lowest", "total", "amount", "only",
+        "want", "see", "view", "please", "pls", "bro", "bhai", "yaar", "gimme", "app", "not", "but", "also", "over", "spends", "cut", "bata", "batao", "dikha", "dikhao", "karta", "karti", "udaya", "gaya", "gayi",
+        "delete", "del", "remove", "erase", "hata", "hatao", "change", "wala", "wali", "wale", "kar", "rupees", "monthly", "weekly", "daily", "saal", "its", "where", "some", "any", "per", "val",
+    )
 
     /** "What about food?", "and this week?" after an answered question. */
     fun followUp(text: String, before: Question): Question? {
@@ -64,6 +73,7 @@ object MoneyQuestions {
     private val BUDGET_STATE = Regex("\\b(left|remaining|over|within|status|doing|much|cross\\w*|exceed\\w*|track|tight|what'?s|what is|bach\\w*|kitn\\w*|worry)\\b")
     private val MAKE_BUDGET = Regex("\\b(make|create|plan|start|should (my|a|the))\\b")
     private val COMPARE = Regex("\\b(than|compare[ds]?|comparison|versus|vs|more or less)\\b|\\bse (zyada|jyada|kam)\\b")
+    private val MANY = Regex("\\b(expenses|purchases|things|payments|entries|transactions|stuff|top|kharche)\\b")
     private val TREND = Regex("\\b(gone|going|went|go) (up|down)\\b|\\b(increased|decreased|risen|dropped)\\b|\\bis (mahine|hafte) (zyada|jyada|kam)\\b")
     private val SHOPS = Regex("\\b(which|what|kis|kaunsi?) (shops?|stores?|merchants?|dukaa?n)\\b")
     private val COSTLY_THINGS = Regex("\\b(costliest|priciest|most expensive) (stuff|things?|items?|buys?)\\b")
