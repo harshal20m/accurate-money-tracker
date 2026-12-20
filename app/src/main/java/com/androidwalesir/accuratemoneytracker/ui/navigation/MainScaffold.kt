@@ -1,5 +1,6 @@
 package com.androidwalesir.accuratemoneytracker.ui.navigation
 
+import com.androidwalesir.accuratemoneytracker.data.db.entity.TransactionType
 import com.androidwalesir.accuratemoneytracker.ui.feature.settings.AboutScreen
 import com.androidwalesir.accuratemoneytracker.ui.tour.tourTarget
 import com.androidwalesir.accuratemoneytracker.ui.tour.TourTarget
@@ -174,7 +175,8 @@ fun MainScaffold(prefs: UserPrefs, launch: LaunchEvent? = null) {
         val e = launch ?: return@LaunchedEffect
         when (e.action) {
             MainActivity.ACTION_TELL_AI -> { goTop(CalendarRoute); nav.navigate(SmartAddRoute()) { launchSingleTop = true } }
-            MainActivity.ACTION_ADD_EXPENSE -> addVm.open(AddRequest())
+            MainActivity.ACTION_ADD -> addVm.open(AddRequest())
+            MainActivity.ACTION_ADD_EXPENSE -> addVm.open(AddRequest(type = TransactionType.EXPENSE))
             MainActivity.ACTION_ADD_FROM_RULE -> addVm.open(AddRequest(ruleId = e.ruleId, date = e.date.takeIf { it > 0 }?.let(DayKey::toDate)))
             MainActivity.ACTION_OPEN_BUDGETS, MainActivity.ACTION_OPEN_REPORTS -> {
                 insightsTab = if (e.action == MainActivity.ACTION_OPEN_BUDGETS) InsightsTab.BUDGETS else InsightsTab.REPORTS
@@ -400,7 +402,7 @@ fun MainScaffold(prefs: UserPrefs, launch: LaunchEvent? = null) {
                             onEdit = { nav.navigate(ProjectEditRoute(it)) },
                             onOpenProject = { nav.navigate(ProjectDetailRoute(it)) },
                             onOpenTx = openTx,
-                            onAddTx = { addVm.open(AddRequest(projectId = id)) },
+                            onAddTx = { addVm.open(AddRequest(projectId = id, type = TransactionType.EXPENSE)) },
                         )
                     }
                     composable<LendingRoute> {

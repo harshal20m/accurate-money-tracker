@@ -34,7 +34,7 @@ data class AddDraft(
 
     /** The draft, opened again for [req]: a newly tapped day, account, type or project wins over the old one. */
     fun toForm(req: AddRequest, day: LocalDate): AddTxForm {
-        val newType = if (req.type != TransactionType.EXPENSE) req.type else type
+        val newType = req.type ?: type
         return AddTxForm(
             visible = true, ready = true, plainNew = true, restored = true, openedFor = day,
             type = newType, expr = expr, accountId = req.accountId ?: accountId, toAccountId = toAccountId,

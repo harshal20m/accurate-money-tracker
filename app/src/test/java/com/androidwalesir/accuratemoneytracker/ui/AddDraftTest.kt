@@ -36,6 +36,21 @@ class AddDraftTest {
         assertNull("an expense category doesn't fit income", income.categoryId)
     }
 
+    @Test fun theAddButtonStartsWithTheLastType() {
+        val plain = AddRequest()
+        assertEquals("first time", TransactionType.EXPENSE, plain.startType(null, 2))
+        assertEquals(TransactionType.INCOME, plain.startType(TransactionType.INCOME, 1))
+        assertEquals(TransactionType.TRANSFER, plain.startType(TransactionType.TRANSFER, 2))
+        assertEquals("a transfer needs two accounts", TransactionType.EXPENSE, plain.startType(TransactionType.TRANSFER, 1))
+        assertEquals("a button that names the type wins", TransactionType.EXPENSE, AddRequest(type = TransactionType.EXPENSE).startType(TransactionType.INCOME, 2))
+    }
+
+    @Test fun aDraftKeepsItsTypeUnlessTheButtonNamesOne() {
+        val d = AddDraft.of(form.copy(type = TransactionType.INCOME))!!
+        assertEquals(TransactionType.INCOME, d.toForm(AddRequest(), today).type)
+        assertEquals(TransactionType.EXPENSE, d.toForm(AddRequest(type = TransactionType.EXPENSE), today).type)
+    }
+
     @Test fun defaultsAloneOrEditsAreNoDraft() {
         assertNull(AddDraft.of(form.copy(expr = "", note = "")))
         assertNull(AddDraft.of(form.copy(plainNew = false)))

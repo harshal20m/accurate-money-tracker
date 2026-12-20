@@ -67,7 +67,8 @@ import javax.inject.Inject
 data class AddRequest(
     val txId: Long = 0,
     val date: LocalDate? = null,
-    val type: TransactionType = TransactionType.EXPENSE,
+    /** Null for a plain Add button: the type of the last entry made there. */
+    val type: TransactionType? = null,
     val accountId: Long? = null,
     /** Copy this transaction into a new one dated today. */
     val duplicateOf: Long = 0,
@@ -77,7 +78,11 @@ data class AddRequest(
     val projectId: Long = 0,
     /** Review a transaction found in a bank SMS or notification. */
     val detectionId: Long = 0,
-)
+) {
+    /** The type a new entry starts with. A transfer needs two accounts, so with one it starts as an expense. */
+    fun startType(last: TransactionType?, accounts: Int): TransactionType =
+        type ?: last?.takeIf { it != TransactionType.TRANSFER || accounts > 1 } ?: TransactionType.EXPENSE
+}
 
 data class AddTxForm(
     val visible: Boolean = false,
@@ -295,10 +300,11 @@ class AddTxViewModel @Inject constructor(
             } else {
                 val draft = saved.get<String>(DRAFT)?.let(AddDraft::fromJson)
                     ?.let { d -> if (accounts.any { it.id == d.accountId }) d else d.copy(accountId = defaultAccount) }
+                val type = req.startType(p.lastType, accounts.size)
                 draft?.toForm(req, day) ?: AddTxForm(
-                    visible = true, ready = true, type = req.type, accountId = defaultAccount,
+                    visible = true, ready = true, type = type, accountId = defaultAccount,
                     date = day, projectId = autoProject, plainNew = true, openedFor = day,
-                    categoryId = lastCategory(req.type), categoryPreset = true,
+                    categoryId = lastCategory(type), categoryPreset = true,
                     paymentMode = p.lastPaymentMode?.takeIf { it in RegionDefaults.paymentModesFor(p.region) },
                 )
             }
@@ -465,6 +471,7 @@ class AddTxViewModel @Inject constructor(
                     val savedId = txRepo.save(entity, f.tagsText.split(','))
                     f.detectionId?.let { detections.markAccepted(it, savedId) }
                     prefs.setLastUsedAccount(f.accountId)
+                    if (f.plainNew) prefs.setLastType(f.type)
                     if (f.plainNew && f.type != TransactionType.TRANSFER) prefs.setLastChoices(f.type == TransactionType.INCOME, f.categoryId, f.paymentMode)
                     entity.lendBorrowId?.let { lending.syncStatus(it) }
                     scheduler.checkBudgetsSoon()

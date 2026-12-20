@@ -154,7 +154,7 @@ object Widgets {
 }
 
 private fun addIntent(context: Context) =
-    Intent(context, MainActivity::class.java).setAction(MainActivity.ACTION_ADD_EXPENSE)
+    Intent(context, MainActivity::class.java).setAction(MainActivity.ACTION_ADD)
         .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP)
 
 private fun openIntent(context: Context) =

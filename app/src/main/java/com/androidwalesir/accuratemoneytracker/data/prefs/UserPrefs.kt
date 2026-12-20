@@ -1,5 +1,6 @@
 package com.androidwalesir.accuratemoneytracker.data.prefs
 
+import com.androidwalesir.accuratemoneytracker.data.db.entity.TransactionType
 import com.androidwalesir.accuratemoneytracker.BuildConfig
 import androidx.datastore.core.DataStore
 import androidx.datastore.preferences.core.Preferences
@@ -62,6 +63,7 @@ data class UserPrefs(
     val setupCompleted: Set<SetupItem> = emptySet(),
     val lastUsedAccountId: Long? = null,
     /** The choices of the last entry made in the add sheet, preselected for the next one. */
+    val lastType: TransactionType? = null,
     val lastExpenseCategoryId: Long? = null,
     val lastIncomeCategoryId: Long? = null,
     val lastPaymentMode: String? = null,
@@ -140,6 +142,7 @@ class UserPrefsRepository @Inject constructor(private val store: DataStore<Prefe
             setupCompleted = p[SETUP_COMPLETED].orEmpty()
                 .mapNotNull { runCatching { SetupItem.valueOf(it) }.getOrNull() }.toSet(),
             lastUsedAccountId = p[LAST_ACCOUNT],
+            lastType = p[LAST_TYPE]?.let { t -> TransactionType.entries.firstOrNull { it.name == t } },
             lastExpenseCategoryId = p[LAST_EXPENSE_CATEGORY],
             lastIncomeCategoryId = p[LAST_INCOME_CATEGORY],
             lastPaymentMode = p[LAST_PAYMENT_MODE],
@@ -198,6 +201,7 @@ class UserPrefsRepository @Inject constructor(private val store: DataStore<Prefe
         it[SETUP_COMPLETED] = it[SETUP_COMPLETED].orEmpty() + item.name
     }
     suspend fun setLastUsedAccount(id: Long) = store.edit { it[LAST_ACCOUNT] = id }
+    suspend fun setLastType(type: TransactionType) = store.edit { it[LAST_TYPE] = type.name }
     suspend fun setLastChoices(income: Boolean, categoryId: Long?, paymentMode: String?) = store.edit {
         if (categoryId != null) it[if (income) LAST_INCOME_CATEGORY else LAST_EXPENSE_CATEGORY] = categoryId
         if (paymentMode != null) it[LAST_PAYMENT_MODE] = paymentMode else it.remove(LAST_PAYMENT_MODE)
@@ -316,6 +320,7 @@ class UserPrefsRepository @Inject constructor(private val store: DataStore<Prefe
         private val DYNAMIC_COLOR = booleanPreferencesKey("dynamic_color")
         private val CHECKLIST_DISMISSED = booleanPreferencesKey("setup_checklist_dismissed")
         private val SETUP_COMPLETED = stringSetPreferencesKey("setup_completed")
+        private val LAST_TYPE = stringPreferencesKey("last_type")
         private val LAST_EXPENSE_CATEGORY = longPreferencesKey("last_expense_category")
         private val LAST_INCOME_CATEGORY = longPreferencesKey("last_income_category")
         private val LAST_PAYMENT_MODE = stringPreferencesKey("last_payment_mode")
