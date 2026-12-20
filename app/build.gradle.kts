@@ -31,8 +31,8 @@ android {
         applicationId = "com.androidwalesir.accuratemoneytracker"
         minSdk = 29
         targetSdk = 37
-        versionCode = 8
-        versionName = "0.2.6"
+        versionCode = 9
+        versionName = "0.2.7"
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
         // Each UI test starts from a clean install (Hilt singletons hold DataStore/Room in memory).
         testInstrumentationRunnerArguments["clearPackageData"] = "true"
