@@ -127,6 +127,7 @@ The product spec is `theorder.md` and the approved Phase 0 plan is `PLAN.md`. Wo
 - Integrations: import mapping + merchant/category suggestions (chunks of 8, progress, cancel), detection fallback only for `NO_AMOUNT`/`NO_DIRECTION` and on-device only (`OnDeviceMessageAi`, 8 s), quick-entry fallback fills only what the rules missed, Reports summary card (rules text, "Write with AI" from aggregates only).
 - UI: `ui/feature/importer/Import.kt` (More → Import statement), `ui/feature/ai/AiSettings.kt` (Settings → AI assistant; checklist `AI_ASSISTANT`). AI prefs are device-only (`NOT_BACKED_UP`).
 - R8: `app/proguard-rules.pro` has `-dontwarn com.gemalto.jp2.JP2Decoder` for PdfBox.
+- R8: LiteRT-LM's native code looks classes and getters up by name and ships no keep rules, so ours keeps `com.google.ai.edge.litertlm.**`. 0.2.0 lacked it and crashed on every message, only in release builds: after changing the AI runtime or R8, send a message in a *release* build with a model.
 - Test tags: `more_import`, `import_pick`, `import_password`, `import_column`, `import_mapping_next`, `import_row`, `import_confirm`, `import_undo`, `import_undo_now`, `import_ai`, `import_batch`, `import_done`, `import_reconciliation`, `setting_ai`, `ai_local`, `ai_model_<id>`, `ai_download_<id>`, `ai_test_<provider>`, `ai_key`, `ai_cloud_save`, `ai_cloud_accept`, `ai_cloud`, `ai_messages`, `report_summary`, `report_ai_summary`.
 
 ## Phase 7 structure
