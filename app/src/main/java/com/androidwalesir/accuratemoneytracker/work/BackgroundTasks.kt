@@ -1,5 +1,7 @@
 package com.androidwalesir.accuratemoneytracker.work
 
+import com.androidwalesir.accuratemoneytracker.domain.LoanReminders
+import com.androidwalesir.accuratemoneytracker.domain.Notices
 import android.content.Context
 import android.content.res.Configuration
 import androidx.appcompat.app.AppCompatDelegate
@@ -62,7 +64,10 @@ class BackgroundTasks @Inject constructor(
         val p = prefs.prefs.first()
         val base = p.baseCurrency ?: return
         if (!p.onboardingDone) return
-        postReminders(recurring.processDue(base), p)
+        val bills = recurring.processDue(base)
+        // They stay behind the bell until they're entered.
+        prefs.addRemindedBills(bills.map { "${it.rule.id}:${DayKey.of(it.date)}" }.toSet(), DayKey.of(LocalDate.now(clock).minusDays(Notices.BILL_DAYS)))
+        postReminders(bills, p)
         checkBudgets()
         if (p.reportSummaryEnabled) sendSummaries(p, base)
         lending.syncAll()
@@ -71,30 +76,27 @@ class BackgroundTasks @Inject constructor(
         com.androidwalesir.accuratemoneytracker.widget.Widgets.updateAll(app)
     }
 
-    /** One reminder per loan and due date, on the due day (or the first run after it). */
-    private suspend fun remindLoans(p: UserPrefs) {
-        val due = lending.due(LocalDate.now(clock))
-        val sent = prefs.sentLoanReminders().toMutableSet()
-        val fresh = due.filter { "${it.loan.id}:${it.loan.dueDate}" !in sent }
-        if (fresh.isEmpty()) return
+    /** One reminder per person when something of theirs comes due, and again every few days while it's open (the user's choice). */
+    suspend fun remindLoans(p: UserPrefs) {
+        val today = LocalDate.now(clock)
+        val rows = lending.observeLoans().first()
+        val due = rows.mapNotNull { r -> LoanReminders.step(r, today, p.loanDays).takeIf { it > 0 }?.let { r.loan.id to LoanReminders.key(r, it) } }.toMap()
+        val sent = prefs.sentLoanReminders()
         val ctx = localized()
         val f = formatter(ctx, p)
-        for (row in fresh) {
-            val left = f.format(Money(com.androidwalesir.accuratemoneytracker.domain.LoanMath.outstanding(row), CurrencyCode(row.loan.currency)))
-            val title = ctx.getString(
-                if (row.loan.direction == com.androidwalesir.accuratemoneytracker.data.db.entity.LendDirection.LENT) R.string.notif_loan_lent
-                else R.string.notif_loan_borrowed,
-                row.personName, left,
-            )
-            Notifications.post(
-                ctx, Notifications.loanId(row.loan.id), Notifications.CH_LENDING, title, ctx.getString(R.string.notif_loan_text),
-                Notifications.openApp(ctx, MainActivity.ACTION_OPEN_LENDING, Notifications.loanId(row.loan.id)),
-            )
-            sent += "${row.loan.id}:${row.loan.dueDate}"
+        for (n in Notices.loans(rows, today, p.loanDays)) {
+            val fresh = n.open.loans.filter { r -> due[r.loan.id]?.let { it !in sent } == true }
+            if (fresh.isEmpty() || n.open.net == 0L) continue
+            val left = f.format(Money(kotlin.math.abs(n.open.net), CurrencyCode(n.open.currency)))
+            val title = ctx.getString(if (n.open.net > 0) R.string.notif_loan_lent else R.string.notif_loan_borrowed, n.open.name, left)
+            val text = if (fresh.any { it.loan.dueDate != null }) ctx.getString(R.string.notif_loan_text)
+            else ctx.resources.getQuantityString(if (n.open.net > 0) R.plurals.notif_loan_still else R.plurals.notif_loan_still_you, n.days.toInt(), n.days.toInt())
+            // One per person: a newer reminder replaces the older one.
+            val id = Notifications.loanId(n.open.loans.minOf { it.loan.id })
+            Notifications.post(ctx, id, Notifications.CH_LENDING, title, text, Notifications.openApp(ctx, MainActivity.ACTION_OPEN_LENDING, id))
         }
-        // Keep only keys of loans still outstanding.
-        val open = due.map { "${it.loan.id}:${it.loan.dueDate}" }.toSet()
-        prefs.setSentLoanReminders(sent.filter { it in open }.toSet())
+        // Only the keys of what is still open.
+        prefs.setSentLoanReminders(due.values.toSet())
     }
 
     /** Evening nudge for habits at risk today: not logged yet, close to a limit, or a check-in due. */

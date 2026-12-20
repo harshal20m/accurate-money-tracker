@@ -47,6 +47,8 @@ data class TransactionRow(
     val personName: String? = null,
 )
 
+data class RuleDay(val id: Long, val day: Int)
+
 @Dao
 interface TransactionDao {
 
@@ -131,6 +133,10 @@ interface TransactionDao {
         """
     )
     fun observeRecentCategoryIds(type: TransactionType, limit: Int = 12): Flow<List<Long>>
+
+    /** When each recurring rule was last entered, to know which bills are still open. */
+    @Query("SELECT recurringRuleId AS id, MAX(localDate) AS day FROM transactions WHERE recurringRuleId IS NOT NULL AND isDeleted = 0 GROUP BY recurringRuleId")
+    fun observeLastByRule(): Flow<List<RuleDay>>
 
     /** Guards against creating the same recurring occurrence twice. */
     @Query("SELECT COUNT(*) FROM transactions WHERE recurringRuleId = :ruleId AND localDate = :day AND isDeleted = 0")

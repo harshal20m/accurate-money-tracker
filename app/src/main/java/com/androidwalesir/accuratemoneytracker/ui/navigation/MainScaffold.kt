@@ -1,5 +1,7 @@
 package com.androidwalesir.accuratemoneytracker.ui.navigation
 
+import com.androidwalesir.accuratemoneytracker.ui.feature.home.NoticesViewModel
+import com.androidwalesir.accuratemoneytracker.domain.Notice
 import com.androidwalesir.accuratemoneytracker.ui.feature.lending.LendingBadgeViewModel
 import com.androidwalesir.accuratemoneytracker.data.db.entity.TransactionType
 import com.androidwalesir.accuratemoneytracker.ui.feature.settings.AboutScreen
@@ -173,6 +175,11 @@ fun MainScaffold(prefs: UserPrefs, launch: LaunchEvent? = null) {
     val projectsTab = refs.projects.isNotEmpty()
     val tabs = topLevels(projectsTab)
     val reviewCount by hiltViewModel<ReviewCountViewModel>().count.collectAsStateWithLifecycle()
+    val notices by hiltViewModel<NoticesViewModel>().notices.collectAsStateWithLifecycle()
+    // What waits in one of More's own screens.
+    val moreBills = notices.count { it is Notice.Bill }
+    val moreHabits = notices.filterIsInstance<Notice.Habits>().sumOf { it.names.size }
+    val moreDot = moreBills > 0 || moreHabits > 0 || notices.any { it is Notice.Loan }
     var insightsTab by rememberSaveable { mutableStateOf(InsightsTab.CHARTS) }
     val requestNotifications = rememberNotificationPermission()
     LaunchedEffect(launch?.seq) {
@@ -244,6 +251,8 @@ fun MainScaffold(prefs: UserPrefs, launch: LaunchEvent? = null) {
                             icon = {
                                 if (t.route == MoreRoute && reviewCount > 0) {
                                     BadgedBox(badge = { Badge { Text(reviewCount.toString()) } }) { Icon(t.icon(), contentDescription = null) }
+                                } else if (t.route == MoreRoute && moreDot) {
+                                    BadgedBox(badge = { Badge() }) { Icon(t.icon(), contentDescription = stringResource(R.string.notice_waiting)) }
                                 } else Icon(t.icon(), contentDescription = null)
                             },
                             label = { Text(stringResource(t.label)) },
@@ -279,6 +288,15 @@ fun MainScaffold(prefs: UserPrefs, launch: LaunchEvent? = null) {
                             reviewCount = reviewCount,
                             onOpenReview = { goTop(MoreRoute); nav.navigate(ReviewRoute) },
                             onTellAi = { nav.navigate(SmartAddRoute()) },
+                            onOpenNotice = { n ->
+                                when (n) {
+                                    is Notice.Loan -> { goTop(MoreRoute); nav.navigate(LendingRoute) }
+                                    is Notice.Bill -> addVm.open(AddRequest(ruleId = n.rule.id, date = minOf(n.date, java.time.LocalDate.now())))
+                                    is Notice.Budget -> { insightsTab = InsightsTab.BUDGETS; goTop(InsightsRoute) }
+                                    is Notice.Review -> { goTop(MoreRoute); nav.navigate(ReviewRoute) }
+                                    is Notice.Habits -> { goTop(MoreRoute); nav.navigate(HabitsRoute) }
+                                }
+                            },
                         )
                     }
                     composable<AccountsRoute> {
@@ -356,6 +374,7 @@ fun MainScaffold(prefs: UserPrefs, launch: LaunchEvent? = null) {
                             onImport = { nav.navigate(ImportRoute) },
                             reviewCount = reviewCount,
                             lending = lendingBadge,
+                            bills = moreBills, habits = moreHabits,
                         )
                     }
                     composable<ReviewRoute> {
@@ -460,7 +479,7 @@ fun MainScaffold(prefs: UserPrefs, launch: LaunchEvent? = null) {
             ) {
                 FloatingNavBar(
                     items = tabs.map { t ->
-                        NavPillItem(stringResource(t.label), t.icon(), if (t.route == MoreRoute) reviewCount else 0) { goTop(t.route) }
+                        NavPillItem(stringResource(t.label), t.icon(), if (t.route == MoreRoute) reviewCount else 0, dot = t.route == MoreRoute && moreDot) { goTop(t.route) }
                     },
                     selected = tabs.indexOfFirst { dest?.hasRoute(it.cls) == true },
                     modifier = Modifier.navigationBarsPadding().tourTarget(TourTarget.NAV),

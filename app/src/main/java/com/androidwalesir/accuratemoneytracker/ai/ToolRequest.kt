@@ -1,5 +1,6 @@
 package com.androidwalesir.accuratemoneytracker.ai
 
+import com.androidwalesir.accuratemoneytracker.domain.MakeCommands
 import com.androidwalesir.accuratemoneytracker.ai.AiTasks.Exchange
 import com.androidwalesir.accuratemoneytracker.domain.MoneyQuestions
 import com.androidwalesir.accuratemoneytracker.domain.SmallTalk
@@ -15,7 +16,11 @@ import kotlinx.serialization.json.JsonPrimitive
 enum class Tool(val id: String, val changes: Boolean = false) {
     SHOW("show"), TOTAL("total"), COMPARE("compare"), STATUS("status"), AFFORD("afford"), ADVICE("advice"),
     ADD("add", true), DELETE("delete", true), CHANGE("change", true), BUDGET("budget", true), REMIND("remind", true),
-    HELP("help"), CHAT("chat"),
+    LEND("lend", true), BORROW("borrow", true), SETTLE("settle", true), REPEAT("repeat", true), HABIT("habit", true), CATEGORY("category", true), PROJECT("project", true),
+    HELP("help"), CHAT("chat");
+
+    /** Sets something up: [MakeCommands] reads the details from the user's words. */
+    val makes: MakeCommands.Kind? get() = MakeCommands.Kind.entries.firstOrNull { it.name == name }
 }
 
 /** One request to the app's tools, as the model wrote it and [RequestRepair] corrected it. */
@@ -121,8 +126,10 @@ class RequestReader(private val complete: suspend (AiRequest) -> String) {
 
         private const val SYSTEM = "You turn messages to an expense tracker app into one JSON request. People write short, with mistakes, or in Hinglish.\n" +
             "do: total (how much), show (list entries), compare (more or less than before), status (of: budget, accounts, bills, loans, overview), " +
-            "afford, advice, add, delete, change, budget, remind, help, chat (not about their money).\n" +
-            "about: the thing, shop or category they mean. when: today, yesterday, this_week, last_week, this_month, last_month, all, or a month. " +
+            "afford, advice, add, delete, change, budget, remind, help, chat (not about their money), " +
+            "lend (they gave someone money that comes back), borrow (they got money to give back), settle (a loan was paid back), repeat (a payment every week or month), " +
+            "habit, category (a new one), project (or trip).\n" +
+            "about: the thing, shop, person or category they mean. when: today, yesterday, this_week, last_week, this_month, last_month, all, or a month. " +
             "Leave out what they didn't say. Reply with the JSON only."
 
         private val parts by lazy { RequestExamples.ALL.map { grams(it.first) } }
@@ -166,7 +173,17 @@ object RequestRepair {
         if (tool in setOf(Tool.SHOW, Tool.TOTAL, Tool.COMPARE) && price && r.count == null && !ASKS.containsMatchIn(t) && SmallTalk.periodOrNull(t) !is SmallTalk.Period.LastDays) tool = Tool.ADD
         // Never on the model's word alone, even though the user is asked again.
         if (tool == Tool.DELETE && !DELETE_WORD.containsMatchIn(t)) tool = Tool.CHAT
-        if (tool == Tool.BUDGET && !t.any(Char::isDigit)) tool = Tool.STATUS
+        // "create a budget" without an amount: the app asks for it.
+        if (tool == Tool.BUDGET && !t.any(Char::isDigit) && !SETS_UP.containsMatchIn(t)) tool = Tool.STATUS
+        var loans = false
+        if (tool == Tool.LEND || tool == Tool.BORROW || tool == Tool.SETTLE) {
+            if (WHO.containsMatchIn(t)) { tool = Tool.STATUS; loans = true }
+            // Who gave it to whom is in the user's words; the small model mixes it up.
+            else if (tool == Tool.BORROW && I_GAVE.containsMatchIn(t) && !BACK.containsMatchIn(t)) tool = Tool.LEND
+            else if (tool == Tool.LEND && I_GOT.containsMatchIn(t)) tool = Tool.BORROW
+            // Without a person or a word for lending it's spending like any other.
+            else if (MakeCommands.personIn(text) == null && !LOAN.containsMatchIn(t)) tool = if (price) Tool.ADD else Tool.CHAT
+        }
 
         val those = THOSE.containsMatchIn(t.replace(THIS_PERIOD, " "))
         val followsOn = before != null && (those || FOLLOW_UP.containsMatchIn(t))
@@ -195,7 +212,7 @@ object RequestRepair {
             income = if (INCOME.containsMatchIn(t)) r.income ?: (tool == Tool.TOTAL || tool == Tool.SHOW).takeIf { it } else null,
             amount = amount, oldAmount = swap?.let { Amounts.parse(it.groupValues[2]) },
             category = r.category?.takeIf { mentioned(it, words) },
-            of = r.of ?: ToolRequest.Status.BUDGET.takeIf { tool == Tool.STATUS },
+            of = if (loans) ToolRequest.Status.LOANS else r.of ?: ToolRequest.Status.BUDGET.takeIf { tool == Tool.STATUS },
             entries = if (sample) r.entries.filter { it.name.length >= 2 && !NO_NAME.containsMatchIn(it.name) }.distinctBy { it.name.lowercase() } else real,
             sample = sample, those = those, every = every,
         )
@@ -211,6 +228,12 @@ object RequestRepair {
     private val BIG = Regex("\\b(biggest|largest|highest|most expensive|expensive|costliest|priciest|maximum|max|sabse (bad\\w*|meh?n?g\\w*))\\b")
     private val SMALL = Regex("\\b(smallest|lowest|cheapest|least expensive|minimum|min|sabse (chot\\w*|sast\\w*))\\b")
     private val DELETE_WORD = Regex("\\b(delete|del|dlt|remove|erase|cancel|clear|hata\\w*|mita\\w*|nikal\\w*|uda do)\\b")
+    private val SETS_UP = Regex("\\b(create|make|set|add|new|start|plan|banao|bana do|rakho)\\b")
+    private val I_GAVE = Regex("\\bi (?:\\w+ )?(gave|give|lent|sent|transferred|paid)\\b")
+    private val I_GOT = Regex("\\bi (?:\\w+ )?(got|took|borrowed|owe)\\b|\\b(gave|lent|sent) me\\b")
+    private val BACK = Regex("\\b(back|return\\w*|repay|wapas)\\b")
+    private val WHO = Regex("^(who|whom|how|what|which|kis\\w*|kaun|show|list)\\b")
+    private val LOAN = Regex("\\b(loan|lent|lend|borrow\\w*|owes?|udha+r\\w*|udhar\\w*|karz\\w*|return\\w*|back|wapas|settle\\w*|repa(y|id))\\b")
     private val THIS_PERIOD = Regex("\\b(this|is) (week|month|year|mahine|hafte|saal)\\b")
     private val THOSE = Regex("\\b(it|that|this|those|these|them|exact|same|usko|isko|unko|inko|wo|woh|ye|yeh)\\b")
     private val FOLLOW_UP = Regex("^(and|aur|what about|how about|then|also)\\b")

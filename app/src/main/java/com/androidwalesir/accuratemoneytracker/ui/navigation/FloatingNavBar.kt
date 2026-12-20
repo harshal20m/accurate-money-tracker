@@ -1,5 +1,8 @@
 package com.androidwalesir.accuratemoneytracker.ui.navigation
 
+import com.androidwalesir.accuratemoneytracker.R
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.platform.testTag
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.animateDpAsState
@@ -50,7 +53,7 @@ val LocalNavBarSpace = compositionLocalOf<Dp> { 0.dp }
 val NAV_PILL_HEIGHT = 68.dp
 val NAV_PILL_MARGIN = 12.dp
 
-class NavPillItem(val label: String, val icon: Painter, val badge: Int, val onClick: () -> Unit)
+class NavPillItem(val label: String, val icon: Painter, val badge: Int, /** Something new inside, without a number. */ val dot: Boolean = false, val onClick: () -> Unit)
 
 /** The phone's navigation: a pill floating over the content, with a highlight that springs between tabs. */
 @Composable
@@ -82,6 +85,7 @@ fun FloatingNavBar(items: List<NavPillItem>, selected: Int, modifier: Modifier =
                     ) {
                         Box(Modifier.graphicsLayer { scaleX = scale; scaleY = scale }) {
                             if (item.badge > 0) BadgedBox(badge = { Badge { Text(item.badge.toString()) } }) { Icon(item.icon, null, tint = color) }
+                            else if (item.dot) BadgedBox(badge = { Badge(Modifier.testTag("nav_dot")) }) { Icon(item.icon, stringResource(R.string.notice_waiting), tint = color) }
                             else Icon(item.icon, null, tint = color)
                         }
                         Text(

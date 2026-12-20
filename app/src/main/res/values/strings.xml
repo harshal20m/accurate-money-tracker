@@ -231,8 +231,6 @@
         <item quantity="one">%1$d entry</item>
         <item quantity="other">%1$d entries</item>
     </plurals>
-    <string name="cal_month_view">Month view</string>
-    <string name="cal_week_view">Week view</string>
     <string name="cal_spent">Spent</string>
     <string name="cal_income">Income</string>
     <string name="cal_net">Net</string>
@@ -539,6 +537,28 @@
     <string name="loan_delete_text">Its payments are deleted too.</string>
     <string name="notif_loan_lent">%1$s owes you %2$s</string>
     <string name="notif_loan_borrowed">You owe %1$s %2$s</string>
+    <plurals name="notif_loan_still"><item quantity="one">For %d day now. Paid back? Tap to settle up or ask for it.</item><item quantity="other">For %d days now. Paid back? Tap to settle up or ask for it.</item></plurals>
+    <plurals name="notif_loan_still_you"><item quantity="one">For %d day now. Tap to settle up.</item><item quantity="other">For %d days now. Tap to settle up.</item></plurals>
+    <string name="loan_remind_title">Loan reminders</string>
+    <string name="loan_remind_me">Reminds you %1$s</string>
+    <string name="loan_remind_due">only on the due date</string>
+    <plurals name="loan_remind_every"><item quantity="one">every day</item><item quantity="other">every %d days</item></plurals>
+    <string name="notice_title">Reminders</string>
+    <string name="notice_waiting">Something is waiting</string>
+    <plurals name="notice_count"><item quantity="one">%d reminder</item><item quantity="other">%d reminders</item></plurals>
+    <string name="notice_clear">Clear this reminder</string>
+    <string name="notice_clear_all">Clear all</string>
+    <string name="notice_cleared">Cleared</string>
+    <string name="notice_none">All done</string>
+    <string name="notice_none_hint">Loans to get back, bills to pay and budgets running low show up here.</string>
+    <string name="notice_hint">Tap one to deal with it, or ✓ to clear it. Nothing is deleted; it comes back with the next reminder if it\'s still open.</string>
+    <string name="notice_loan_do">tap to settle up</string>
+    <string name="notice_due_today">today</string>
+    <plurals name="notice_since"><item quantity="one">for %d day</item><item quantity="other">for %d days</item></plurals>
+    <string name="notice_bill">Due %1$s · tap to add it</string>
+    <string name="notice_bill_late">Was due %1$s · tap to add it</string>
+    <string name="cal_mode_month">Month</string>
+    <string name="cal_mode_week">Week</string>
     <string name="notif_loan_text">It\'s due. Tap to settle up.</string>
 
     <!-- Habits -->
@@ -839,7 +859,14 @@
 • show last 5 expenses
 • change coffee to 150
 • delete the last expense
-• set my budget to 20000
+
+Or let me set things up:
+• lent 500 to Raj till Friday
+• Raj paid me back
+• food budget 5000
+• Netflix 199 every month
+• new habit: no Swiggy
+• create category Pets
 • remind me daily at 9 pm</item>
     </string-array>
     <string-array name="chat_joke">
@@ -937,9 +964,51 @@
     <string name="chat_not_found">I couldn\'t find an entry like that in the last few months.</string>
     <string name="chat_kept">Okay, nothing changed.</string>
     <string name="chat_nothing_to_undo">There\'s nothing here to undo.</string>
-    <string name="chat_not_here">I can\'t do that from here. I change or delete one entry at a time, and set monthly budgets and the daily reminder.</string>
+    <string name="chat_not_here">I can\'t do that from here. I can add, change and delete entries, and set up loans, budgets, recurring payments, habits, categories and trips.</string>
     <string name="chat_no_category">I don\'t know that category. Use one from your list.</string>
     <string name="chat_transfer">That one is a transfer. Open it from the calendar to change it.</string>
+    <string name="chat_one_loan">One loan at a time, please, so nobody gets the wrong amount. For example: lent 500 to Raj</string>
+    <string name="chat_no_loan">Nothing is open with that person. Have a look under More → Lending.</string>
+    <string name="chat_too_much">That isn\'t what\'s open between you. Leave the amount out to settle everything.</string>
+    <string name="chat_no_account">You need an account in that currency first. Add one under Accounts.</string>
+    <string name="chat_exists">You already have that one.</string>
+    <string name="toast_made">Saved</string>
+    <string name="ask_how_much">How much?</string>
+    <string name="ask_lent_to">Who did you lend it to?</string>
+    <string name="ask_borrowed_from">Who did you borrow it from?</string>
+    <string name="ask_who_paid">Who is it about?</string>
+    <string name="ask_budget">How much do you want to spend at most in a month?</string>
+    <string name="ask_budget_week">How much do you want to spend at most in a week?</string>
+    <string name="ask_repeat">What is it for, and how much? For example: Netflix 199</string>
+    <string name="ask_habit">What should the habit be? For example: no Swiggy, max 300 a day on food, or drink water</string>
+    <string name="ask_category">What should the category be called?</string>
+    <string name="ask_project">What should it be called?</string>
+    <string name="freq_day">every day</string>
+    <string name="freq_week">every week</string>
+    <string name="freq_month">every month</string>
+    <string name="freq_year">every year</string>
+    <string name="make_lent">Add that you lent %1$s to %2$s</string>
+    <string name="make_borrowed">Add that you borrowed %1$s from %2$s</string>
+    <string name="make_due">Due %1$s.</string>
+    <string name="make_from_account">It leaves %1$s and doesn\'t count as spending.</string>
+    <string name="make_to_account">It goes into %1$s and doesn\'t count as income.</string>
+    <string name="made_lent">✅ You lent %1$s to %2$s</string>
+    <string name="made_borrowed">✅ You borrowed %1$s from %2$s</string>
+    <string name="make_paid_you">%1$s paid you back %2$s? It goes into %3$s.</string>
+    <string name="make_paid_them">You paid %1$s back %2$s? It leaves %3$s.</string>
+    <string name="made_paid_you">✅ %1$s paid you back %2$s</string>
+    <string name="made_paid_them">✅ You paid %1$s back %2$s</string>
+    <string name="make_repeat">Add %1$s? First: %2$s. It\'s added by itself under %3$s, from %4$s.</string>
+    <string name="make_repeat_remind">Remind you of %1$s? First: %2$s. You add it under %3$s when it\'s paid.</string>
+    <string name="made_repeat">✅ %1$s. First: %2$s</string>
+    <string name="make_habit_auto">Start the habit “%1$s”? I check it from your entries.</string>
+    <string name="make_habit_manual">Start the habit “%1$s”? You tick it off yourself under More → Habits.</string>
+    <string name="made_habit">✅ Habit “%1$s” started</string>
+    <string name="make_category">Create %1$s as a new category?</string>
+    <string name="make_category_under">Create %1$s under %2$s?</string>
+    <string name="made_category">✅ New category: %1$s</string>
+    <string name="make_project">Create %1$s? Entries you add from now on can go into it.</string>
+    <string name="made_project">✅ %1$s created</string>
     <string name="chat_failed">That didn\'t work, so nothing changed.</string>
     <string name="chat_yes">Yes, do it</string>
     <string name="chat_no">No</string>

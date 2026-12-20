@@ -47,6 +47,7 @@ class SettingsViewModel @Inject constructor(
     fun setAnimationSpeed(s: AnimationSpeed) = launch { prefs.setAnimationSpeed(s) }
     fun setToastAnimations(on: Boolean) = launch { prefs.setToastAnimations(on) }
     fun updateReminder(change: (DailyReminder) -> DailyReminder) = launch { prefs.updateReminder(change) }
+    fun setLoanDays(days: Int) = launch { prefs.setLoanDays(days) }
     fun tryReminder() = launch { reminders.showNow() }
     fun endTour() = launch { prefs.setTourDone() }
     fun rerunSetup() = launch { prefs.restartOnboarding() }

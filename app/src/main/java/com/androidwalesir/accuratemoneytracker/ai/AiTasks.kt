@@ -1,5 +1,6 @@
 package com.androidwalesir.accuratemoneytracker.ai
 
+import com.androidwalesir.accuratemoneytracker.domain.MakeCommands
 import com.androidwalesir.accuratemoneytracker.domain.SmallTalk
 import com.androidwalesir.accuratemoneytracker.domain.ChatCommands
 import com.androidwalesir.accuratemoneytracker.importer.AmountSign
@@ -426,12 +427,14 @@ Give only what the user wants changed, null for everything else: amount (number 
         data object Balance : Answer
         /** The message describes spending or income: read it as entries. */
         data object Add : Answer
+        /** Sets something up; the details are read from the user's own words. */
+        data class Make(val kind: MakeCommands.Kind, val about: String?) : Answer
     }
 
     /** One earlier exchange. [reply] is the assistant's own words, or a note without figures when the app answered. */
     data class Exchange(val said: String, val reply: String)
 
-    private val ACTIONS = listOf("chat", "add", "total", "show", "balance", "delete", "change", "budget", "remind_on", "remind_off", "undo")
+    private val ACTIONS = listOf("chat", "add", "total", "show", "balance", "delete", "change", "budget", "lend", "borrow", "settle", "repeat", "habit", "category", "project", "remind_on", "remind_off", "undo")
     private val PERIODS = mapOf(
         "today" to SmallTalk.Period.Today, "yesterday" to SmallTalk.Period.Yesterday, "this_week" to SmallTalk.Period.ThisWeek,
         "last_week" to SmallTalk.Period.LastWeek, "this_month" to SmallTalk.Period.ThisMonth, "last_month" to SmallTalk.Period.LastMonth,
@@ -459,6 +462,9 @@ Choose one action:
 - delete: remove one entry. Set which: "last", or the words that describe it.
 - change: correct one entry. Set which, and the new amount, category or date.
 - budget: set a monthly budget. Set amount, and category if one is named.
+- lend: they gave someone money that comes back. borrow: someone gave them money they must return. settle: such a loan was paid back. Set which to the person's name.
+- repeat: add a payment or income that comes every week, month or year.
+- habit, category, project: create a new one (a trip is a project). Set which to its name.
 - remind_on (set time as HH:mm if given), remind_off: the daily reminder.
 - undo: take back the last thing the app did.
 ${if (facts.isEmpty()) "You can't see their figures: never state any." else "These facts come from their own entries and are exact:\n" + facts.joinToString("\n") { "- $it" } + "\nAnswer questions about their money from these facts in \"reply\". Copy figures exactly and don't calculate new ones. If the facts don't cover it, say so."} Never say you saved, deleted or changed something. The app does that after asking.
@@ -502,7 +508,9 @@ For other actions, for example: {"action": "delete", "which": "last"} or {"actio
                             else -> null
                         }
                     }
-                    "budget" -> amount?.let { Answer.Do(ChatCommands.Command.SetBudget(it, category)) }
+                    "budget" -> amount?.let { Answer.Do(ChatCommands.Command.SetBudget(it, category)) } ?: Answer.Make(MakeCommands.Kind.BUDGET, category)
+                    "lend", "borrow", "settle", "repeat", "habit", "category", "project" ->
+                        Answer.Make(MakeCommands.Kind.valueOf(o.str("action")!!.uppercase()), o.str("which")?.trim()?.takeIf { w -> w.isNotEmpty() && text.contains(w, ignoreCase = true) })
                     "remind_on" -> Answer.Do(ChatCommands.Command.Reminder(true, o.str("time")?.let { runCatching { java.time.LocalTime.parse(it) }.getOrNull() }?.let { it.hour * 60 + it.minute }))
                     "remind_off" -> Answer.Do(ChatCommands.Command.Reminder(false, null))
                     "undo" -> Answer.Do(ChatCommands.Command.Undo)

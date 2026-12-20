@@ -1,5 +1,19 @@
 package com.androidwalesir.accuratemoneytracker.data.db
 
+import com.androidwalesir.accuratemoneytracker.data.db.entity.BudgetPeriod
+import com.androidwalesir.accuratemoneytracker.data.db.entity.HabitRuleType
+import com.androidwalesir.accuratemoneytracker.data.db.entity.RecurringMode
+import com.androidwalesir.accuratemoneytracker.data.repo.BudgetRepository
+import com.androidwalesir.accuratemoneytracker.data.repo.CategoryRepository
+import com.androidwalesir.accuratemoneytracker.data.repo.HabitRepository
+import com.androidwalesir.accuratemoneytracker.data.repo.RecurringRepository
+import com.androidwalesir.accuratemoneytracker.ui.feature.smartadd.ChatCommandRunner
+import com.androidwalesir.accuratemoneytracker.ui.feature.smartadd.PendingChange
+import com.androidwalesir.accuratemoneytracker.ui.feature.smartadd.NoteKind
+import com.androidwalesir.accuratemoneytracker.ui.feature.smartadd.Reply
+import com.androidwalesir.accuratemoneytracker.ui.feature.smartadd.NewThing
+import com.androidwalesir.accuratemoneytracker.ui.feature.smartadd.MakeRunner
+import com.androidwalesir.accuratemoneytracker.domain.MakeCommands
 import com.androidwalesir.accuratemoneytracker.domain.LoanMath
 import com.androidwalesir.accuratemoneytracker.domain.SplitPerson
 import com.androidwalesir.accuratemoneytracker.domain.Split
@@ -151,6 +165,57 @@ class Phase4RepositoryTest {
         assertEquals(before, balance()); assertEquals(70_000, raj()!!.net)
         lending.settleAll(LoanMath.allocate(raj()!!, 70_000)!!, inr, bank, LocalDate.of(2026, 12, 18))
         assertNull("settled people leave the list", raj())
+    }
+
+    @Test fun thingsToldToTheAiAreSavedAndUndone() = runBlocking {
+        val day = LocalDate.of(2026, 12, 18)
+        val recurring = RecurringRepository(db.recurringDao(), txRepo, clock)
+        val habits = HabitRepository(db.habitDao(), stats, db.transactionDao(), prefs, clock)
+        val cats = CategoryRepository(db, db.categoryDao())
+        val commands = ChatCommandRunner(txRepo, BudgetRepository(db.budgetDao(), stats, prefs, clock), prefs, clock)
+        val maker = MakeRunner(lending, recurring, habits, cats, projects, txRepo, commands, clock)
+        db.categoryDao().insert(CategoryEntity(name = "other_expense", nameResKey = "other_expense", icon = "📦", color = 0, type = CategoryType.EXPENSE))
+        suspend fun ask(text: String): Reply {
+            val all = cats.observeAll().first()
+            val known = MakeRunner.Known(inr, db.accountDao().observeWithBalances().first().map { it.account }, bank, all, emptyMap()) { w -> all.firstOrNull { it.name.equals(w, true) } }
+            return maker.prepare(MakeCommands.read(text, day)!!, text, known)
+        }
+        suspend fun make(text: String) = maker.apply((ask(text) as Reply.Confirm).change as NewThing)!!
+        val before = balance(); val spent = spent()
+
+        val undoLoan = make("lent 500 to raj till friday")
+        assertEquals(mapOf("Raj" to 50_000L), owed()); assertEquals(before - 50_000, balance()); assertEquals("no spending", spent, spent())
+        assertEquals(NoteKind.TOO_MUCH, (ask("raj paid me back 900") as Reply.Note).kind)
+        assertEquals(NoteKind.NO_LOAN, (ask("amit paid me back") as Reply.Note).kind)
+        val undoPaid = make("Raj paid me back 200")
+        assertEquals(mapOf("Raj" to 30_000L), owed())
+        undoPaid(); assertEquals(mapOf("Raj" to 50_000L), owed())
+        undoLoan(); assertTrue(owed().isEmpty()); assertEquals(before, balance())
+
+        val undoRule = make("netflix 199 every month")
+        val rule = recurring.observeAll().first().single()
+        assertEquals("Netflix", rule.merchant); assertEquals(19_900L, rule.amountMinor); assertEquals(RecurringMode.AUTO_CREATE, rule.mode)
+        recurring.processDue(inr)
+        assertEquals("today's entry", spent + 19_900, spent())
+        undoRule(); assertTrue(recurring.observeAll().first().isEmpty()); assertEquals("gone with its rule", spent, spent())
+
+        val undoHabit = make("add habit max 300 per day on food")
+        val habit = habits.observeProgress().first().single().habit
+        assertEquals(HabitRuleType.MAX_PER_PERIOD, habit.ruleType); assertEquals(30_000L, habit.targetMinor); assertEquals(food, habit.categoryId)
+        undoHabit()
+        assertEquals("a limit on something unknown isn't a limit on everything", NoteKind.NO_CATEGORY, (ask("add habit max 300 per day on momos") as Reply.Note).kind)
+        assertEquals("nothing to check it with", HabitRuleType.MANUAL, ((ask("habit no smoking") as Reply.Confirm).change as NewThing.Habit).habit.ruleType)
+
+        val undoCategory = make("create category Pets")
+        assertEquals("🐾", cats.observeAll().first().single { it.name == "Pets" }.icon)
+        assertEquals(NoteKind.EXISTS, (ask("create category pets") as Reply.Note).kind)
+        undoCategory(); assertTrue(cats.observeAll().first().none { it.name == "Pets" })
+
+        val budget = ((ask("weekly food budget 2000") as Reply.Confirm).change as PendingChange.SetBudget)
+        assertTrue(budget.weekly)
+        commands.apply(budget)
+        assertEquals(BudgetPeriod.WEEKLY, commands.budget(budget.category, weekly = true)!!.period)
+        assertEquals(MakeCommands.Need.AMOUNT, (ask("create a budget") as Reply.Ask).need)
     }
 
     @Test fun settledLoansAreGroupedAndCanBeRemoved() = runBlocking {

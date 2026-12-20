@@ -123,6 +123,8 @@ fun SettingsScreen(onBack: () -> Unit, onCategories: () -> Unit, onProjects: () 
                     subtitle = if (p.reminder.enabled) stringResource(R.string.reminder_state_on, reminderTime(p.reminder.minuteOfDay)) else stringResource(R.string.detect_state_off),
                     tone = Tone.SECONDARY,
                 )
+                GroupDivider()
+                NavRow("🤝", stringResource(R.string.loan_remind_title), { dialog = "loans" }, Modifier.testTag("setting_loan_reminder"), subtitle = loanRemindLabel(p.loanDays), tone = Tone.SECONDARY)
             }
 
             val fxDate by vm.fxDate.collectAsStateWithLifecycle()
@@ -210,6 +212,7 @@ fun SettingsScreen(onBack: () -> Unit, onCategories: () -> Unit, onProjects: () 
         "theme" -> OptionDialog(
             stringResource(R.string.settings_theme), ThemeMode.entries, p.theme, { stringResource(it.labelRes()) }, vm::setTheme,
         ) { dialog = null }
+        "loans" -> LoanReminderDialog(p.loanDays, { vm.setLoanDays(it) }) { dialog = null }
         "noLock" -> AlertDialog(
             onDismissRequest = { dialog = null },
             title = { Text(stringResource(R.string.settings_app_lock)) },

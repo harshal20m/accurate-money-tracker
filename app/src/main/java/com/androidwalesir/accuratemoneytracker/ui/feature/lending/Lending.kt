@@ -1,5 +1,8 @@
 package com.androidwalesir.accuratemoneytracker.ui.feature.lending
 
+import com.androidwalesir.accuratemoneytracker.ui.feature.settings.loanRemindLabel
+import com.androidwalesir.accuratemoneytracker.ui.feature.settings.LoanReminderDialog
+import com.androidwalesir.accuratemoneytracker.data.prefs.LOAN_DAYS
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.customActions
 import androidx.compose.ui.semantics.CustomAccessibilityAction
@@ -140,6 +143,7 @@ data class LendingUi(
     val settled: List<Pair<String, List<LoanRow>>> = emptyList(),
     val showSettled: Boolean = false,
     val accounts: List<AccountEntity> = emptyList(),
+    val loanDays: Int = LOAN_DAYS,
 )
 
 @HiltViewModel
@@ -151,7 +155,7 @@ class LendingViewModel @Inject constructor(
     private val toasts: ToastCenter,
 ) : ViewModel() {
     val state: StateFlow<LendingUi> = combine(repo.observeLoans(), accounts.observeActive(), prefs.prefs) { loans, accs, p ->
-        LendingUi(false, LoanMath.totals(loans), LoanMath.open(loans), LoanMath.settled(loans), p.showSettled, accs)
+        LendingUi(false, LoanMath.totals(loans), LoanMath.open(loans), LoanMath.settled(loans), p.showSettled, accs, p.loanDays)
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), LendingUi())
 
     init {
@@ -159,6 +163,8 @@ class LendingViewModel @Inject constructor(
     }
 
     fun setShowSettled(on: Boolean) = viewModelScope.launch { prefs.setShowSettled(on) }
+
+    fun setLoanDays(days: Int) = viewModelScope.launch { prefs.setLoanDays(days) }
 
     /** Off the list, with Undo. */
     fun remove(rows: List<LoanRow>) = viewModelScope.launch {
@@ -191,6 +197,8 @@ class LendingBadgeViewModel @Inject constructor(repo: LendRepository) : ViewMode
 fun LendingScreen(onBack: () -> Unit, onOpen: (Long) -> Unit, onAdd: () -> Unit, vm: LendingViewModel = hiltViewModel()) {
     val s by vm.state.collectAsStateWithLifecycle()
     var settling by remember { mutableStateOf<LoanMath.Open?>(null) }
+    var reminders by rememberSaveable { mutableStateOf(false) }
+    if (reminders) LoanReminderDialog(s.loanDays, { vm.setLoanDays(it) }) { reminders = false }
     Scaffold(
         topBar = {
             TopAppBar(
@@ -223,6 +231,10 @@ fun LendingScreen(onBack: () -> Unit, onOpen: (Long) -> Unit, onAdd: () -> Unit,
             }
             items(s.open, key = { "o${it.personId}${it.currency}" }) { o ->
                 PersonCard(o, onOpen, onSettle = { settling = o }, modifier = width.padding(horizontal = 16.dp, vertical = 4.dp).animateItem())
+            }
+            // How the user learns that nobody is forgotten, and where to change it.
+            if (s.open.isNotEmpty()) item(key = "remind") {
+                TextButton(onClick = { reminders = true }, modifier = Modifier.padding(top = 4.dp).testTag("lending_remind")) { Text("🔔 " + stringResource(R.string.loan_remind_me, loanRemindLabel(s.loanDays))) }
             }
             if (s.settled.isNotEmpty()) item(key = "toggle") {
                 TextButton(onClick = { vm.setShowSettled(!s.showSettled) }, modifier = Modifier.padding(top = 8.dp).testTag("lending_show_settled")) {

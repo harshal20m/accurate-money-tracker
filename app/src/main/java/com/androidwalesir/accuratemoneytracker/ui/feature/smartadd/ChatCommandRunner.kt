@@ -30,7 +30,7 @@ sealed interface PendingChange {
     data class DeleteEntry(val row: TransactionRow) : PendingChange
     data class DeleteEntries(val rows: List<TransactionRow>) : PendingChange
     data class ChangeEntry(val row: TransactionRow, val amount: Money?, val date: LocalDate?, val category: CategoryEntity?) : PendingChange
-    data class SetBudget(val money: Money, val category: CategoryEntity?, val before: Money?) : PendingChange
+    data class SetBudget(val money: Money, val category: CategoryEntity?, val before: Money?, val weekly: Boolean = false) : PendingChange
     data class SetReminder(val on: Boolean, val minuteOfDay: Int) : PendingChange
 }
 
@@ -63,8 +63,8 @@ class ChatCommandRunner @Inject constructor(
     fun money(amount: BigDecimal, currency: CurrencyCode): Money? =
         runCatching { Money(Amounts.toMinor(amount, currency.minorUnits), currency) }.getOrNull()?.takeIf { it.minor > 0 }
 
-    suspend fun budget(category: CategoryEntity?): BudgetEntity? =
-        budgets.observeAll().first().firstOrNull { it.period == BudgetPeriod.MONTHLY && it.categoryId == category?.id }
+    suspend fun budget(category: CategoryEntity?, weekly: Boolean = false): BudgetEntity? =
+        budgets.observeAll().first().firstOrNull { it.period == (if (weekly) BudgetPeriod.WEEKLY else BudgetPeriod.MONTHLY) && it.categoryId == category?.id }
 
     /** Carries out [c] after the user said yes. Returns how to take it back, or null when it couldn't be done. */
     suspend fun apply(c: PendingChange): (suspend () -> Unit)? = when (c) {
@@ -78,8 +78,8 @@ class ChatCommandRunner @Inject constructor(
         }
         is PendingChange.ChangeEntry -> change(c)
         is PendingChange.SetBudget -> {
-            val old = budget(c.category)
-            val id = budgets.save(old?.copy(amountMinor = c.money.minor, isActive = true) ?: BudgetEntity(categoryId = c.category?.id, amountMinor = c.money.minor, period = BudgetPeriod.MONTHLY))
+            val old = budget(c.category, c.weekly)
+            val id = budgets.save(old?.copy(amountMinor = c.money.minor, isActive = true) ?: BudgetEntity(categoryId = c.category?.id, amountMinor = c.money.minor, period = if (c.weekly) BudgetPeriod.WEEKLY else BudgetPeriod.MONTHLY))
             suspend { if (old != null) budgets.save(old) else budgets.delete(id); Unit }
         }
         is PendingChange.SetReminder -> {
@@ -87,6 +87,8 @@ class ChatCommandRunner @Inject constructor(
             prefs.updateReminder { it.copy(enabled = c.on, minuteOfDay = c.minuteOfDay) }
             suspend { prefs.updateReminder { old } }
         }
+        // Saved by [MakeRunner].
+        is NewThing -> null
     }
 
     private suspend fun change(c: PendingChange.ChangeEntry): (suspend () -> Unit)? {

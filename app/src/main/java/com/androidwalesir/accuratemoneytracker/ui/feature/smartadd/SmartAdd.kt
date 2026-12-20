@@ -1,5 +1,6 @@
 package com.androidwalesir.accuratemoneytracker.ui.feature.smartadd
 
+import com.androidwalesir.accuratemoneytracker.domain.MakeCommands
 import com.androidwalesir.accuratemoneytracker.ui.components.splitText
 import com.androidwalesir.accuratemoneytracker.ui.components.splitLabel
 import com.androidwalesir.accuratemoneytracker.ui.components.SplitSheet
@@ -204,6 +205,8 @@ sealed interface Reply {
     data object AskAmount : Reply
     /** Entries the user asked to see; [money] is their sum when they are all of one kind. */
     data class Entries(val rows: List<TransactionRow>, val count: Int, val money: Money?, val period: SmallTalk.Period?, val word: String?) : Reply
+    /** Something to set up that still misses [need]; the next message may answer it. */
+    data class Ask(val make: MakeCommands.Make, val need: MakeCommands.Need) : Reply
     /** Waiting for a yes or no. */
     data class Confirm(val change: PendingChange) : Reply
     data class Done(val change: PendingChange) : Reply
@@ -231,7 +234,7 @@ sealed interface Reply {
 }
 
 /** Short fixed answers about commands. */
-enum class NoteKind { NOT_FOUND, KEPT, UNDONE, NOTHING_TO_UNDO, NOT_HERE, NO_CATEGORY, TRANSFER, FAILED, NO_ANSWER, NEEDS_AI, TOO_MANY, CHANGE_WHAT }
+enum class NoteKind { NOT_FOUND, KEPT, UNDONE, NOTHING_TO_UNDO, NOT_HERE, NO_CATEGORY, TRANSFER, FAILED, NO_ANSWER, NEEDS_AI, TOO_MANY, CHANGE_WHAT, ONE_LOAN, NO_LOAN, TOO_MUCH, NO_ACCOUNT, EXISTS }
 
 /** A little push towards today's entries, at most once per visit. */
 sealed interface Nudge {
@@ -304,6 +307,7 @@ class SmartAddViewModel @Inject constructor(
     private val money: MoneyFacts,
     private val tools: MoneyTools,
     private val lending: LendRepository,
+    private val maker: MakeRunner,
 ) : ViewModel() {
     /** People the user already has loans with, for splitting. */
     val people: StateFlow<List<String>> = lending.observePeople().map { l -> l.map { it.name } }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
@@ -478,10 +482,15 @@ class SmartAddViewModel @Inject constructor(
             if (YES.matches(text.trim())) { _ui.update { it.copy(text = "", working = false) }; return decide(true).join() }
             if (NO.matches(text.trim())) { _ui.update { it.copy(text = "", working = false) }; return decide(false).join() }
         }
+        val asked = (_ui.value.chat.lastOrNull()?.reply as? Reply.Ask)?.make
+        if (asked != null && NO.matches(text.trim())) return say(text, Reply.Note(NoteKind.KEPT))
         val talk = SmallTalk.read(text)
         if (talk == SmallTalk.Talk.Say(SmallTalk.Kind.DISTRESS)) return say(text, Reply.Said(SmallTalk.Kind.DISTRESS, 0))
         // "dinner 1200 split with Raj and Amit": the people are read by rules, the rest is an entry like any other.
         SplitReader.read(text)?.takeIf { r -> r.rest.any(Char::isDigit) && '?' !in text }?.let { return readEntries(text, names, sep, it) }
+        // Loans, budgets, recurring payments, habits, categories, projects: the same with and without an AI.
+        val today = LocalDate.now(clock)
+        (MakeCommands.read(text, today) ?: asked?.let { MakeCommands.fill(it, text, today) })?.let { return make(it, text, names) }
         val isTopic = { w: String -> topicOf(listOf(w), names) != null }
         (MoneyQuestions.read(text, isTopic) ?: _ui.value.chat.lastOrNull()?.asked?.let { MoneyQuestions.followUp(text, it) })?.let { return answer(text, it, names) }
         val command = ChatCommands.read(text, LocalDate.now(clock))
@@ -537,6 +546,7 @@ class SmartAddViewModel @Inject constructor(
         val cats = categories(names)
         val shown = last?.let { shownIds(it.reply) }.orEmpty()
         fun question(kind: MoneyQuestions.Kind) = MoneyQuestions.Question(kind, r.period, listOfNotNull(r.about ?: r.maybe), r.amount, r.about, r.split == ToolRequest.Split.SHOP)
+        r.tool.makes?.let { kind -> return make(MakeCommands.named(MakeCommands.readAs(kind, text, LocalDate.now(clock)), r.about), text, names) }
         when (r.tool) {
             Tool.CHAT -> {
                 // Only small talk, plus the figures just shown: a "delete" further up would colour every later answer.
@@ -599,8 +609,9 @@ class SmartAddViewModel @Inject constructor(
                     else -> Reply.Confirm(PendingChange.ChangeEntry(row, r.amount?.let { commands.money(it, CurrencyCode(row.tx.currency)) }, null, category?.takeIf { r.amount == null }))
                 }, request = r)
             }
-            Tool.BUDGET -> r.amount?.let { run(ChatCommands.Command.SetBudget(it, r.about), text, names) } ?: answer(text, question(MoneyQuestions.Kind.BUDGET), names, r)
             Tool.REMIND -> run(ChatCommands.read(text, LocalDate.now(clock)) as? ChatCommands.Command.Reminder ?: ChatCommands.Command.Reminder(true, ChatCommands.time(text.lowercase())), text, names)
+            // Handled above.
+            Tool.BUDGET, Tool.LEND, Tool.BORROW, Tool.SETTLE, Tool.REPEAT, Tool.HABIT, Tool.CATEGORY, Tool.PROJECT -> {}
         }
     }
 
@@ -713,6 +724,7 @@ class SmartAddViewModel @Inject constructor(
         when (val a = answer) {
             is AiTasks.Answer.Say -> say(text, Reply.FromAi(a.text))
             is AiTasks.Answer.Do -> run(a.command, text, names)
+            is AiTasks.Answer.Make -> make(MakeCommands.named(MakeCommands.readAs(a.kind, text, today), a.about), text, names)
             is AiTasks.Answer.Total -> say(text, total(a.question, names), a.question)
             AiTasks.Answer.Balance -> say(text, balance())
             AiTasks.Answer.Add -> readEntries(text, names, sep)
@@ -760,6 +772,7 @@ class SmartAddViewModel @Inject constructor(
         is Reply.Confirm -> "(The app asked them to confirm a change.)"
         is Reply.Done -> "(The app did it.)"
         Reply.AskAmount -> "How much was it?"
+        is Reply.Ask -> "(The app asked for a missing detail.)"
         else -> "(The app answered.)"
     }
 
@@ -787,6 +800,16 @@ class SmartAddViewModel @Inject constructor(
 
     /** Takes back the last change made here. */
     private var lastUndo: (suspend () -> Unit)? = null
+
+    /** Sets up a loan, budget, recurring payment and so on: asks for what's missing, then for the user's yes. */
+    private suspend fun make(m: MakeCommands.Make, text: String, names: Map<Long, String>) {
+        val r = refs.value
+        val base = r.base ?: return say(text, Reply.Note(NoteKind.FAILED))
+        val known = MakeRunner.Known(base, r.accounts, r.lastAccountId, r.categories, names) { w -> topicOf(listOf(w), names) }
+        // An account named earlier ("from hdfc") still counts once the missing part is there.
+        val said = _ui.value.chat.takeLastWhile { it.reply is Reply.Ask }.joinToString(" ") { it.said } + " " + text
+        say(text, maker.prepare(m, said, known))
+    }
 
     private suspend fun run(c: ChatCommands.Command, text: String, names: Map<Long, String>) {
         fun note(k: NoteKind) = Reply.Note(k)
@@ -833,12 +856,14 @@ class SmartAddViewModel @Inject constructor(
         fun answer(r: Reply) = _ui.update { s -> s.copy(chat = s.chat.map { if (it.id == turn.id) it.copy(reply = r) else it }) }
         if (!yes) return@launch answer(Reply.Note(NoteKind.KEPT))
         answer(Reply.Done(change))
-        val undo = commands.apply(change)
+        val undo = if (change is NewThing) maker.apply(change) else commands.apply(change)
         if (undo == null) return@launch answer(Reply.Note(NoteKind.FAILED))
         lastUndo = undo
         scheduler.checkBudgetsSoon()
+        if (change is NewThing.Repeat) scheduler.onAppStart() // an entry due today is made right away
+        if (change is NewThing) scheduler.refreshWidgets()
         val deleted = change is PendingChange.DeleteEntry || change is PendingChange.DeleteEntries
-        toasts.show(if (deleted) ToastKind.DELETED else ToastKind.SAVED, if (deleted) R.string.tx_deleted else R.string.toast_updated, onUndo = {
+        toasts.show(if (deleted) ToastKind.DELETED else ToastKind.SAVED, if (deleted) R.string.tx_deleted else if (change is NewThing) R.string.toast_made else R.string.toast_updated, onUndo = {
             undo()
             lastUndo = null
             scheduler.checkBudgetsSoon()

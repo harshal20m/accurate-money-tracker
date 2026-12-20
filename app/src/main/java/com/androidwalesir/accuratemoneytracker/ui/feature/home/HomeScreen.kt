@@ -1,5 +1,10 @@
 package com.androidwalesir.accuratemoneytracker.ui.feature.home
 
+import com.androidwalesir.accuratemoneytracker.domain.Notice
+import androidx.compose.ui.semantics.Role
+import androidx.compose.foundation.selection.selectableGroup
+import androidx.compose.foundation.selection.selectable
+import androidx.compose.foundation.background
 import com.androidwalesir.accuratemoneytracker.data.prefs.ScreenAnimation
 import kotlinx.coroutines.delay
 import androidx.compose.ui.unit.sp
@@ -85,7 +90,6 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.testTag
-import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
@@ -129,7 +133,10 @@ fun HomeScreen(
     reviewCount: Int = 0,
     onOpenReview: () -> Unit = {},
     onTellAi: () -> Unit = {},
+    /** What a reminder behind the bell is about. */
+    onOpenNotice: (Notice) -> Unit = {},
     vm: CalendarViewModel = hiltViewModel(),
+    noticesVm: NoticesViewModel = hiltViewModel(),
 ) {
     val settings by vm.settings.collectAsStateWithLifecycle()
     val locale = LocalFormatting.current.locale
@@ -162,6 +169,25 @@ fun HomeScreen(
     SwipeHintEffect(monthPager, dragged, showHint = prefs.tourDone && !prefs.monthSwipeSeen && !settings.weekMode, still = prefs.screenAnimation == ScreenAnimation.NONE, onSwiped = { vm.monthSwiped() })
     val onCurrent = if (settings.weekMode) shownWeek == thisWeek else shownMonth == thisMonth
 
+    fun goToToday() {
+        scope.launch { if (settings.weekMode) weekPager.animateScrollToPage(CENTER) else monthPager.animateScrollToPage(CENTER) }
+        selectedEpoch = today.toEpochDay()
+    }
+    fun switchMode() {
+        // Keep the same period in view when switching modes.
+        if (settings.weekMode) {
+            scope.launch { monthPager.scrollToPage(CENTER + ChronoUnit.MONTHS.between(thisMonth, YearMonth.from(selected)).toInt()) }
+        } else {
+            val target = if (YearMonth.from(selected) == shownMonth) selected else shownMonth.atDay(1)
+            scope.launch { weekPager.scrollToPage(CENTER + ChronoUnit.WEEKS.between(thisWeek, CalendarMath.weekStart(target, settings.firstDayOfWeek)).toInt()) }
+            selectedEpoch = target.toEpochDay()
+        }
+        vm.toggleWeekMode()
+    }
+    val notices by noticesVm.notices.collectAsStateWithLifecycle()
+    val noticeCategories by noticesVm.categories.collectAsStateWithLifecycle()
+    var noticeSheet by rememberSaveable { mutableStateOf(false) }
+
     Scaffold(
         topBar = {
             TopAppBar(
@@ -181,28 +207,7 @@ fun HomeScreen(
                     }
                 },
                 actions = {
-                    if (!onCurrent) TextButton(onClick = {
-                        scope.launch {
-                            if (settings.weekMode) weekPager.animateScrollToPage(CENTER) else monthPager.animateScrollToPage(CENTER)
-                        }
-                        selectedEpoch = today.toEpochDay()
-                    }) { Text(stringResource(R.string.cal_today)) }
-                    IconButton(onClick = {
-                        // Keep the same period in view when switching modes.
-                        if (settings.weekMode) {
-                            scope.launch { monthPager.scrollToPage(CENTER + ChronoUnit.MONTHS.between(thisMonth, YearMonth.from(selected)).toInt()) }
-                        } else {
-                            val target = if (YearMonth.from(selected) == shownMonth) selected else shownMonth.atDay(1)
-                            scope.launch { weekPager.scrollToPage(CENTER + ChronoUnit.WEEKS.between(thisWeek, CalendarMath.weekStart(target, settings.firstDayOfWeek)).toInt()) }
-                            selectedEpoch = target.toEpochDay()
-                        }
-                        vm.toggleWeekMode()
-                    }) {
-                        Icon(
-                            if (settings.weekMode) painterResource(R.drawable.ic_calendar_month) else painterResource(R.drawable.ic_calendar_week),
-                            stringResource(if (settings.weekMode) R.string.cal_month_view else R.string.cal_week_view),
-                        )
-                    }
+                    NoticeBell(notices) { noticeSheet = true }
                     IconButton(onClick = onOpenSearch) { Icon(Icons.Filled.Search, stringResource(R.string.action_search)) }
                     IconButton(onClick = onOpenSettings) {
                         val update = prefs.updates.newVersion != null
@@ -278,6 +283,7 @@ fun HomeScreen(
                 val today = LocalDate.now()
                 val showsToday = !today.isBefore(headerFrom) && !today.isAfter(headerTo)
                 settings.baseCurrency?.let { Box(Modifier.tourTarget(TourTarget.TOTALS)) { SummaryHeader(header, it, budget?.takeIf { showsToday }) { kind -> totalsSheet = kind } } }
+                CalendarModeRow(settings.weekMode, onCurrent, onSwitch = ::switchMode, onToday = ::goToToday)
                 WeekdayHeader(settings.firstDayOfWeek)
 
                 if (!settings.weekMode) {
@@ -316,6 +322,11 @@ fun HomeScreen(
         }
     }
 
+    if (noticeSheet) NoticeSheet(
+        notices, noticeCategories, settings.baseCurrency, prefs.loanDays,
+        onOpen = { noticeSheet = false; onOpenNotice(it) }, onClear = { noticesVm.clear(it) }, onLoanDays = { noticesVm.setLoanDays(it) }, onDismiss = { noticeSheet = false },
+    )
+
     val sheetBase = settings.baseCurrency
     if (totalsSheet != null && sheetBase != null) {
         TotalsSheet(
@@ -348,6 +359,32 @@ fun HomeScreen(
             onDeleteTx = onDeleteTx,
             onAdd = { onAdd(LocalDate.ofEpochDay(epoch)) },
         )
+    }
+}
+
+/** Month or week, right above the calendar it changes, and the way back to today. */
+@Composable
+private fun CalendarModeRow(week: Boolean, onCurrent: Boolean, onSwitch: () -> Unit, onToday: () -> Unit) {
+    Row(Modifier.fillMaxWidth().height(40.dp), verticalAlignment = Alignment.CenterVertically) {
+        Surface(shape = CircleShape, color = MaterialTheme.colorScheme.surfaceContainerHigh) {
+            Row(Modifier.padding(3.dp).selectableGroup()) {
+                listOf(false to R.string.cal_mode_month, true to R.string.cal_mode_week).forEach { (isWeek, label) ->
+                    val on = isWeek == week
+                    Box(
+                        Modifier.height(34.dp).clip(CircleShape).background(if (on) MaterialTheme.colorScheme.secondaryContainer else Color.Transparent)
+                            .selectable(on, role = Role.Tab) { if (!on) onSwitch() }.padding(horizontal = 18.dp).testTag(if (isWeek) "cal_week" else "cal_month"),
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        Text(
+                            stringResource(label), style = MaterialTheme.typography.labelLarge, fontWeight = if (on) FontWeight.SemiBold else FontWeight.Medium,
+                            color = if (on) MaterialTheme.colorScheme.onSecondaryContainer else MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                    }
+                }
+            }
+        }
+        Spacer(Modifier.weight(1f))
+        if (!onCurrent) TextButton(onClick = onToday, modifier = Modifier.testTag("cal_today")) { Text(stringResource(R.string.cal_today)) }
     }
 }
 

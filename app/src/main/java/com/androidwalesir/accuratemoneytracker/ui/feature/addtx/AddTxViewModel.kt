@@ -111,6 +111,8 @@ data class AddTxForm(
     val original: TransactionEntity? = null,
     /** Set when reviewing a detection: saving marks it added and records where it came from. */
     val detectionId: Long? = null,
+    /** The recurring rule this pays, when opened from its reminder. */
+    val ruleId: Long? = null,
     val detectionSource: TransactionSource? = null,
     /** The AI engine is filling what the quick-entry rules missed. */
     val aiWorking: Boolean = false,
@@ -281,8 +283,8 @@ class AddTxViewModel @Inject constructor(
                     date = req.date ?: LocalDate.now(clock),
                     note = rule.note.orEmpty(),
                     merchant = rule.merchant.orEmpty(),
-                    showMore = !rule.note.isNullOrEmpty() || !rule.merchant.isNullOrEmpty(),
                     projectId = autoProject,
+                    ruleId = rule.id,
                 )
             } else if (src != null) {
                 val editing = req.txId != 0L
@@ -483,7 +485,7 @@ class AddTxViewModel @Inject constructor(
                 _form.update { it.copy(visible = false) }
                 if (f.plainNew) saved.remove<String>(DRAFT)
                 val o = f.original
-                val entity = if (o == null) r.entity.copy(source = f.detectionSource ?: r.entity.source) else r.entity.copy(
+                val entity = if (o == null) r.entity.copy(source = f.detectionSource ?: r.entity.source, recurringRuleId = f.ruleId) else r.entity.copy(
                     source = o.source, recurringRuleId = o.recurringRuleId, importBatchId = o.importBatchId, attachmentUri = o.attachmentUri,
                 )
                 viewModelScope.launch {

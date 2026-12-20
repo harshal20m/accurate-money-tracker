@@ -1,5 +1,6 @@
 package com.androidwalesir.accuratemoneytracker.data.prefs
 
+import kotlinx.coroutines.flow.distinctUntilChanged
 import com.androidwalesir.accuratemoneytracker.update.Release
 import com.androidwalesir.accuratemoneytracker.data.db.entity.TransactionType
 import com.androidwalesir.accuratemoneytracker.BuildConfig
@@ -98,9 +99,17 @@ data class UserPrefs(
     val keepChats: Boolean = true,
     /** Lending also lists what is settled. */
     val showSettled: Boolean = false,
+    /** Ask about open loans every so many days; 0 = only on their due date. */
+    val loanDays: Int = LOAN_DAYS,
     /** Phase 7 (play): scheduled backup to Google Drive's app data folder. */
     val cloud: CloudBackupPrefs = CloudBackupPrefs(),
 )
+
+/** A week, unless the user chooses otherwise. */
+const val LOAN_DAYS = 7
+
+/** For the list behind the bell. [bills]: reminded ones that may still be open, "ruleId:yyyyMMdd". */
+data class NoticeState(val loanDays: Int, val cleared: Set<String>, val bills: Set<String>)
 
 data class CloudBackupPrefs(
     val enabled: Boolean = false,
@@ -182,6 +191,7 @@ class UserPrefsRepository @Inject constructor(private val store: DataStore<Prefe
             smsEnabled = p[SMS] ?: false,
             keepChats = p[KEEP_CHATS] ?: true,
             showSettled = p[SHOW_SETTLED] ?: false,
+            loanDays = p[LOAN_REMIND_DAYS] ?: LOAN_DAYS,
             updates = UpdatePrefs(
                 enabled = p[UPDATES] ?: true,
                 version = p[UPDATE_VERSION],
@@ -259,6 +269,14 @@ class UserPrefsRepository @Inject constructor(private val store: DataStore<Prefe
     }
     suspend fun setTourDone() = store.edit { it[TOUR_DONE] = true }
     suspend fun setShowSettled(on: Boolean) = store.edit { it[SHOW_SETTLED] = on }
+    suspend fun setLoanDays(days: Int) = store.edit { it[LOAN_REMIND_DAYS] = days }
+
+    val noticeState: Flow<NoticeState> = store.data.map { NoticeState(it[LOAN_REMIND_DAYS] ?: LOAN_DAYS, it[NOTICES_CLEARED].orEmpty(), it[BILLS_REMINDED].orEmpty()) }.distinctUntilChanged()
+    suspend fun setClearedNotices(keys: Set<String>) = store.edit { it[NOTICES_CLEARED] = keys }
+    /** Adds [keys] and drops what was due before [from] (yyyyMMdd). */
+    suspend fun addRemindedBills(keys: Set<String>, from: Int) = store.edit { p ->
+        p[BILLS_REMINDED] = (p[BILLS_REMINDED].orEmpty() + keys).filter { (it.substringAfter(':').toIntOrNull() ?: 0) >= from }.toSet()
+    }
     suspend fun setKeepChats(on: Boolean) = store.edit { it[KEEP_CHATS] = on }
     suspend fun setUpdatesEnabled(on: Boolean) = store.edit { it[UPDATES] = on }
     suspend fun setUpdateNotified(version: String) = store.edit { it[UPDATE_NOTIFIED] = version }
@@ -328,7 +346,7 @@ class UserPrefsRepository @Inject constructor(private val store: DataStore<Prefe
         val NOT_BACKED_UP = setOf(
             "app_lock", "secure_screen", "last_backup_at",
             "updates", "update_version", "update_url", "update_notes", "update_notified", "update_checked",
-            "budget_alerts_sent", "summaries_sent", "loan_reminders_sent",
+            "budget_alerts_sent", "summaries_sent", "loan_reminders_sent", "notices_cleared", "bills_reminded",
             // Detection depends on permissions granted on this device.
             "detection_enabled", "sms_enabled",
             // AI providers depend on this device (model files, hardware) and the key never leaves it.
@@ -368,6 +386,9 @@ class UserPrefsRepository @Inject constructor(private val store: DataStore<Prefe
         private val LAST_EXPENSE_CATEGORY = longPreferencesKey("last_expense_category")
         private val LAST_INCOME_CATEGORY = longPreferencesKey("last_income_category")
         private val LAST_PAYMENT_MODE = stringPreferencesKey("last_payment_mode")
+        private val LOAN_REMIND_DAYS = intPreferencesKey("loan_remind_days")
+        private val NOTICES_CLEARED = stringSetPreferencesKey("notices_cleared")
+        private val BILLS_REMINDED = stringSetPreferencesKey("bills_reminded")
         private val SHOW_SETTLED = booleanPreferencesKey("show_settled")
         private val KEEP_CHATS = booleanPreferencesKey("keep_chats")
         private val UPDATES = booleanPreferencesKey("updates")
