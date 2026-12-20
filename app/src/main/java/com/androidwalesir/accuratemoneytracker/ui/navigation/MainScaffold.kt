@@ -1,5 +1,6 @@
 package com.androidwalesir.accuratemoneytracker.ui.navigation
 
+import com.androidwalesir.accuratemoneytracker.ui.feature.settings.AboutScreen
 import com.androidwalesir.accuratemoneytracker.ui.tour.tourTarget
 import com.androidwalesir.accuratemoneytracker.ui.tour.TourTarget
 import com.androidwalesir.accuratemoneytracker.ui.tour.TourTab
@@ -127,7 +128,7 @@ private val moreRoutes = listOf(
     CategoriesRoute::class, CategoryEditRoute::class, SettingsRoute::class, RecurringRoute::class, RecurringEditRoute::class,
     LendingRoute::class, LoanEditRoute::class, LoanDetailRoute::class, HabitsRoute::class, HabitEditRoute::class,
     ReviewRoute::class, DetectionSettingsRoute::class, ImportRoute::class, AiSettingsRoute::class, AiPlaygroundRoute::class,
-    AnimationSettingsRoute::class, ReminderSettingsRoute::class,
+    AnimationSettingsRoute::class, ReminderSettingsRoute::class, AboutRoute::class,
 )
 
 /** Projects gets its own tab only once the user has created a project; until then it lives under More. */
@@ -434,10 +435,12 @@ fun MainScaffold(prefs: UserPrefs, launch: LaunchEvent? = null) {
                             onAi = { nav.navigate(AiSettingsRoute) },
                             onAnimations = { nav.navigate(AnimationSettingsRoute) },
                             onReminder = { nav.navigate(ReminderSettingsRoute) },
+                            onAbout = { nav.navigate(AboutRoute) },
                             onTour = { nav.popBackStack(MoreRoute, inclusive = false); tour.start() },
                         )
                     }
                     composable<ReminderSettingsRoute> { ReminderSettingsScreen(onBack = { nav.popBackStack() }) }
+                    composable<AboutRoute> { AboutScreen(onBack = { nav.popBackStack() }) }
                     composable<AnimationSettingsRoute> { AnimationSettingsScreen(onBack = { nav.popBackStack() }) }
                     composable<SearchRoute> { SearchScreen(onBack = { nav.popBackStack() }, onOpenTx = openTx) }
                 }

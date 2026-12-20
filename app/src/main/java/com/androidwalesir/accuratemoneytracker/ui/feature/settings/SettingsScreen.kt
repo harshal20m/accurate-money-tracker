@@ -60,7 +60,7 @@ import java.time.format.TextStyle
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun SettingsScreen(onBack: () -> Unit, onCategories: () -> Unit, onProjects: () -> Unit, onDetection: () -> Unit, onAi: () -> Unit, onAnimations: () -> Unit, onReminder: () -> Unit, onTour: () -> Unit, vm: SettingsViewModel = hiltViewModel()) {
+fun SettingsScreen(onBack: () -> Unit, onCategories: () -> Unit, onProjects: () -> Unit, onDetection: () -> Unit, onAi: () -> Unit, onAnimations: () -> Unit, onReminder: () -> Unit, onTour: () -> Unit, onAbout: () -> Unit, vm: SettingsViewModel = hiltViewModel()) {
     val p by vm.state.collectAsStateWithLifecycle()
     val locale = uiLocale()
     var dialog by rememberSaveable { mutableStateOf<String?>(null) }
@@ -187,9 +187,9 @@ fun SettingsScreen(onBack: () -> Unit, onCategories: () -> Unit, onProjects: () 
                 NavRow("🧭", stringResource(R.string.tour_setting), onTour, Modifier.testTag("setting_tour"), subtitle = stringResource(R.string.tour_setting_hint))
                 GroupDivider()
                 NavRow("🔁", stringResource(R.string.settings_rerun_setup), { dialog = "rerun" }, subtitle = stringResource(R.string.settings_rerun_setup_hint))
+                GroupDivider()
+                NavRow("ℹ️", stringResource(R.string.about_title), onAbout, Modifier.testTag("setting_about"), subtitle = stringResource(R.string.about_version, BuildConfig.VERSION_NAME))
             }
-
-            AboutSection()
             Spacer(Modifier.height(24.dp))
         }
     }

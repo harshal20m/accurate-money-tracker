@@ -72,8 +72,8 @@ The product spec is `theorder.md` and the approved Phase 0 plan is `PLAN.md`. Wo
   - GitHub releases are signed with the project (upload) key: `./gradlew assembleGithubRelease` (user's decision, 2026-12-20). Always the same key, or updates won't install. The APK the user had on their phone before carried their own key, so it needs backup, uninstall, restore once.
   - Commits use the GitHub noreply address (local `user.email`); the global one is the user's Gmail, so check it in a new clone.
   - Play Protect in India blocks APKs opened from chat apps, browsers or file managers when they declare sensitive permissions (seen 2026-12-20 with an APK sent over WhatsApp). Installing from Android Studio worked. For others, use a Play testing track.
-  - The project is source-available, not open source (user's wish: no copying or renaming): `LICENSE.md` (PolyForm Strict 1.0.0), `COPYRIGHT.md`, `PRIVACY.md`, `README.md`; short versions in `AboutSection`. Keep `PRIVACY.md` and `privacy_text` true when a feature sends data somewhere new.
-  - Raise `versionCode`/`versionName` for builds that go to a phone: Settings → About (`AboutSection.kt`) shows the version.
+  - The project is source-available, not open source (user's wish: no copying or renaming): `LICENSE.md` (PolyForm Strict 1.0.0), `COPYRIGHT.md`, `PRIVACY.md`, `README.md`; short versions in `AboutScreen` (also names the edition and what it may read). Keep `PRIVACY.md` and `privacy_text` true when a feature sends data somewhere new.
+  - Raise `versionCode`/`versionName` for builds that go to a phone: Settings → About (`AboutScreen.kt`) shows the version.
   - Debug installs from before 2026-12-20 used the real package with the debug key: a signed build won't install over one until it's uninstalled (back up first).
 
 ## Phase 2 structure

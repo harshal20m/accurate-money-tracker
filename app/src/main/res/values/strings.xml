@@ -1029,6 +1029,12 @@
     <string name="unlock_no_room">This phone has too little memory or free storage for an AI of its own. An online one with your own key works on any phone.</string>
     <string name="unlock_own_key">Use my own key</string>
     <string name="about_title">About</string>
+    <string name="about_edition_github">GitHub edition</string>
+    <string name="about_edition_github_reads">Can\'t read your messages or notifications</string>
+    <string name="about_edition_play">Play edition</string>
+    <string name="about_edition_play_reads">Can detect bank payments from notifications, only if you allow it</string>
+    <string name="about_edition_foss">Foss edition</string>
+    <string name="about_edition_foss_reads">Can detect bank payments from notifications and SMS, only if you allow it</string>
     <string name="about_made_by">Made by</string>
     <string name="about_author" translatable="false">Harshal Mali</string>
     <string name="about_github" translatable="false">GitHub</string>
