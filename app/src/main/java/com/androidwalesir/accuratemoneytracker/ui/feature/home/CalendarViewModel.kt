@@ -1,5 +1,6 @@
 package com.androidwalesir.accuratemoneytracker.ui.feature.home
 
+import com.androidwalesir.accuratemoneytracker.data.db.dao.MonthTotal
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.androidwalesir.accuratemoneytracker.core.locale.RegionDefaults
@@ -80,6 +81,11 @@ class CalendarViewModel @Inject constructor(
         }
 
     fun monthTotals(month: YearMonth) = totals(month.atDay(1), month.atEndOfMonth())
+
+    /** Every month with entries, for the month picker. */
+    fun months(): Flow<Map<YearMonth, MonthTotal>> = repo.observeMonthTotals().map { l -> l.associateBy { YearMonth.of(it.month / 100, it.month % 100) } }
+
+    fun monthSwiped() = viewModelScope.launch { prefs.setMonthSwipeSeen() }
 
     fun day(date: LocalDate): Flow<List<TransactionRow>> = repo.observeDay(DayKey.of(date))
 

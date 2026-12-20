@@ -8,6 +8,13 @@ import kotlin.math.ceil
 import kotlin.math.sqrt
 
 object CalendarMath {
+    /** The months to choose from, oldest first: all with entries, the last year, a few to come and the one [shown]. */
+    fun pickerMonths(withEntries: Collection<YearMonth>, now: YearMonth, shown: YearMonth): List<YearMonth> {
+        val all = withEntries + listOf(now.minusMonths(11), now.plusMonths(3), shown)
+        val first = all.min(); val last = all.max()
+        return generateSequence(first) { m -> m.plusMonths(1).takeIf { !it.isAfter(last) } }.toList()
+    }
+
     /** Cells for a month grid: leading/trailing nulls so rows are full weeks starting on [firstDay]. */
     fun monthCells(month: YearMonth, firstDay: DayOfWeek): List<LocalDate?> {
         val first = month.atDay(1)

@@ -1,5 +1,21 @@
 package com.androidwalesir.accuratemoneytracker.ui.feature.home
 
+import com.androidwalesir.accuratemoneytracker.data.prefs.ScreenAnimation
+import kotlinx.coroutines.delay
+import androidx.compose.ui.unit.sp
+import androidx.compose.ui.draw.clip
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.material.icons.filled.KeyboardArrowDown
+import androidx.compose.material.icons.automirrored.filled.KeyboardArrowLeft
+import androidx.compose.foundation.text.TextAutoSize
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.pager.PagerState
+import androidx.compose.foundation.interaction.collectIsDraggedAsState
+import androidx.compose.foundation.gestures.animateScrollBy
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.core.spring
+import androidx.compose.animation.core.Spring
+import androidx.compose.animation.AnimatedVisibility
 import com.androidwalesir.accuratemoneytracker.ui.components.LiveDot
 import com.androidwalesir.accuratemoneytracker.ui.feature.ai.AiDownloadCard
 import com.androidwalesir.accuratemoneytracker.ui.tour.tourTarget
@@ -133,17 +149,36 @@ fun HomeScreen(
     val headerTo = if (settings.weekMode) shownWeek.plusDays(6) else shownMonth.atEndOfMonth()
     val header by remember(headerFrom, headerTo) { vm.totals(headerFrom, headerTo) }.collectAsState(RangeTotals())
     var totalsSheet by rememberSaveable { mutableStateOf<TotalKind?>(null) }
+    var monthSheet by rememberSaveable { mutableStateOf(false) }
+    fun goToMonth(m: YearMonth) {
+        val day = if (m == thisMonth) today else m.atDay(1)
+        scope.launch {
+            if (settings.weekMode) weekPager.scrollToPage(CENTER + ChronoUnit.WEEKS.between(thisWeek, CalendarMath.weekStart(day, settings.firstDayOfWeek)).toInt())
+            else monthPager.scrollToPage(CENTER + ChronoUnit.MONTHS.between(thisMonth, m).toInt())
+        }
+        selectedEpoch = day.toEpochDay()
+    }
+    val dragged by monthPager.interactionSource.collectIsDraggedAsState()
+    SwipeHintEffect(monthPager, dragged, showHint = prefs.tourDone && !prefs.monthSwipeSeen && !settings.weekMode, still = prefs.screenAnimation == ScreenAnimation.NONE, onSwiped = { vm.monthSwiped() })
     val onCurrent = if (settings.weekMode) shownWeek == thisWeek else shownMonth == thisMonth
 
     Scaffold(
         topBar = {
             TopAppBar(
                 title = {
-                    Text(
+                    // Tapping the month opens the list of months.
+                    Row(
+                        Modifier.clip(CircleShape).clickable(onClickLabel = stringResource(R.string.month_choose)) { monthSheet = true }.padding(vertical = 6.dp).testTag("month_title"),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                      Text(
                         if (settings.weekMode) DateTimeFormatter.ofPattern("d MMM", locale).format(shownWeek) + " – " +
                             DateTimeFormatter.ofPattern("d MMM", locale).format(shownWeek.plusDays(6))
                         else DateTimeFormatter.ofPattern("LLLL yyyy", locale).format(shownMonth),
-                    )
+                        Modifier.weight(1f, fill = false), maxLines = 1, autoSize = TextAutoSize.StepBased(minFontSize = 13.sp, maxFontSize = 22.sp),
+                      )
+                      Icon(Icons.Filled.KeyboardArrowDown, null, tint = MaterialTheme.colorScheme.primary)
+                    }
                 },
                 actions = {
                     if (!onCurrent) TextButton(onClick = {
@@ -258,6 +293,7 @@ fun HomeScreen(
                             onDayClick = { d -> selectedEpoch = d.toEpochDay(); sheetDayEpoch = d.toEpochDay() },
                         )
                     }
+                    AnimatedVisibility(!prefs.monthSwipeSeen, Modifier.align(Alignment.CenterHorizontally)) { SwipePill() }
                 } else {
                     HorizontalPager(weekPager, verticalAlignment = Alignment.Top) { page ->
                         val start = thisWeek.plusWeeks((page - CENTER).toLong())
@@ -294,6 +330,13 @@ fun HomeScreen(
         )
     }
 
+    if (monthSheet && sheetBase != null) {
+        MonthPickerSheet(
+            shown = if (settings.weekMode) YearMonth.from(selected) else shownMonth, now = thisMonth, base = sheetBase, vm = vm,
+            onMonth = { if (it != (if (settings.weekMode) YearMonth.from(selected) else shownMonth)) goToMonth(it) }, onDismiss = { monthSheet = false },
+        )
+    }
+
     sheetDayEpoch?.let { epoch ->
         DaySheet(
             date = LocalDate.ofEpochDay(epoch),
@@ -305,6 +348,37 @@ fun HomeScreen(
             onDeleteTx = onDeleteTx,
             onAdd = { onAdd(LocalDate.ofEpochDay(epoch)) },
         )
+    }
+}
+
+/** Until the first swipe: the calendar peeks at its neighbour once, which shows that it can be moved. */
+@Composable
+private fun SwipeHintEffect(pager: PagerState, dragged: Boolean, showHint: Boolean, still: Boolean, onSwiped: () -> Unit) {
+    var start by remember { mutableStateOf<Int?>(null) }
+    LaunchedEffect(dragged) { if (dragged && start == null) start = pager.settledPage }
+    // Counts only when a finger moved it to another month.
+    LaunchedEffect(pager.settledPage) { start?.let { if (it != pager.settledPage && showHint) onSwiped() } }
+    var peeked by rememberSaveable { mutableStateOf(false) }
+    LaunchedEffect(showHint) {
+        if (!showHint || peeked || still) return@LaunchedEffect
+        delay(1_200)
+        if (pager.isScrollInProgress) return@LaunchedEffect
+        peeked = true
+        val by = pager.layoutInfo.pageSize * 0.22f
+        pager.animateScrollBy(by, tween(450))
+        pager.animateScrollBy(-by, spring(Spring.DampingRatioMediumBouncy, Spring.StiffnessLow))
+    }
+}
+
+/** "Swipe to change the month", below the calendar until the user has done it. */
+@Composable
+private fun SwipePill() {
+    Surface(shape = CircleShape, color = MaterialTheme.colorScheme.tertiaryContainer, modifier = Modifier.testTag("month_swipe_hint")) {
+        Row(Modifier.padding(horizontal = 14.dp, vertical = 8.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+            Icon(Icons.AutoMirrored.Filled.KeyboardArrowLeft, null, Modifier.size(18.dp))
+            Text(stringResource(R.string.month_swipe_hint), style = MaterialTheme.typography.labelLarge)
+            Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, null, Modifier.size(18.dp))
+        }
     }
 }
 

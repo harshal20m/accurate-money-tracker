@@ -73,6 +73,8 @@ data class UserPrefs(
     val tourDone: Boolean = false,
     /** The user has found out that the category chips scroll sideways. */
     val categorySwipeSeen: Boolean = false,
+    /** The user has swiped the calendar to another month, so the hint can go. */
+    val monthSwipeSeen: Boolean = false,
     /** Opt-in: fetch ECB reference rates (only for showing converted values and suggesting rates). */
     val fxOnlineEnabled: Boolean = false,
     /** Weekly and monthly summary notifications. */
@@ -165,6 +167,7 @@ class UserPrefsRepository @Inject constructor(private val store: DataStore<Prefe
             reminder = reminderOf(p),
             tourDone = p[TOUR_DONE] ?: false,
             categorySwipeSeen = p[CATEGORY_SWIPE_SEEN] ?: false,
+            monthSwipeSeen = p[MONTH_SWIPE_SEEN] ?: false,
             fxOnlineEnabled = p[FX_ONLINE] ?: false,
             reportSummaryEnabled = p[REPORT_SUMMARY] ?: false,
             appLock = p[APP_LOCK] ?: false,
@@ -256,6 +259,7 @@ class UserPrefsRepository @Inject constructor(private val store: DataStore<Prefe
         if (r == null) { it.remove(UPDATE_VERSION); return@edit }
         it[UPDATE_VERSION] = r.version; it[UPDATE_URL] = r.url; it[UPDATE_NOTES] = r.notes.joinToString("\n")
     }
+    suspend fun setMonthSwipeSeen() = store.edit { it[MONTH_SWIPE_SEEN] = true }
     suspend fun setCategorySwipeSeen() = store.edit { it[CATEGORY_SWIPE_SEEN] = true }
 
     suspend fun setFxOnline(on: Boolean) = store.edit { it[FX_ONLINE] = on }
@@ -363,6 +367,7 @@ class UserPrefsRepository @Inject constructor(private val store: DataStore<Prefe
         private val UPDATE_NOTIFIED = stringPreferencesKey("update_notified")
         private val UPDATE_CHECKED = longPreferencesKey("update_checked")
         private val TOUR_DONE = booleanPreferencesKey("tour_done")
+        private val MONTH_SWIPE_SEEN = booleanPreferencesKey("month_swipe_seen")
         private val CATEGORY_SWIPE_SEEN = booleanPreferencesKey("category_swipe_seen")
         private val REMINDER = booleanPreferencesKey("daily_reminder")
         private val REMINDER_MINUTE = intPreferencesKey("daily_reminder_minute")

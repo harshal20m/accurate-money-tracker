@@ -223,6 +223,14 @@
 
     <!-- Phase 2: calendar and day -->
     <string name="cal_today">Today</string>
+    <string name="month_swipe_hint">Swipe to change the month</string>
+    <string name="month_choose">Choose a month</string>
+    <string name="month_open">Show %1$s</string>
+    <string name="month_no_entries">No entries</string>
+    <plurals name="month_entries">
+        <item quantity="one">%1$d entry</item>
+        <item quantity="other">%1$d entries</item>
+    </plurals>
     <string name="cal_month_view">Month view</string>
     <string name="cal_week_view">Week view</string>
     <string name="cal_spent">Spent</string>

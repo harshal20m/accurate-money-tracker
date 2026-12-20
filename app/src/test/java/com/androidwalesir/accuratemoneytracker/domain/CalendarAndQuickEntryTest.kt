@@ -12,6 +12,16 @@ import java.time.LocalDate
 import java.time.YearMonth
 
 class CalendarAndQuickEntryTest {
+    @Test fun pickerOffersAllMonthsWithEntries() {
+        val now = java.time.YearMonth.of(2026, 12)
+        val few = CalendarMath.pickerMonths(emptyList(), now, now)
+        assertEquals("a year back, three to come", java.time.YearMonth.of(2026, 1) to java.time.YearMonth.of(2027, 3), few.first() to few.last())
+        assertEquals(15, few.size)
+        val old = java.time.YearMonth.of(2024, 5)
+        assertEquals("no gaps", 35, CalendarMath.pickerMonths(listOf(old, now), now, now).size)
+        assertEquals(java.time.YearMonth.of(2028, 1), CalendarMath.pickerMonths(listOf(now), now, java.time.YearMonth.of(2028, 1)).last())
+    }
+
     @Test fun monthGridMondayFirst() {
         // Dec 2026 starts on a Tuesday.
         val cells = CalendarMath.monthCells(YearMonth.of(2026, 12), DayOfWeek.MONDAY)

@@ -28,6 +28,9 @@ data class DayTotal(
     val count: Int,
 )
 
+/** A calendar month's sums; [month] is yyyyMM. */
+data class MonthTotal(val month: Int, val expenseMinor: Long, val incomeMinor: Long, val count: Int)
+
 /** A transaction with the names needed to display it. */
 data class TransactionRow(
     @Embedded val tx: TransactionEntity,
@@ -60,6 +63,20 @@ interface TransactionDao {
         """
     )
     fun observeDayTotals(from: Int, to: Int): Flow<List<DayTotal>>
+
+    /** Every month that has entries, counted like the calendar's totals. */
+    @Query(
+        """
+        SELECT localDate / 100 AS month,
+          COALESCE(SUM(CASE WHEN type = 'EXPENSE' THEN baseAmountMinor END), 0) AS expenseMinor,
+          COALESCE(SUM(CASE WHEN type = 'INCOME' THEN baseAmountMinor END), 0) AS incomeMinor,
+          COUNT(*) AS count
+        FROM transactions
+        WHERE isDeleted = 0 AND lendBorrowId IS NULL
+        GROUP BY localDate / 100 ORDER BY month
+        """
+    )
+    fun observeMonthTotals(): Flow<List<MonthTotal>>
 
     @Query("$ROW_SELECT WHERE t.isDeleted = 0 AND t.localDate = :day ORDER BY t.dateTime DESC, t.id DESC")
     fun observeDay(day: Int): Flow<List<TransactionRow>>

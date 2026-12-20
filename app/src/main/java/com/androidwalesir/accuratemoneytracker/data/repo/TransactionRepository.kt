@@ -1,5 +1,6 @@
 package com.androidwalesir.accuratemoneytracker.data.repo
 
+import com.androidwalesir.accuratemoneytracker.data.db.dao.MonthTotal
 import kotlinx.coroutines.flow.first
 import java.time.LocalDate
 import com.androidwalesir.accuratemoneytracker.core.money.Money
@@ -46,6 +47,7 @@ class TransactionRepository @Inject constructor(
     private val clock: Clock,
 ) {
     fun observeDayTotals(fromDay: Int, toDay: Int): Flow<List<DayTotal>> = dao.observeDayTotals(fromDay, toDay)
+    fun observeMonthTotals(): Flow<List<MonthTotal>> = dao.observeMonthTotals()
     fun observeDay(day: Int): Flow<List<TransactionRow>> = dao.observeDay(day)
     fun observeByAccount(accountId: Long): Flow<List<TransactionRow>> = dao.observeByAccount(accountId)
     fun observeTypeBetween(type: TransactionType, fromDay: Int, toDay: Int, limit: Int): Flow<List<TransactionRow>> =

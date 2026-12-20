@@ -69,6 +69,16 @@ class TransactionRepositoryTest {
         assertEquals(10_350L, repo.observeDayTotals(20261218, 20261218).first().single().expenseMinor)
     }
 
+    @Test fun monthTotalsForThePicker() = runTest {
+        repo.save(tx(TransactionType.EXPENSE, 100, 20261130, 100, food))
+        repo.save(tx(TransactionType.EXPENSE, 250, 20261201, 250, food))
+        repo.save(tx(TransactionType.INCOME, 5000, 20261231, 5000, salary))
+        repo.delete(repo.save(tx(TransactionType.EXPENSE, 9, 20261005, 9, food)))
+        val m = repo.observeMonthTotals().first()
+        assertEquals("months with only deleted entries are left out", listOf(202611, 202612), m.map { it.month })
+        assertEquals(listOf(250L, 5000L, 2L), m[1].let { listOf(it.expenseMinor, it.incomeMinor, it.count.toLong()) })
+    }
+
     @Test fun dayRowsCarryNames() = runTest {
         repo.save(tx(TransactionType.TRANSFER, 700, 20261218, 700, to = usdCash))
         val row = repo.observeDay(20261218).first().single()
