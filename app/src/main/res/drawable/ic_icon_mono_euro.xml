@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- One-colour version for themed icons. Made by tools/icons.py: change it there. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:aapt="http://schemas.android.com/aapt"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="108"
+    android:viewportHeight="108">
+    <path android:pathData="M34.2,52.4L43,30.2L51.8,52.4M37.3,45L48.7,45M63.4,52.4L63.4,46.4" android:strokeColor="#FF000000" android:strokeWidth="5.4" android:strokeLineCap="round" android:strokeLineJoin="round" />
+    <path android:pathData="M55.1,31.6a8.3,8.3 0,1 1,16.6 0a8.3,8.3 0,1 1,-16.6 0z" android:strokeColor="#FF000000" android:strokeWidth="1.8" android:strokeLineCap="round" android:strokeLineJoin="round" />
+    <path android:pathData="M66.52,28.38C63.92,26.3 61.11,27.96 61.11,31.6C61.11,35.24 63.92,36.9 66.52,34.82M59.45,30.46H64.86M59.45,32.74H64.65" android:strokeColor="#FF000000" android:strokeWidth="1.75" android:strokeLineCap="round" android:strokeLineJoin="round" />
+    <path android:pathData="M31,71.2a23,13 0,1 1,46 0a23,13 0,1 1,-46 0zM42,71.2a3.6,5.8 0,1 1,7.2 0a3.6,5.8 0,1 1,-7.2 0zM58.8,71.2a3.6,5.8 0,1 1,7.2 0a3.6,5.8 0,1 1,-7.2 0z" android:fillType="evenOdd" android:fillColor="#FF000000" />
+</vector>

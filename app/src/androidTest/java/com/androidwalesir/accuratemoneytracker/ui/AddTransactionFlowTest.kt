@@ -21,7 +21,7 @@ import androidx.compose.ui.semantics.SemanticsActions
 import androidx.test.core.app.ActivityScenario
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
-import com.androidwalesir.accuratemoneytracker.MainActivity
+import com.androidwalesir.accuratemoneytracker.AppActivity
 import com.androidwalesir.accuratemoneytracker.R
 import com.androidwalesir.accuratemoneytracker.core.time.DayKey
 import com.androidwalesir.accuratemoneytracker.data.db.AppDatabase
@@ -49,7 +49,7 @@ class AddTransactionFlowTest {
     }
 
     @Test fun addExpenseInTwoTapsAfterAmount_thenDeleteAndUndo() {
-        ActivityScenario.launch(MainActivity::class.java).use {
+        ActivityScenario.launch(AppActivity::class.java).use {
             // Onboarding with defaults.
             compose.waitUntilAtLeastOneExists(hasText(s(R.string.onboarding_welcome_title)), 10_000)
             compose.onNodeWithTag("onboarding_continue").performClick()

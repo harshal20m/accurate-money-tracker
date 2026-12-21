@@ -1,0 +1,29 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- "Ai" with a coin as its dot, and a pig's nose. Made by tools/icons.py: change it there. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:aapt="http://schemas.android.com/aapt"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="108"
+    android:viewportHeight="108">
+    <path android:pathData="M34.2,52.4L43,30.2L51.8,52.4M37.3,45L48.7,45M63.4,52.4L63.4,46.4" android:strokeColor="#FFFFFFFF" android:strokeWidth="5.4" android:strokeLineCap="round" android:strokeLineJoin="round" />
+    <path android:pathData="M54.2,32.4a9.2,9.2 0,1 1,18.4 0a9.2,9.2 0,1 1,-18.4 0z" android:fillColor="#FFD98E12" />
+    <path android:pathData="M54.2,31.6a9.2,9.2 0,1 1,18.4 0a9.2,9.2 0,1 1,-18.4 0z">
+        <aapt:attr name="android:fillColor"><gradient android:startX="57.88" android:startY="22.4" android:endX="68.92" android:endY="40.8" android:type="linear">
+            <item android:color="#FFFFE58C" android:offset="0" />
+            <item android:color="#FFFFBC33" android:offset="1" />
+        </gradient></aapt:attr>
+    </path>
+    <path android:pathData="M55.5,31.6a7.9,7.9 0,1 1,15.8 0a7.9,7.9 0,1 1,-15.8 0z" android:strokeColor="#FFE9A520" android:strokeWidth="0.9" android:strokeLineCap="round" android:strokeLineJoin="round" />
+    <path android:pathData="M66.1,28.48C65.06,26.3 61.74,26.71 61.74,29.73C61.74,32.22 62.78,33.78 60.7,36.07H66.42M60.18,31.91H65.06" android:strokeColor="#FF7A3E00" android:strokeWidth="1.75" android:strokeLineCap="round" android:strokeLineJoin="round" />
+    <path android:pathData="M31,73.2a23,13 0,1 1,46 0a23,13 0,1 1,-46 0z" android:fillColor="#FFE8728D" />
+    <path android:pathData="M31,71.2a23,13 0,1 1,46 0a23,13 0,1 1,-46 0z">
+        <aapt:attr name="android:fillColor"><gradient android:startX="42.5" android:startY="58.2" android:endX="63.2" android:endY="84.2" android:type="linear">
+            <item android:color="#FFFFD3DC" android:offset="0" />
+            <item android:color="#FFF68BA4" android:offset="1" />
+        </gradient></aapt:attr>
+    </path>
+    <path android:pathData="M39.74,63.14Q49.4,58.85 59.75,60.02" android:strokeColor="#99FFFFFF" android:strokeWidth="2" android:strokeLineCap="round" android:strokeLineJoin="round" />
+    <path android:pathData="M42,71.2a3.6,5.8 0,1 1,7.2 0a3.6,5.8 0,1 1,-7.2 0z" android:fillColor="#FF6B1A37" />
+    <path android:pathData="M58.8,71.2a3.6,5.8 0,1 1,7.2 0a3.6,5.8 0,1 1,-7.2 0z" android:fillColor="#FF6B1A37" />
+</vector>

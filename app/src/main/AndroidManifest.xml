@@ -24,16 +24,315 @@
 
         <!-- No screenOrientation / aspect locks: required for large screens on targetSdk 37. -->
         <activity
-            android:name=".MainActivity"
+            android:name=".AppActivity"
             android:exported="true"
             android:launchMode="singleTop"
             android:theme="@style/Theme.AccurateMoneyTracker.Splash"
-            android:windowSoftInputMode="adjustResize">
-            <intent-filter>
-                <action android:name="android.intent.action.MAIN" />
-                <category android:name="android.intent.category.LAUNCHER" />
-            </intent-filter>
-        </activity>
+            android:windowSoftInputMode="adjustResize" />
+        <!--
+            How the app is started, one entry per icon (design and currency); AppIcons keeps exactly one enabled.
+            ".MainActivity" was the activity before: with that name, icons already on home screens stay where they are.
+            Never remove an entry that was released: whoever has it enabled couldn't open the app any more.
+        -->
+        <!-- icons: made by tools/icons.py -->
+        <activity-alias android:name=".icon.none_plain" android:targetActivity=".AppActivity" android:exported="true" android:enabled="false" android:icon="@mipmap/ic_icon_none_plain">
+            <intent-filter><action android:name="android.intent.action.MAIN" /><category android:name="android.intent.category.LAUNCHER" /></intent-filter>
+        </activity-alias>
+        <activity-alias android:name=".MainActivity" android:targetActivity=".AppActivity" android:exported="true" android:enabled="true" android:icon="@mipmap/ic_launcher">
+            <intent-filter><action android:name="android.intent.action.MAIN" /><category android:name="android.intent.category.LAUNCHER" /></intent-filter>
+        </activity-alias>
+        <activity-alias android:name=".icon.none_rupee" android:targetActivity=".AppActivity" android:exported="true" android:enabled="false" android:icon="@mipmap/ic_icon_none_rupee">
+            <intent-filter><action android:name="android.intent.action.MAIN" /><category android:name="android.intent.category.LAUNCHER" /></intent-filter>
+        </activity-alias>
+        <activity-alias android:name=".icon.none_euro" android:targetActivity=".AppActivity" android:exported="true" android:enabled="false" android:icon="@mipmap/ic_icon_none_euro">
+            <intent-filter><action android:name="android.intent.action.MAIN" /><category android:name="android.intent.category.LAUNCHER" /></intent-filter>
+        </activity-alias>
+        <activity-alias android:name=".icon.none_pound" android:targetActivity=".AppActivity" android:exported="true" android:enabled="false" android:icon="@mipmap/ic_icon_none_pound">
+            <intent-filter><action android:name="android.intent.action.MAIN" /><category android:name="android.intent.category.LAUNCHER" /></intent-filter>
+        </activity-alias>
+        <activity-alias android:name=".icon.none_yen" android:targetActivity=".AppActivity" android:exported="true" android:enabled="false" android:icon="@mipmap/ic_icon_none_yen">
+            <intent-filter><action android:name="android.intent.action.MAIN" /><category android:name="android.intent.category.LAUNCHER" /></intent-filter>
+        </activity-alias>
+        <activity-alias android:name=".icon.none_won" android:targetActivity=".AppActivity" android:exported="true" android:enabled="false" android:icon="@mipmap/ic_icon_none_won">
+            <intent-filter><action android:name="android.intent.action.MAIN" /><category android:name="android.intent.category.LAUNCHER" /></intent-filter>
+        </activity-alias>
+        <activity-alias android:name=".icon.none_ruble" android:targetActivity=".AppActivity" android:exported="true" android:enabled="false" android:icon="@mipmap/ic_icon_none_ruble">
+            <intent-filter><action android:name="android.intent.action.MAIN" /><category android:name="android.intent.category.LAUNCHER" /></intent-filter>
+        </activity-alias>
+        <activity-alias android:name=".icon.none_lira" android:targetActivity=".AppActivity" android:exported="true" android:enabled="false" android:icon="@mipmap/ic_icon_none_lira">
+            <intent-filter><action android:name="android.intent.action.MAIN" /><category android:name="android.intent.category.LAUNCHER" /></intent-filter>
+        </activity-alias>
+        <activity-alias android:name=".icon.none_peso" android:targetActivity=".AppActivity" android:exported="true" android:enabled="false" android:icon="@mipmap/ic_icon_none_peso">
+            <intent-filter><action android:name="android.intent.action.MAIN" /><category android:name="android.intent.category.LAUNCHER" /></intent-filter>
+        </activity-alias>
+        <activity-alias android:name=".icon.none_naira" android:targetActivity=".AppActivity" android:exported="true" android:enabled="false" android:icon="@mipmap/ic_icon_none_naira">
+            <intent-filter><action android:name="android.intent.action.MAIN" /><category android:name="android.intent.category.LAUNCHER" /></intent-filter>
+        </activity-alias>
+        <activity-alias android:name=".icon.aurora_plain" android:targetActivity=".AppActivity" android:exported="true" android:enabled="false" android:icon="@mipmap/ic_icon_aurora_plain">
+            <intent-filter><action android:name="android.intent.action.MAIN" /><category android:name="android.intent.category.LAUNCHER" /></intent-filter>
+        </activity-alias>
+        <activity-alias android:name=".icon.aurora_dollar" android:targetActivity=".AppActivity" android:exported="true" android:enabled="false" android:icon="@mipmap/ic_icon_aurora_dollar">
+            <intent-filter><action android:name="android.intent.action.MAIN" /><category android:name="android.intent.category.LAUNCHER" /></intent-filter>
+        </activity-alias>
+        <activity-alias android:name=".icon.aurora_rupee" android:targetActivity=".AppActivity" android:exported="true" android:enabled="false" android:icon="@mipmap/ic_icon_aurora_rupee">
+            <intent-filter><action android:name="android.intent.action.MAIN" /><category android:name="android.intent.category.LAUNCHER" /></intent-filter>
+        </activity-alias>
+        <activity-alias android:name=".icon.aurora_euro" android:targetActivity=".AppActivity" android:exported="true" android:enabled="false" android:icon="@mipmap/ic_icon_aurora_euro">
+            <intent-filter><action android:name="android.intent.action.MAIN" /><category android:name="android.intent.category.LAUNCHER" /></intent-filter>
+        </activity-alias>
+        <activity-alias android:name=".icon.aurora_pound" android:targetActivity=".AppActivity" android:exported="true" android:enabled="false" android:icon="@mipmap/ic_icon_aurora_pound">
+            <intent-filter><action android:name="android.intent.action.MAIN" /><category android:name="android.intent.category.LAUNCHER" /></intent-filter>
+        </activity-alias>
+        <activity-alias android:name=".icon.aurora_yen" android:targetActivity=".AppActivity" android:exported="true" android:enabled="false" android:icon="@mipmap/ic_icon_aurora_yen">
+            <intent-filter><action android:name="android.intent.action.MAIN" /><category android:name="android.intent.category.LAUNCHER" /></intent-filter>
+        </activity-alias>
+        <activity-alias android:name=".icon.aurora_won" android:targetActivity=".AppActivity" android:exported="true" android:enabled="false" android:icon="@mipmap/ic_icon_aurora_won">
+            <intent-filter><action android:name="android.intent.action.MAIN" /><category android:name="android.intent.category.LAUNCHER" /></intent-filter>
+        </activity-alias>
+        <activity-alias android:name=".icon.aurora_ruble" android:targetActivity=".AppActivity" android:exported="true" android:enabled="false" android:icon="@mipmap/ic_icon_aurora_ruble">
+            <intent-filter><action android:name="android.intent.action.MAIN" /><category android:name="android.intent.category.LAUNCHER" /></intent-filter>
+        </activity-alias>
+        <activity-alias android:name=".icon.aurora_lira" android:targetActivity=".AppActivity" android:exported="true" android:enabled="false" android:icon="@mipmap/ic_icon_aurora_lira">
+            <intent-filter><action android:name="android.intent.action.MAIN" /><category android:name="android.intent.category.LAUNCHER" /></intent-filter>
+        </activity-alias>
+        <activity-alias android:name=".icon.aurora_peso" android:targetActivity=".AppActivity" android:exported="true" android:enabled="false" android:icon="@mipmap/ic_icon_aurora_peso">
+            <intent-filter><action android:name="android.intent.action.MAIN" /><category android:name="android.intent.category.LAUNCHER" /></intent-filter>
+        </activity-alias>
+        <activity-alias android:name=".icon.aurora_naira" android:targetActivity=".AppActivity" android:exported="true" android:enabled="false" android:icon="@mipmap/ic_icon_aurora_naira">
+            <intent-filter><action android:name="android.intent.action.MAIN" /><category android:name="android.intent.category.LAUNCHER" /></intent-filter>
+        </activity-alias>
+        <activity-alias android:name=".icon.botanical_plain" android:targetActivity=".AppActivity" android:exported="true" android:enabled="false" android:icon="@mipmap/ic_icon_botanical_plain">
+            <intent-filter><action android:name="android.intent.action.MAIN" /><category android:name="android.intent.category.LAUNCHER" /></intent-filter>
+        </activity-alias>
+        <activity-alias android:name=".icon.botanical_dollar" android:targetActivity=".AppActivity" android:exported="true" android:enabled="false" android:icon="@mipmap/ic_icon_botanical_dollar">
+            <intent-filter><action android:name="android.intent.action.MAIN" /><category android:name="android.intent.category.LAUNCHER" /></intent-filter>
+        </activity-alias>
+        <activity-alias android:name=".icon.botanical_rupee" android:targetActivity=".AppActivity" android:exported="true" android:enabled="false" android:icon="@mipmap/ic_icon_botanical_rupee">
+            <intent-filter><action android:name="android.intent.action.MAIN" /><category android:name="android.intent.category.LAUNCHER" /></intent-filter>
+        </activity-alias>
+        <activity-alias android:name=".icon.botanical_euro" android:targetActivity=".AppActivity" android:exported="true" android:enabled="false" android:icon="@mipmap/ic_icon_botanical_euro">
+            <intent-filter><action android:name="android.intent.action.MAIN" /><category android:name="android.intent.category.LAUNCHER" /></intent-filter>
+        </activity-alias>
+        <activity-alias android:name=".icon.botanical_pound" android:targetActivity=".AppActivity" android:exported="true" android:enabled="false" android:icon="@mipmap/ic_icon_botanical_pound">
+            <intent-filter><action android:name="android.intent.action.MAIN" /><category android:name="android.intent.category.LAUNCHER" /></intent-filter>
+        </activity-alias>
+        <activity-alias android:name=".icon.botanical_yen" android:targetActivity=".AppActivity" android:exported="true" android:enabled="false" android:icon="@mipmap/ic_icon_botanical_yen">
+            <intent-filter><action android:name="android.intent.action.MAIN" /><category android:name="android.intent.category.LAUNCHER" /></intent-filter>
+        </activity-alias>
+        <activity-alias android:name=".icon.botanical_won" android:targetActivity=".AppActivity" android:exported="true" android:enabled="false" android:icon="@mipmap/ic_icon_botanical_won">
+            <intent-filter><action android:name="android.intent.action.MAIN" /><category android:name="android.intent.category.LAUNCHER" /></intent-filter>
+        </activity-alias>
+        <activity-alias android:name=".icon.botanical_ruble" android:targetActivity=".AppActivity" android:exported="true" android:enabled="false" android:icon="@mipmap/ic_icon_botanical_ruble">
+            <intent-filter><action android:name="android.intent.action.MAIN" /><category android:name="android.intent.category.LAUNCHER" /></intent-filter>
+        </activity-alias>
+        <activity-alias android:name=".icon.botanical_lira" android:targetActivity=".AppActivity" android:exported="true" android:enabled="false" android:icon="@mipmap/ic_icon_botanical_lira">
+            <intent-filter><action android:name="android.intent.action.MAIN" /><category android:name="android.intent.category.LAUNCHER" /></intent-filter>
+        </activity-alias>
+        <activity-alias android:name=".icon.botanical_peso" android:targetActivity=".AppActivity" android:exported="true" android:enabled="false" android:icon="@mipmap/ic_icon_botanical_peso">
+            <intent-filter><action android:name="android.intent.action.MAIN" /><category android:name="android.intent.category.LAUNCHER" /></intent-filter>
+        </activity-alias>
+        <activity-alias android:name=".icon.botanical_naira" android:targetActivity=".AppActivity" android:exported="true" android:enabled="false" android:icon="@mipmap/ic_icon_botanical_naira">
+            <intent-filter><action android:name="android.intent.action.MAIN" /><category android:name="android.intent.category.LAUNCHER" /></intent-filter>
+        </activity-alias>
+        <activity-alias android:name=".icon.city_lights_plain" android:targetActivity=".AppActivity" android:exported="true" android:enabled="false" android:icon="@mipmap/ic_icon_city_lights_plain">
+            <intent-filter><action android:name="android.intent.action.MAIN" /><category android:name="android.intent.category.LAUNCHER" /></intent-filter>
+        </activity-alias>
+        <activity-alias android:name=".icon.city_lights_dollar" android:targetActivity=".AppActivity" android:exported="true" android:enabled="false" android:icon="@mipmap/ic_icon_city_lights_dollar">
+            <intent-filter><action android:name="android.intent.action.MAIN" /><category android:name="android.intent.category.LAUNCHER" /></intent-filter>
+        </activity-alias>
+        <activity-alias android:name=".icon.city_lights_rupee" android:targetActivity=".AppActivity" android:exported="true" android:enabled="false" android:icon="@mipmap/ic_icon_city_lights_rupee">
+            <intent-filter><action android:name="android.intent.action.MAIN" /><category android:name="android.intent.category.LAUNCHER" /></intent-filter>
+        </activity-alias>
+        <activity-alias android:name=".icon.city_lights_euro" android:targetActivity=".AppActivity" android:exported="true" android:enabled="false" android:icon="@mipmap/ic_icon_city_lights_euro">
+            <intent-filter><action android:name="android.intent.action.MAIN" /><category android:name="android.intent.category.LAUNCHER" /></intent-filter>
+        </activity-alias>
+        <activity-alias android:name=".icon.city_lights_pound" android:targetActivity=".AppActivity" android:exported="true" android:enabled="false" android:icon="@mipmap/ic_icon_city_lights_pound">
+            <intent-filter><action android:name="android.intent.action.MAIN" /><category android:name="android.intent.category.LAUNCHER" /></intent-filter>
+        </activity-alias>
+        <activity-alias android:name=".icon.city_lights_yen" android:targetActivity=".AppActivity" android:exported="true" android:enabled="false" android:icon="@mipmap/ic_icon_city_lights_yen">
+            <intent-filter><action android:name="android.intent.action.MAIN" /><category android:name="android.intent.category.LAUNCHER" /></intent-filter>
+        </activity-alias>
+        <activity-alias android:name=".icon.city_lights_won" android:targetActivity=".AppActivity" android:exported="true" android:enabled="false" android:icon="@mipmap/ic_icon_city_lights_won">
+            <intent-filter><action android:name="android.intent.action.MAIN" /><category android:name="android.intent.category.LAUNCHER" /></intent-filter>
+        </activity-alias>
+        <activity-alias android:name=".icon.city_lights_ruble" android:targetActivity=".AppActivity" android:exported="true" android:enabled="false" android:icon="@mipmap/ic_icon_city_lights_ruble">
+            <intent-filter><action android:name="android.intent.action.MAIN" /><category android:name="android.intent.category.LAUNCHER" /></intent-filter>
+        </activity-alias>
+        <activity-alias android:name=".icon.city_lights_lira" android:targetActivity=".AppActivity" android:exported="true" android:enabled="false" android:icon="@mipmap/ic_icon_city_lights_lira">
+            <intent-filter><action android:name="android.intent.action.MAIN" /><category android:name="android.intent.category.LAUNCHER" /></intent-filter>
+        </activity-alias>
+        <activity-alias android:name=".icon.city_lights_peso" android:targetActivity=".AppActivity" android:exported="true" android:enabled="false" android:icon="@mipmap/ic_icon_city_lights_peso">
+            <intent-filter><action android:name="android.intent.action.MAIN" /><category android:name="android.intent.category.LAUNCHER" /></intent-filter>
+        </activity-alias>
+        <activity-alias android:name=".icon.city_lights_naira" android:targetActivity=".AppActivity" android:exported="true" android:enabled="false" android:icon="@mipmap/ic_icon_city_lights_naira">
+            <intent-filter><action android:name="android.intent.action.MAIN" /><category android:name="android.intent.category.LAUNCHER" /></intent-filter>
+        </activity-alias>
+        <activity-alias android:name=".icon.mountain_dawn_plain" android:targetActivity=".AppActivity" android:exported="true" android:enabled="false" android:icon="@mipmap/ic_icon_mountain_dawn_plain">
+            <intent-filter><action android:name="android.intent.action.MAIN" /><category android:name="android.intent.category.LAUNCHER" /></intent-filter>
+        </activity-alias>
+        <activity-alias android:name=".icon.mountain_dawn_dollar" android:targetActivity=".AppActivity" android:exported="true" android:enabled="false" android:icon="@mipmap/ic_icon_mountain_dawn_dollar">
+            <intent-filter><action android:name="android.intent.action.MAIN" /><category android:name="android.intent.category.LAUNCHER" /></intent-filter>
+        </activity-alias>
+        <activity-alias android:name=".icon.mountain_dawn_rupee" android:targetActivity=".AppActivity" android:exported="true" android:enabled="false" android:icon="@mipmap/ic_icon_mountain_dawn_rupee">
+            <intent-filter><action android:name="android.intent.action.MAIN" /><category android:name="android.intent.category.LAUNCHER" /></intent-filter>
+        </activity-alias>
+        <activity-alias android:name=".icon.mountain_dawn_euro" android:targetActivity=".AppActivity" android:exported="true" android:enabled="false" android:icon="@mipmap/ic_icon_mountain_dawn_euro">
+            <intent-filter><action android:name="android.intent.action.MAIN" /><category android:name="android.intent.category.LAUNCHER" /></intent-filter>
+        </activity-alias>
+        <activity-alias android:name=".icon.mountain_dawn_pound" android:targetActivity=".AppActivity" android:exported="true" android:enabled="false" android:icon="@mipmap/ic_icon_mountain_dawn_pound">
+            <intent-filter><action android:name="android.intent.action.MAIN" /><category android:name="android.intent.category.LAUNCHER" /></intent-filter>
+        </activity-alias>
+        <activity-alias android:name=".icon.mountain_dawn_yen" android:targetActivity=".AppActivity" android:exported="true" android:enabled="false" android:icon="@mipmap/ic_icon_mountain_dawn_yen">
+            <intent-filter><action android:name="android.intent.action.MAIN" /><category android:name="android.intent.category.LAUNCHER" /></intent-filter>
+        </activity-alias>
+        <activity-alias android:name=".icon.mountain_dawn_won" android:targetActivity=".AppActivity" android:exported="true" android:enabled="false" android:icon="@mipmap/ic_icon_mountain_dawn_won">
+            <intent-filter><action android:name="android.intent.action.MAIN" /><category android:name="android.intent.category.LAUNCHER" /></intent-filter>
+        </activity-alias>
+        <activity-alias android:name=".icon.mountain_dawn_ruble" android:targetActivity=".AppActivity" android:exported="true" android:enabled="false" android:icon="@mipmap/ic_icon_mountain_dawn_ruble">
+            <intent-filter><action android:name="android.intent.action.MAIN" /><category android:name="android.intent.category.LAUNCHER" /></intent-filter>
+        </activity-alias>
+        <activity-alias android:name=".icon.mountain_dawn_lira" android:targetActivity=".AppActivity" android:exported="true" android:enabled="false" android:icon="@mipmap/ic_icon_mountain_dawn_lira">
+            <intent-filter><action android:name="android.intent.action.MAIN" /><category android:name="android.intent.category.LAUNCHER" /></intent-filter>
+        </activity-alias>
+        <activity-alias android:name=".icon.mountain_dawn_peso" android:targetActivity=".AppActivity" android:exported="true" android:enabled="false" android:icon="@mipmap/ic_icon_mountain_dawn_peso">
+            <intent-filter><action android:name="android.intent.action.MAIN" /><category android:name="android.intent.category.LAUNCHER" /></intent-filter>
+        </activity-alias>
+        <activity-alias android:name=".icon.mountain_dawn_naira" android:targetActivity=".AppActivity" android:exported="true" android:enabled="false" android:icon="@mipmap/ic_icon_mountain_dawn_naira">
+            <intent-filter><action android:name="android.intent.action.MAIN" /><category android:name="android.intent.category.LAUNCHER" /></intent-filter>
+        </activity-alias>
+        <activity-alias android:name=".icon.block_print_plain" android:targetActivity=".AppActivity" android:exported="true" android:enabled="false" android:icon="@mipmap/ic_icon_block_print_plain">
+            <intent-filter><action android:name="android.intent.action.MAIN" /><category android:name="android.intent.category.LAUNCHER" /></intent-filter>
+        </activity-alias>
+        <activity-alias android:name=".icon.block_print_dollar" android:targetActivity=".AppActivity" android:exported="true" android:enabled="false" android:icon="@mipmap/ic_icon_block_print_dollar">
+            <intent-filter><action android:name="android.intent.action.MAIN" /><category android:name="android.intent.category.LAUNCHER" /></intent-filter>
+        </activity-alias>
+        <activity-alias android:name=".icon.block_print_rupee" android:targetActivity=".AppActivity" android:exported="true" android:enabled="false" android:icon="@mipmap/ic_icon_block_print_rupee">
+            <intent-filter><action android:name="android.intent.action.MAIN" /><category android:name="android.intent.category.LAUNCHER" /></intent-filter>
+        </activity-alias>
+        <activity-alias android:name=".icon.block_print_euro" android:targetActivity=".AppActivity" android:exported="true" android:enabled="false" android:icon="@mipmap/ic_icon_block_print_euro">
+            <intent-filter><action android:name="android.intent.action.MAIN" /><category android:name="android.intent.category.LAUNCHER" /></intent-filter>
+        </activity-alias>
+        <activity-alias android:name=".icon.block_print_pound" android:targetActivity=".AppActivity" android:exported="true" android:enabled="false" android:icon="@mipmap/ic_icon_block_print_pound">
+            <intent-filter><action android:name="android.intent.action.MAIN" /><category android:name="android.intent.category.LAUNCHER" /></intent-filter>
+        </activity-alias>
+        <activity-alias android:name=".icon.block_print_yen" android:targetActivity=".AppActivity" android:exported="true" android:enabled="false" android:icon="@mipmap/ic_icon_block_print_yen">
+            <intent-filter><action android:name="android.intent.action.MAIN" /><category android:name="android.intent.category.LAUNCHER" /></intent-filter>
+        </activity-alias>
+        <activity-alias android:name=".icon.block_print_won" android:targetActivity=".AppActivity" android:exported="true" android:enabled="false" android:icon="@mipmap/ic_icon_block_print_won">
+            <intent-filter><action android:name="android.intent.action.MAIN" /><category android:name="android.intent.category.LAUNCHER" /></intent-filter>
+        </activity-alias>
+        <activity-alias android:name=".icon.block_print_ruble" android:targetActivity=".AppActivity" android:exported="true" android:enabled="false" android:icon="@mipmap/ic_icon_block_print_ruble">
+            <intent-filter><action android:name="android.intent.action.MAIN" /><category android:name="android.intent.category.LAUNCHER" /></intent-filter>
+        </activity-alias>
+        <activity-alias android:name=".icon.block_print_lira" android:targetActivity=".AppActivity" android:exported="true" android:enabled="false" android:icon="@mipmap/ic_icon_block_print_lira">
+            <intent-filter><action android:name="android.intent.action.MAIN" /><category android:name="android.intent.category.LAUNCHER" /></intent-filter>
+        </activity-alias>
+        <activity-alias android:name=".icon.block_print_peso" android:targetActivity=".AppActivity" android:exported="true" android:enabled="false" android:icon="@mipmap/ic_icon_block_print_peso">
+            <intent-filter><action android:name="android.intent.action.MAIN" /><category android:name="android.intent.category.LAUNCHER" /></intent-filter>
+        </activity-alias>
+        <activity-alias android:name=".icon.block_print_naira" android:targetActivity=".AppActivity" android:exported="true" android:enabled="false" android:icon="@mipmap/ic_icon_block_print_naira">
+            <intent-filter><action android:name="android.intent.action.MAIN" /><category android:name="android.intent.category.LAUNCHER" /></intent-filter>
+        </activity-alias>
+        <activity-alias android:name=".icon.great_waves_plain" android:targetActivity=".AppActivity" android:exported="true" android:enabled="false" android:icon="@mipmap/ic_icon_great_waves_plain">
+            <intent-filter><action android:name="android.intent.action.MAIN" /><category android:name="android.intent.category.LAUNCHER" /></intent-filter>
+        </activity-alias>
+        <activity-alias android:name=".icon.great_waves_dollar" android:targetActivity=".AppActivity" android:exported="true" android:enabled="false" android:icon="@mipmap/ic_icon_great_waves_dollar">
+            <intent-filter><action android:name="android.intent.action.MAIN" /><category android:name="android.intent.category.LAUNCHER" /></intent-filter>
+        </activity-alias>
+        <activity-alias android:name=".icon.great_waves_rupee" android:targetActivity=".AppActivity" android:exported="true" android:enabled="false" android:icon="@mipmap/ic_icon_great_waves_rupee">
+            <intent-filter><action android:name="android.intent.action.MAIN" /><category android:name="android.intent.category.LAUNCHER" /></intent-filter>
+        </activity-alias>
+        <activity-alias android:name=".icon.great_waves_euro" android:targetActivity=".AppActivity" android:exported="true" android:enabled="false" android:icon="@mipmap/ic_icon_great_waves_euro">
+            <intent-filter><action android:name="android.intent.action.MAIN" /><category android:name="android.intent.category.LAUNCHER" /></intent-filter>
+        </activity-alias>
+        <activity-alias android:name=".icon.great_waves_pound" android:targetActivity=".AppActivity" android:exported="true" android:enabled="false" android:icon="@mipmap/ic_icon_great_waves_pound">
+            <intent-filter><action android:name="android.intent.action.MAIN" /><category android:name="android.intent.category.LAUNCHER" /></intent-filter>
+        </activity-alias>
+        <activity-alias android:name=".icon.great_waves_yen" android:targetActivity=".AppActivity" android:exported="true" android:enabled="false" android:icon="@mipmap/ic_icon_great_waves_yen">
+            <intent-filter><action android:name="android.intent.action.MAIN" /><category android:name="android.intent.category.LAUNCHER" /></intent-filter>
+        </activity-alias>
+        <activity-alias android:name=".icon.great_waves_won" android:targetActivity=".AppActivity" android:exported="true" android:enabled="false" android:icon="@mipmap/ic_icon_great_waves_won">
+            <intent-filter><action android:name="android.intent.action.MAIN" /><category android:name="android.intent.category.LAUNCHER" /></intent-filter>
+        </activity-alias>
+        <activity-alias android:name=".icon.great_waves_ruble" android:targetActivity=".AppActivity" android:exported="true" android:enabled="false" android:icon="@mipmap/ic_icon_great_waves_ruble">
+            <intent-filter><action android:name="android.intent.action.MAIN" /><category android:name="android.intent.category.LAUNCHER" /></intent-filter>
+        </activity-alias>
+        <activity-alias android:name=".icon.great_waves_lira" android:targetActivity=".AppActivity" android:exported="true" android:enabled="false" android:icon="@mipmap/ic_icon_great_waves_lira">
+            <intent-filter><action android:name="android.intent.action.MAIN" /><category android:name="android.intent.category.LAUNCHER" /></intent-filter>
+        </activity-alias>
+        <activity-alias android:name=".icon.great_waves_peso" android:targetActivity=".AppActivity" android:exported="true" android:enabled="false" android:icon="@mipmap/ic_icon_great_waves_peso">
+            <intent-filter><action android:name="android.intent.action.MAIN" /><category android:name="android.intent.category.LAUNCHER" /></intent-filter>
+        </activity-alias>
+        <activity-alias android:name=".icon.great_waves_naira" android:targetActivity=".AppActivity" android:exported="true" android:enabled="false" android:icon="@mipmap/ic_icon_great_waves_naira">
+            <intent-filter><action android:name="android.intent.action.MAIN" /><category android:name="android.intent.category.LAUNCHER" /></intent-filter>
+        </activity-alias>
+        <activity-alias android:name=".icon.pop_shapes_plain" android:targetActivity=".AppActivity" android:exported="true" android:enabled="false" android:icon="@mipmap/ic_icon_pop_shapes_plain">
+            <intent-filter><action android:name="android.intent.action.MAIN" /><category android:name="android.intent.category.LAUNCHER" /></intent-filter>
+        </activity-alias>
+        <activity-alias android:name=".icon.pop_shapes_dollar" android:targetActivity=".AppActivity" android:exported="true" android:enabled="false" android:icon="@mipmap/ic_icon_pop_shapes_dollar">
+            <intent-filter><action android:name="android.intent.action.MAIN" /><category android:name="android.intent.category.LAUNCHER" /></intent-filter>
+        </activity-alias>
+        <activity-alias android:name=".icon.pop_shapes_rupee" android:targetActivity=".AppActivity" android:exported="true" android:enabled="false" android:icon="@mipmap/ic_icon_pop_shapes_rupee">
+            <intent-filter><action android:name="android.intent.action.MAIN" /><category android:name="android.intent.category.LAUNCHER" /></intent-filter>
+        </activity-alias>
+        <activity-alias android:name=".icon.pop_shapes_euro" android:targetActivity=".AppActivity" android:exported="true" android:enabled="false" android:icon="@mipmap/ic_icon_pop_shapes_euro">
+            <intent-filter><action android:name="android.intent.action.MAIN" /><category android:name="android.intent.category.LAUNCHER" /></intent-filter>
+        </activity-alias>
+        <activity-alias android:name=".icon.pop_shapes_pound" android:targetActivity=".AppActivity" android:exported="true" android:enabled="false" android:icon="@mipmap/ic_icon_pop_shapes_pound">
+            <intent-filter><action android:name="android.intent.action.MAIN" /><category android:name="android.intent.category.LAUNCHER" /></intent-filter>
+        </activity-alias>
+        <activity-alias android:name=".icon.pop_shapes_yen" android:targetActivity=".AppActivity" android:exported="true" android:enabled="false" android:icon="@mipmap/ic_icon_pop_shapes_yen">
+            <intent-filter><action android:name="android.intent.action.MAIN" /><category android:name="android.intent.category.LAUNCHER" /></intent-filter>
+        </activity-alias>
+        <activity-alias android:name=".icon.pop_shapes_won" android:targetActivity=".AppActivity" android:exported="true" android:enabled="false" android:icon="@mipmap/ic_icon_pop_shapes_won">
+            <intent-filter><action android:name="android.intent.action.MAIN" /><category android:name="android.intent.category.LAUNCHER" /></intent-filter>
+        </activity-alias>
+        <activity-alias android:name=".icon.pop_shapes_ruble" android:targetActivity=".AppActivity" android:exported="true" android:enabled="false" android:icon="@mipmap/ic_icon_pop_shapes_ruble">
+            <intent-filter><action android:name="android.intent.action.MAIN" /><category android:name="android.intent.category.LAUNCHER" /></intent-filter>
+        </activity-alias>
+        <activity-alias android:name=".icon.pop_shapes_lira" android:targetActivity=".AppActivity" android:exported="true" android:enabled="false" android:icon="@mipmap/ic_icon_pop_shapes_lira">
+            <intent-filter><action android:name="android.intent.action.MAIN" /><category android:name="android.intent.category.LAUNCHER" /></intent-filter>
+        </activity-alias>
+        <activity-alias android:name=".icon.pop_shapes_peso" android:targetActivity=".AppActivity" android:exported="true" android:enabled="false" android:icon="@mipmap/ic_icon_pop_shapes_peso">
+            <intent-filter><action android:name="android.intent.action.MAIN" /><category android:name="android.intent.category.LAUNCHER" /></intent-filter>
+        </activity-alias>
+        <activity-alias android:name=".icon.pop_shapes_naira" android:targetActivity=".AppActivity" android:exported="true" android:enabled="false" android:icon="@mipmap/ic_icon_pop_shapes_naira">
+            <intent-filter><action android:name="android.intent.action.MAIN" /><category android:name="android.intent.category.LAUNCHER" /></intent-filter>
+        </activity-alias>
+        <activity-alias android:name=".icon.midnight_gold_plain" android:targetActivity=".AppActivity" android:exported="true" android:enabled="false" android:icon="@mipmap/ic_icon_midnight_gold_plain">
+            <intent-filter><action android:name="android.intent.action.MAIN" /><category android:name="android.intent.category.LAUNCHER" /></intent-filter>
+        </activity-alias>
+        <activity-alias android:name=".icon.midnight_gold_dollar" android:targetActivity=".AppActivity" android:exported="true" android:enabled="false" android:icon="@mipmap/ic_icon_midnight_gold_dollar">
+            <intent-filter><action android:name="android.intent.action.MAIN" /><category android:name="android.intent.category.LAUNCHER" /></intent-filter>
+        </activity-alias>
+        <activity-alias android:name=".icon.midnight_gold_rupee" android:targetActivity=".AppActivity" android:exported="true" android:enabled="false" android:icon="@mipmap/ic_icon_midnight_gold_rupee">
+            <intent-filter><action android:name="android.intent.action.MAIN" /><category android:name="android.intent.category.LAUNCHER" /></intent-filter>
+        </activity-alias>
+        <activity-alias android:name=".icon.midnight_gold_euro" android:targetActivity=".AppActivity" android:exported="true" android:enabled="false" android:icon="@mipmap/ic_icon_midnight_gold_euro">
+            <intent-filter><action android:name="android.intent.action.MAIN" /><category android:name="android.intent.category.LAUNCHER" /></intent-filter>
+        </activity-alias>
+        <activity-alias android:name=".icon.midnight_gold_pound" android:targetActivity=".AppActivity" android:exported="true" android:enabled="false" android:icon="@mipmap/ic_icon_midnight_gold_pound">
+            <intent-filter><action android:name="android.intent.action.MAIN" /><category android:name="android.intent.category.LAUNCHER" /></intent-filter>
+        </activity-alias>
+        <activity-alias android:name=".icon.midnight_gold_yen" android:targetActivity=".AppActivity" android:exported="true" android:enabled="false" android:icon="@mipmap/ic_icon_midnight_gold_yen">
+            <intent-filter><action android:name="android.intent.action.MAIN" /><category android:name="android.intent.category.LAUNCHER" /></intent-filter>
+        </activity-alias>
+        <activity-alias android:name=".icon.midnight_gold_won" android:targetActivity=".AppActivity" android:exported="true" android:enabled="false" android:icon="@mipmap/ic_icon_midnight_gold_won">
+            <intent-filter><action android:name="android.intent.action.MAIN" /><category android:name="android.intent.category.LAUNCHER" /></intent-filter>
+        </activity-alias>
+        <activity-alias android:name=".icon.midnight_gold_ruble" android:targetActivity=".AppActivity" android:exported="true" android:enabled="false" android:icon="@mipmap/ic_icon_midnight_gold_ruble">
+            <intent-filter><action android:name="android.intent.action.MAIN" /><category android:name="android.intent.category.LAUNCHER" /></intent-filter>
+        </activity-alias>
+        <activity-alias android:name=".icon.midnight_gold_lira" android:targetActivity=".AppActivity" android:exported="true" android:enabled="false" android:icon="@mipmap/ic_icon_midnight_gold_lira">
+            <intent-filter><action android:name="android.intent.action.MAIN" /><category android:name="android.intent.category.LAUNCHER" /></intent-filter>
+        </activity-alias>
+        <activity-alias android:name=".icon.midnight_gold_peso" android:targetActivity=".AppActivity" android:exported="true" android:enabled="false" android:icon="@mipmap/ic_icon_midnight_gold_peso">
+            <intent-filter><action android:name="android.intent.action.MAIN" /><category android:name="android.intent.category.LAUNCHER" /></intent-filter>
+        </activity-alias>
+        <activity-alias android:name=".icon.midnight_gold_naira" android:targetActivity=".AppActivity" android:exported="true" android:enabled="false" android:icon="@mipmap/ic_icon_midnight_gold_naira">
+            <intent-filter><action android:name="android.intent.action.MAIN" /><category android:name="android.intent.category.LAUNCHER" /></intent-filter>
+        </activity-alias>
+        <!-- icons end -->
 
         <!-- Stores the in-app language choice on API 29–32 (system handles it on 33+). -->
         <service

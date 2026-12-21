@@ -10,7 +10,7 @@ ADB="$LOCALAPPDATA/Android/Sdk/platform-tools/adb.exe"; APP=com.androidwalesir.a
 D=$("$ADB" devices | tr -d '\r' | awk '$2=="device" && $1 !~ /^emulator/{print $1; exit}')
 [ -z "$D" ] && { echo "no phone connected: turn on wireless debugging and connect it in Android Studio"; exit 1; }
 version(){ "$ADB" -s "$D" shell dumpsys package $1 | grep -m1 versionName | tr -d ' \r'; }
-started(){ "$ADB" -s "$D" shell am start -n $1/$APP.MainActivity >/dev/null 2>&1; sleep 6; echo "running: $("$ADB" -s "$D" shell pidof $1)"; "$ADB" -s "$D" shell dumpsys activity exit-info $1 | grep -m1 "reason="; }
+started(){ "$ADB" -s "$D" shell am start -n $1/$APP.AppActivity >/dev/null 2>&1; sleep 6; echo "running: $("$ADB" -s "$D" shell pidof $1)"; "$ADB" -s "$D" shell dumpsys activity exit-info $1 | grep -m1 "reason="; }
 case $1 in
   status) echo "real app: $(version $APP)"; echo "test app: $(version $APP.debug)";;
   test) "$ADB" -s "$D" install -r app/build/outputs/apk/github/debug/app-github-debug.apk | tail -1; started $APP.debug;;

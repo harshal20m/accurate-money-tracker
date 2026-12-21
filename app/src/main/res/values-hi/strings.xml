@@ -975,7 +975,7 @@
     <string name="widget_week">हफ़्ता</string>
     <string name="widget_month">महीना</string>
     <string name="design_title">डिज़ाइन</string>
-    <string name="design_intro">पूरे ऐप के लिए वॉलपेपर और रंग। आज़माने के लिए किसी पर टैप करें।</string>
+    <string name="design_intro">पूरे ऐप के लिए वॉलपेपर और रंग। आज़माने के लिए किसी पर टैप करें। ऐप छोड़ने के कुछ सेकंड बाद उसका आइकन भी बदल जाता है।</string>
     <string name="design_sets_theme">आपके डिज़ाइन से तय</string>
     <string name="design_none">क्लासिक</string>
     <string name="design_none_hint">ऐप का सादा रूप, लाइट या डार्क</string>

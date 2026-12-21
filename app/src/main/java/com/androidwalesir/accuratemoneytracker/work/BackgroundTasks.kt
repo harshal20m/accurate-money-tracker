@@ -6,7 +6,7 @@ import com.androidwalesir.accuratemoneytracker.domain.Notices
 import android.content.Context
 import android.content.res.Configuration
 import androidx.appcompat.app.AppCompatDelegate
-import com.androidwalesir.accuratemoneytracker.MainActivity
+import com.androidwalesir.accuratemoneytracker.AppActivity
 import com.androidwalesir.accuratemoneytracker.R
 import com.androidwalesir.accuratemoneytracker.core.money.CurrencyCode
 import com.androidwalesir.accuratemoneytracker.core.money.Money
@@ -90,7 +90,7 @@ class BackgroundTasks @Inject constructor(
             else ctx.resources.getQuantityString(if (n.open.net > 0) R.plurals.notif_loan_still else R.plurals.notif_loan_still_you, n.days.toInt(), n.days.toInt())
             // One per person: a newer reminder replaces the older one.
             val id = Notifications.loanId(n.open.loans.minOf { it.loan.id })
-            Notifications.post(ctx, id, Notifications.CH_LENDING, title, text, Notifications.openApp(ctx, MainActivity.ACTION_OPEN_LENDING, id))
+            Notifications.post(ctx, id, Notifications.CH_LENDING, title, text, Notifications.openApp(ctx, AppActivity.ACTION_OPEN_LENDING, id))
         }
         // Only the keys of what is still open.
         prefs.setSentLoanReminders(due.values.toSet())
@@ -107,7 +107,7 @@ class BackgroundTasks @Inject constructor(
             ctx, Notifications.HABIT_NUDGE_ID, Notifications.CH_REMINDERS,
             ctx.resources.getQuantityString(R.plurals.notif_habit_title, atRisk.size, atRisk.size),
             atRisk.joinToString(" · ") { it.habit.name },
-            Notifications.openApp(ctx, MainActivity.ACTION_OPEN_HABITS, Notifications.HABIT_NUDGE_ID),
+            Notifications.openApp(ctx, AppActivity.ACTION_OPEN_HABITS, Notifications.HABIT_NUDGE_ID),
         )
     }
 
@@ -123,9 +123,9 @@ class BackgroundTasks @Inject constructor(
                 ctx, Notifications.ruleId(rule.id), Notifications.CH_BILLS,
                 ctx.getString(R.string.notif_reminder_title, what),
                 ctx.getString(R.string.notif_reminder_text, amount, dateFmt.format(date)),
-                Notifications.openApp(ctx, MainActivity.ACTION_ADD_FROM_RULE, Notifications.ruleId(rule.id)) {
-                    putExtra(MainActivity.EXTRA_RULE_ID, rule.id)
-                    putExtra(MainActivity.EXTRA_DATE, DayKey.of(date))
+                Notifications.openApp(ctx, AppActivity.ACTION_ADD_FROM_RULE, Notifications.ruleId(rule.id)) {
+                    putExtra(AppActivity.EXTRA_RULE_ID, rule.id)
+                    putExtra(AppActivity.EXTRA_DATE, DayKey.of(date))
                 },
             )
         }
@@ -156,7 +156,7 @@ class BackgroundTasks @Inject constructor(
                 ctx, Notifications.budgetId(s.budget.id), Notifications.CH_BUDGET,
                 ctx.getString(R.string.notif_budget_title, name, s.percent),
                 text,
-                Notifications.openApp(ctx, MainActivity.ACTION_OPEN_BUDGETS, Notifications.budgetId(s.budget.id)),
+                Notifications.openApp(ctx, AppActivity.ACTION_OPEN_BUDGETS, Notifications.budgetId(s.budget.id)),
             )
         }
         if (changed) {
@@ -195,7 +195,7 @@ class BackgroundTasks @Inject constructor(
         }
         Notifications.post(
             ctx, Notifications.SUMMARY_ID, Notifications.CH_REPORTS, title, text,
-            Notifications.openApp(ctx, MainActivity.ACTION_OPEN_REPORTS, Notifications.SUMMARY_ID),
+            Notifications.openApp(ctx, AppActivity.ACTION_OPEN_REPORTS, Notifications.SUMMARY_ID),
         )
         sent += key
         prefs.setSentSummaries(sent.sortedDescending().take(8).toSet())

@@ -103,7 +103,7 @@ The product spec is `theorder.md` and the approved Phase 0 plan is `PLAN.md`. Wo
   - `DailyWorker` (daily + once at app start): recurring catch-up, reminders, budget alerts, period summaries.
   - `BudgetCheckWorker`: after each transaction or budget save.
   - `FxRatesWorker`: daily, network-constrained, only while the setting is on.
-- Notifications: `notification/Notifications.kt` (channels budget/bills/reports). Taps reach `MainActivity` as `LaunchEvent`s (`ACTION_ADD_FROM_RULE`, `ACTION_OPEN_BUDGETS`, `ACTION_OPEN_REPORTS`). POST_NOTIFICATIONS is asked in context (`rememberNotificationPermission`).
+- Notifications: `notification/Notifications.kt` (channels budget/bills/reports). Taps reach `AppActivity` as `LaunchEvent`s (`ACTION_ADD_FROM_RULE`, `ACTION_OPEN_BUDGETS`, `ACTION_OPEN_REPORTS`). POST_NOTIFICATIONS is asked in context (`rememberNotificationPermission`).
 - Dedupe state lives in DataStore: `budget_alerts_sent` (`budgetId:periodStart:threshold`), `summaries_sent`.
 - Export: `export/Csv.kt` (RFC 4180, BOM, formula-injection guard) and `export/ReportExport.kt` (CSV + `PdfDocument`), written via SAF `CreateDocument`.
 
@@ -196,14 +196,17 @@ The product spec is `theorder.md` and the approved Phase 0 plan is `PLAN.md`. Wo
 - `notification/DailyReminder.kt`: off by default; `DailyReminder` prefs (time, days, only if nothing logged, own message). `DailyReminderScheduler` sets one `AlarmManager.setWindow` alarm (10 min window, no exact-alarm permission) and each firing sets the next; `App` reschedules when the prefs change, `DailyReminderReceiver` after boot, app update and clock/time zone changes. `domain/ReminderTime` is the tested date logic. Own channel `daily_reminder`; taps use `ACTION_TELL_AI`.
 - UI: `ui/feature/settings/ReminderSettings.kt` (Settings → Reminders; offered after saving in Tell AI). Tags: `setting_reminder`, `reminder_toggle|quiet|message|try|allow`, `reminder_<DAY>`, `smart_reminder`.
 - Emulator test: `settings put global auto_time 0`, then `cmd alarm set-time <millis>` to just before the time.
-- Icon: adaptive only (minSdk 29): `ic_launcher_background|foreground|monochrome` (piggy bank with "AI"), inside the 66dp safe circle. The foreground is also the splash icon.
+- **App icon** ("Ai" with a coin as the dot, above a pig's nose; the user chose it): the background follows the design, the coin the base currency. Everything is drawn by `tools/icons.py` (`preview out.html`, `write`): drawables, mipmaps and the 99 `activity-alias` entries in the manifest. Don't edit those by hand.
+  - `AppIcons` keeps exactly one entry enabled and changes it 3 s after the app was left (not while a file picker is open on top). The launcher keeps the icon's place on Android 10's Pixel launcher.
+  - The activity is `AppActivity`; `.MainActivity` is the default alias (Classic, dollar), named like the activity up to 0.2.9 so icons on home screens survive the update. Never remove a released entry, or the app can't be opened by whoever has it. Start `AppActivity` from code and adb, never an alias.
+  - New design: add its background to `DESIGNS` in the script (`AppIconsTest` fails otherwise). The test app's Classic background is orange (`src/debug`). The start picture is `ic_splash`.
 
 ## Designs (wallpapers)
 - Settings → Design (`DesignScreen`, pref `design`, `AppDesign`): eight designs, each a wallpaper plus all colours; NONE is the plain look. The user chose them from drafts (`ss/designs/`, not in Git) and wants them exactly like that.
 - `ui/theme/WallpaperArt.kt` draws them in units of a 400 x 868 phone with a fixed random seed (off the main thread, software blur because Android 10 and 11 have none). `Wallpaper` sits behind everything in `MainScaffold`, the setup and the lock screen, with a veil (`calm`) on every screen but the calendar. It also sets the colour of the phone's own buttons (`darkBottom`).
 - `ui/theme/Designs.kt`: `DesignColors` and `scheme()`. Background and surface are **see-through** and `surfaceContainerLow` (cards) half: for anything that must hide what's behind it use `solidCard()` (rows with a swipe background), `solidSurface()`, and `containerColor = sheetColor()` in **every** `ModalBottomSheet`. Read special colours from `LocalDesign.current` (null without a design).
 - Screens have no background of their own then, so `ScreenTransitions(seeThrough)` fades the old one out first.
-- New design: enum value, colours, drawing, two strings, `labelRes`/`hintRes`. `DesignsTest` checks the contrast of every text and that the drawing fills the screen and never changes.
+- New design: enum value, colours, drawing, two strings, `labelRes`/`hintRes`, an icon background (`tools/icons.py`). `DesignsTest` checks the contrast of every text and that the drawing fills the screen and never changes.
 - Emulator: `set_pref design AURORA` (tools/device.sh) switches without tapping. Tags: `setting_design`, `design_<NAME>`.
 
 ## UI kit (expressive pass)

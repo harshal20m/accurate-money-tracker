@@ -3,7 +3,7 @@ package com.androidwalesir.accuratemoneytracker.update
 import com.androidwalesir.accuratemoneytracker.ui.inAppLanguage
 import android.content.Context
 import com.androidwalesir.accuratemoneytracker.BuildConfig
-import com.androidwalesir.accuratemoneytracker.MainActivity
+import com.androidwalesir.accuratemoneytracker.AppActivity
 import com.androidwalesir.accuratemoneytracker.R
 import com.androidwalesir.accuratemoneytracker.data.prefs.UserPrefsRepository
 import com.androidwalesir.accuratemoneytracker.notification.Notifications
@@ -79,7 +79,7 @@ class AppUpdates @Inject constructor(
         if (p.notified == r.version || !Notifications.canPost(context)) return
         Notifications.post(
             context, NOTIFICATION_ID, Notifications.CH_UPDATES, context.inAppLanguage().getString(R.string.update_title, r.version), context.inAppLanguage().getString(R.string.update_notification),
-            Notifications.openApp(context, MainActivity.ACTION_OPEN_UPDATE, NOTIFICATION_ID),
+            Notifications.openApp(context, AppActivity.ACTION_OPEN_UPDATE, NOTIFICATION_ID),
         )
         prefs.setUpdateNotified(r.version)
     }

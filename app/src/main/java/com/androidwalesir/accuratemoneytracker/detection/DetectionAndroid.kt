@@ -16,7 +16,7 @@ import android.service.notification.NotificationListenerService
 import android.service.notification.StatusBarNotification
 import androidx.core.app.NotificationCompat
 import androidx.core.app.NotificationManagerCompat
-import com.androidwalesir.accuratemoneytracker.MainActivity
+import com.androidwalesir.accuratemoneytracker.AppActivity
 import com.androidwalesir.accuratemoneytracker.R
 import com.androidwalesir.accuratemoneytracker.core.money.CurrencyCode
 import com.androidwalesir.accuratemoneytracker.core.money.Money
@@ -191,9 +191,9 @@ class AndroidDetectionNotifier @Inject constructor(
             category?.let { "${it.icon} ${categoryName(it, res)}".trim() },
         ).joinToString(" · ")
 
-        val open = Notifications.openApp(context, MainActivity.ACTION_OPEN_REVIEW, Notifications.detectionId(d.id))
-        val edit = Notifications.openApp(context, MainActivity.ACTION_REVIEW_DETECTION, Notifications.detectionId(d.id) + 1_000_000) {
-            putExtra(MainActivity.EXTRA_DETECTION_ID, d.id)
+        val open = Notifications.openApp(context, AppActivity.ACTION_OPEN_REVIEW, Notifications.detectionId(d.id))
+        val edit = Notifications.openApp(context, AppActivity.ACTION_REVIEW_DETECTION, Notifications.detectionId(d.id) + 1_000_000) {
+            putExtra(AppActivity.EXTRA_DETECTION_ID, d.id)
         }
         val public = NotificationCompat.Builder(context, Notifications.CH_DETECTED)
             .setSmallIcon(R.drawable.ic_stat_money)

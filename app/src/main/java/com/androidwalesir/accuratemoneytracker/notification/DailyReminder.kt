@@ -8,7 +8,7 @@ import android.content.Context
 import android.content.Intent
 import androidx.core.app.NotificationCompat
 import androidx.core.app.NotificationManagerCompat
-import com.androidwalesir.accuratemoneytracker.MainActivity
+import com.androidwalesir.accuratemoneytracker.AppActivity
 import com.androidwalesir.accuratemoneytracker.R
 import com.androidwalesir.accuratemoneytracker.data.prefs.DailyReminder
 import com.androidwalesir.accuratemoneytracker.data.prefs.UserPrefsRepository
@@ -80,9 +80,9 @@ class DailyReminderScheduler @Inject constructor(
             .setContentTitle(title)
             .setContentText(text)
             .setStyle(NotificationCompat.BigTextStyle().bigText(text))
-            .setContentIntent(Notifications.openApp(context, MainActivity.ACTION_TELL_AI, Notifications.DAILY_REMINDER_ID))
-            .addAction(0, res.getString(R.string.reminder_action_tell), Notifications.openApp(context, MainActivity.ACTION_TELL_AI, Notifications.DAILY_REMINDER_ID))
-            .addAction(0, res.getString(R.string.shortcut_add_expense), Notifications.openApp(context, MainActivity.ACTION_ADD_EXPENSE, Notifications.DAILY_REMINDER_ID + 1))
+            .setContentIntent(Notifications.openApp(context, AppActivity.ACTION_TELL_AI, Notifications.DAILY_REMINDER_ID))
+            .addAction(0, res.getString(R.string.reminder_action_tell), Notifications.openApp(context, AppActivity.ACTION_TELL_AI, Notifications.DAILY_REMINDER_ID))
+            .addAction(0, res.getString(R.string.shortcut_add_expense), Notifications.openApp(context, AppActivity.ACTION_ADD_EXPENSE, Notifications.DAILY_REMINDER_ID + 1))
             .setCategory(NotificationCompat.CATEGORY_REMINDER)
             .setAutoCancel(true)
             .build()

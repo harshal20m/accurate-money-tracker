@@ -14,7 +14,7 @@ import androidx.compose.ui.test.performClick
 import androidx.test.core.app.ActivityScenario
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
-import com.androidwalesir.accuratemoneytracker.MainActivity
+import com.androidwalesir.accuratemoneytracker.AppActivity
 import com.androidwalesir.accuratemoneytracker.R
 import com.androidwalesir.accuratemoneytracker.data.prefs.SetupItem
 import com.androidwalesir.accuratemoneytracker.data.db.AppDatabase
@@ -42,7 +42,7 @@ class OnboardingFlowTest {
     }
 
     @Test fun requiredStepsWithDefaultsThenSkipOptionalSteps() {
-        ActivityScenario.launch(MainActivity::class.java).use {
+        ActivityScenario.launch(AppActivity::class.java).use {
             compose.waitUntilAtLeastOneExists(hasText(s(R.string.onboarding_welcome_title)), 10_000)
             compose.onNodeWithTag("onboarding_continue").performClick()          // language & region
             compose.onNodeWithText(s(R.string.onboarding_currency_title)).assertExists()

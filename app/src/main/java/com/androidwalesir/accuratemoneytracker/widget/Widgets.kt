@@ -51,7 +51,7 @@ import androidx.glance.text.Text
 import androidx.glance.text.TextAlign
 import androidx.glance.text.TextStyle
 import androidx.glance.unit.ColorProvider
-import com.androidwalesir.accuratemoneytracker.MainActivity
+import com.androidwalesir.accuratemoneytracker.AppActivity
 import com.androidwalesir.accuratemoneytracker.R
 import com.androidwalesir.accuratemoneytracker.core.money.CurrencyCode
 import com.androidwalesir.accuratemoneytracker.core.money.Money
@@ -195,11 +195,11 @@ object Widgets {
 }
 
 private fun addIntent(context: Context) =
-    Intent(context, MainActivity::class.java).setAction(MainActivity.ACTION_ADD)
+    Intent(context, AppActivity::class.java).setAction(AppActivity.ACTION_ADD)
         .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP)
 
 private fun openIntent(context: Context) =
-    Intent(context, MainActivity::class.java).setAction(Intent.ACTION_MAIN).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+    Intent(context, AppActivity::class.java).setAction(Intent.ACTION_MAIN).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
 
 /** Android 12+ rounds the corners itself; before, the shape is a tinted picture. */
 private fun GlanceModifier.rounded(color: ColorProvider, radius: androidx.compose.ui.unit.Dp, @androidx.annotation.DrawableRes shape: Int): GlanceModifier =
@@ -207,7 +207,7 @@ private fun GlanceModifier.rounded(color: ColorProvider, radius: androidx.compos
     else background(ImageProvider(shape), colorFilter = ColorFilter.tint(color))
 
 private fun budgetsIntent(context: Context) =
-    Intent(context, MainActivity::class.java).setAction(MainActivity.ACTION_OPEN_BUDGETS).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP)
+    Intent(context, AppActivity::class.java).setAction(AppActivity.ACTION_OPEN_BUDGETS).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP)
 
 /** The app's colours and wallpaper around what a widget shows; a tap anywhere else opens the app. */
 @Composable

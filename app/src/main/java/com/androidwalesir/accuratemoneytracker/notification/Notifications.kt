@@ -12,7 +12,7 @@ import android.os.Build
 import androidx.core.app.NotificationCompat
 import androidx.core.app.NotificationManagerCompat
 import androidx.core.content.ContextCompat
-import com.androidwalesir.accuratemoneytracker.MainActivity
+import com.androidwalesir.accuratemoneytracker.AppActivity
 import com.androidwalesir.accuratemoneytracker.R
 
 /** Notification channels (created once at startup) and a permission-aware post helper. */
@@ -65,7 +65,7 @@ object Notifications {
             ContextCompat.checkSelfPermission(context, Manifest.permission.POST_NOTIFICATIONS) == PackageManager.PERMISSION_GRANTED) &&
             NotificationManagerCompat.from(context).areNotificationsEnabled()
 
-    /** An intent that opens the app and is handled by [MainActivity] (see its ACTION_* constants). */
+    /** An intent that opens the app and is handled by [AppActivity] (see its ACTION_* constants). */
     /** Nothing may still tell about data that was erased. */
     fun cancelAll(context: Context) = androidx.core.app.NotificationManagerCompat.from(context).cancelAll()
 
@@ -73,7 +73,7 @@ object Notifications {
         PendingIntent.getActivity(
             context,
             requestCode,
-            Intent(context, MainActivity::class.java).setAction(action).apply(extras)
+            Intent(context, AppActivity::class.java).setAction(action).apply(extras)
                 .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_SINGLE_TOP),
             PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT,
         )

@@ -1,5 +1,5 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- Teal, lighter at the top left, with a soft glow behind the piggy bank. -->
+<!-- The app icon's background for a design. Made by tools/icons.py: change it there. -->
 <vector xmlns:android="http://schemas.android.com/apk/res/android"
     xmlns:aapt="http://schemas.android.com/aapt"
     android:width="108dp"
@@ -7,19 +7,15 @@
     android:viewportWidth="108"
     android:viewportHeight="108">
     <path android:pathData="M0,0h108v108h-108z">
-        <aapt:attr name="android:fillColor">
-            <gradient android:startX="0" android:startY="0" android:endX="108" android:endY="108" android:type="linear">
-                <item android:color="#FF14B8A6" android:offset="0" />
-                <item android:color="#FF006A60" android:offset="1" />
-            </gradient>
-        </aapt:attr>
+        <aapt:attr name="android:fillColor"><gradient android:startX="0" android:startY="0" android:endX="108" android:endY="108" android:type="linear">
+            <item android:color="#FF19C2AF" android:offset="0" />
+            <item android:color="#FF005B53" android:offset="1" />
+        </gradient></aapt:attr>
     </path>
-    <path android:pathData="M54,54m-46,0a46,46 0,1 1,92 0a46,46 0,1 1,-92 0">
-        <aapt:attr name="android:fillColor">
-            <gradient android:centerX="54" android:centerY="52" android:gradientRadius="46" android:type="radial">
-                <item android:color="#4DFFFFFF" android:offset="0" />
-                <item android:color="#00FFFFFF" android:offset="1" />
-            </gradient>
-        </aapt:attr>
+    <path android:pathData="M8,52a46,46 0,1 1,92 0a46,46 0,1 1,-92 0z">
+        <aapt:attr name="android:fillColor"><gradient android:centerX="54" android:centerY="50" android:gradientRadius="46" android:type="radial">
+            <item android:color="#33FFFFFF" android:offset="0" />
+            <item android:color="#00FFFFFF" android:offset="1" />
+        </gradient></aapt:attr>
     </path>
 </vector>

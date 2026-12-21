@@ -975,7 +975,7 @@
     <string name="widget_week">आठवडा</string>
     <string name="widget_month">महिना</string>
     <string name="design_title">डिझाइन</string>
-    <string name="design_intro">संपूर्ण ॲपसाठी वॉलपेपर आणि रंग. वापरून पाहण्यासाठी एखाद्यावर टॅप करा.</string>
+    <string name="design_intro">संपूर्ण ॲपसाठी वॉलपेपर आणि रंग. वापरून पाहण्यासाठी एखाद्यावर टॅप करा. ॲप सोडल्यावर काही सेकंदांनी त्याचा आयकॉनही बदलतो.</string>
     <string name="design_sets_theme">तुमच्या डिझाइननुसार</string>
     <string name="design_none">क्लासिक</string>
     <string name="design_none_hint">ॲपचे साधे रूप, लाइट किंवा डार्क</string>

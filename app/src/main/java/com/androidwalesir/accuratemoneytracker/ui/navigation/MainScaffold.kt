@@ -114,7 +114,7 @@ import com.androidwalesir.accuratemoneytracker.ui.feature.budgets.BudgetEditScre
 import com.androidwalesir.accuratemoneytracker.ui.feature.recurring.RecurringEditScreen
 import com.androidwalesir.accuratemoneytracker.ui.feature.recurring.RecurringListScreen
 import com.androidwalesir.accuratemoneytracker.LaunchEvent
-import com.androidwalesir.accuratemoneytracker.MainActivity
+import com.androidwalesir.accuratemoneytracker.AppActivity
 import com.androidwalesir.accuratemoneytracker.core.time.DayKey
 import androidx.compose.runtime.mutableStateOf
 import com.androidwalesir.accuratemoneytracker.ui.feature.more.MoreScreen
@@ -189,19 +189,19 @@ fun MainScaffold(prefs: UserPrefs, launch: LaunchEvent? = null) {
     LaunchedEffect(launch?.seq) {
         val e = launch ?: return@LaunchedEffect
         when (e.action) {
-            MainActivity.ACTION_TELL_AI -> { goTop(CalendarRoute); nav.navigate(SmartAddRoute()) { launchSingleTop = true } }
-            MainActivity.ACTION_ADD -> addVm.open(AddRequest())
-            MainActivity.ACTION_ADD_EXPENSE -> addVm.open(AddRequest(type = TransactionType.EXPENSE))
-            MainActivity.ACTION_ADD_FROM_RULE -> addVm.open(AddRequest(ruleId = e.ruleId, date = e.date.takeIf { it > 0 }?.let(DayKey::toDate)))
-            MainActivity.ACTION_OPEN_BUDGETS, MainActivity.ACTION_OPEN_REPORTS -> {
-                insightsTab = if (e.action == MainActivity.ACTION_OPEN_BUDGETS) InsightsTab.BUDGETS else InsightsTab.REPORTS
+            AppActivity.ACTION_TELL_AI -> { goTop(CalendarRoute); nav.navigate(SmartAddRoute()) { launchSingleTop = true } }
+            AppActivity.ACTION_ADD -> addVm.open(AddRequest())
+            AppActivity.ACTION_ADD_EXPENSE -> addVm.open(AddRequest(type = TransactionType.EXPENSE))
+            AppActivity.ACTION_ADD_FROM_RULE -> addVm.open(AddRequest(ruleId = e.ruleId, date = e.date.takeIf { it > 0 }?.let(DayKey::toDate)))
+            AppActivity.ACTION_OPEN_BUDGETS, AppActivity.ACTION_OPEN_REPORTS -> {
+                insightsTab = if (e.action == AppActivity.ACTION_OPEN_BUDGETS) InsightsTab.BUDGETS else InsightsTab.REPORTS
                 goTop(InsightsRoute)
             }
-            MainActivity.ACTION_OPEN_LENDING -> { goTop(MoreRoute); nav.navigate(LendingRoute) }
-            MainActivity.ACTION_OPEN_HABITS -> { goTop(MoreRoute); nav.navigate(HabitsRoute) }
-            MainActivity.ACTION_OPEN_UPDATE -> { goTop(MoreRoute); nav.navigate(SettingsRoute) { launchSingleTop = true } }
-            MainActivity.ACTION_OPEN_REVIEW -> { goTop(MoreRoute); nav.navigate(ReviewRoute) }
-            MainActivity.ACTION_REVIEW_DETECTION -> addVm.open(AddRequest(detectionId = e.detectionId))
+            AppActivity.ACTION_OPEN_LENDING -> { goTop(MoreRoute); nav.navigate(LendingRoute) }
+            AppActivity.ACTION_OPEN_HABITS -> { goTop(MoreRoute); nav.navigate(HabitsRoute) }
+            AppActivity.ACTION_OPEN_UPDATE -> { goTop(MoreRoute); nav.navigate(SettingsRoute) { launchSingleTop = true } }
+            AppActivity.ACTION_OPEN_REVIEW -> { goTop(MoreRoute); nav.navigate(ReviewRoute) }
+            AppActivity.ACTION_REVIEW_DETECTION -> addVm.open(AddRequest(detectionId = e.detectionId))
         }
     }
     val toasts = hiltViewModel<ToastViewModel>().center

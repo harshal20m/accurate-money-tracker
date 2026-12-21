@@ -8,9 +8,6 @@ import com.androidwalesir.accuratemoneytracker.ui.theme.Wallpaper
 import com.androidwalesir.accuratemoneytracker.ui.theme.Designs
 import android.content.Intent
 import android.os.Bundle
-import androidx.core.content.pm.ShortcutInfoCompat
-import androidx.core.content.pm.ShortcutManagerCompat
-import androidx.core.graphics.drawable.IconCompat
 import kotlinx.coroutines.flow.MutableStateFlow
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
@@ -43,9 +40,10 @@ data class LaunchEvent(val seq: Int, val action: String, val ruleId: Long = 0, v
 
 // AppCompatActivity (not ComponentActivity) so AppCompatDelegate per-app language works on API 29–32.
 @AndroidEntryPoint
-class MainActivity : AppCompatActivity() {
+class AppActivity : AppCompatActivity() {
 
     private val viewModel: AppViewModel by viewModels()
+    @javax.inject.Inject lateinit var scheduler: com.androidwalesir.accuratemoneytracker.work.WorkScheduler
 
     /** The latest shortcut/notification intent to act on; [LaunchEvent.seq] makes repeats distinct. */
     private val launchEvents = MutableStateFlow<LaunchEvent?>(null)
@@ -57,7 +55,7 @@ class MainActivity : AppCompatActivity() {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
         if (savedInstanceState == null) handleIntent(intent)
-        publishShortcuts()
+        AppIcons.publishShortcuts(this)
         setContent {
             val state by viewModel.state.collectAsStateWithLifecycle()
             val ready = state as? AppUiState.Ready ?: return@setContent
@@ -91,12 +89,17 @@ class MainActivity : AppCompatActivity() {
     override fun onStart() {
         super.onStart()
         AppLock.onStart()
+        AppIcons.cancel()
     }
 
     override fun onStop() {
         super.onStop()
         // A rotation isn't "leaving the app".
-        if (!isChangingConfigurations) AppLock.onStop()
+        if (isChangingConfigurations) return
+        AppLock.onStop()
+        val p = (viewModel.state.value as? AppUiState.Ready)?.prefs ?: return
+        val currency = p.baseCurrency?.code ?: return
+        AppIcons.changeSoon(this, p.design, currency) { scheduler.refreshWidgets() }
     }
 
     override fun onNewIntent(intent: Intent) {
@@ -111,16 +114,6 @@ class MainActivity : AppCompatActivity() {
         launchEvents.value = LaunchEvent(
             seq, action, intent.getLongExtra(EXTRA_RULE_ID, 0), intent.getIntExtra(EXTRA_DATE, 0), intent.getLongExtra(EXTRA_DETECTION_ID, 0),
         )
-    }
-
-    // Dynamic (not static XML) so the target package is right for both the play and foss flavors.
-    private fun publishShortcuts() {
-        val shortcut = ShortcutInfoCompat.Builder(this, "add_expense")
-            .setShortLabel(getString(R.string.shortcut_add_expense))
-            .setIcon(IconCompat.createWithResource(this, R.drawable.ic_shortcut_add))
-            .setIntent(Intent(this, MainActivity::class.java).setAction(ACTION_ADD_EXPENSE))
-            .build()
-        ShortcutManagerCompat.setDynamicShortcuts(this, listOf(shortcut))
     }
 
     companion object {

@@ -1055,7 +1055,7 @@
     <string name="widget_week">Week</string>
     <string name="widget_month">Month</string>
     <string name="design_title">Design</string>
-    <string name="design_intro">A wallpaper and colours for the whole app. Tap one to try it.</string>
+    <string name="design_intro">A wallpaper and colours for the whole app. Tap one to try it. The app\'s icon follows a few seconds after you leave the app.</string>
     <string name="design_sets_theme">Set by your design</string>
     <string name="design_none">Classic</string>
     <string name="design_none_hint">The app\'s plain look, light or dark</string>

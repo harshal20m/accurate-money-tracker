@@ -1,0 +1,29 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- The app icon's background for a design. Made by tools/icons.py: change it there. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:aapt="http://schemas.android.com/aapt"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="108"
+    android:viewportHeight="108">
+    <path android:pathData="M0,0h108v108h-108z">
+        <aapt:attr name="android:fillColor"><gradient android:startX="0" android:startY="0" android:endX="108" android:endY="108" android:type="linear">
+            <item android:color="#FF7C9B73" android:offset="0" />
+            <item android:color="#FF466443" android:offset="1" />
+        </gradient></aapt:attr>
+    </path>
+    <path android:pathData="M18,40Q34.85,37.03 34.4,16.57Q15.03,23.15 18,40z" android:fillColor="#FF4F6E4C" />
+    <path android:pathData="M18,40L31.88,20.18" android:strokeColor="#FF7FA07A" android:strokeWidth="0.8" android:strokeLineCap="round" android:strokeLineJoin="round" />
+    <path android:pathData="M17,58Q31.1,64.57 41.43,49.11Q23.57,43.9 17,58z" android:fillColor="#FF4F6E4C" />
+    <path android:pathData="M17,58L37.67,50.48" android:strokeColor="#FF7FA07A" android:strokeWidth="0.8" android:strokeLineCap="round" android:strokeLineJoin="round" />
+    <path android:pathData="M92,70Q93.49,52.95 73.62,48.09Q74.95,68.51 92,70z" android:fillColor="#FF4F6E4C" />
+    <path android:pathData="M92,70L76.44,51.46" android:strokeColor="#FF7FA07A" android:strokeWidth="0.8" android:strokeLineCap="round" android:strokeLineJoin="round" />
+    <path android:pathData="M88,88Q80.22,74.53 62.89,81.27Q74.53,95.78 88,88z" android:fillColor="#FF4F6E4C" />
+    <path android:pathData="M88,88L66.75,82.31" android:strokeColor="#FF7FA07A" android:strokeWidth="0.8" android:strokeLineCap="round" android:strokeLineJoin="round" />
+    <path android:pathData="M24,92Q36.69,86.08 32,70.01Q18.08,79.31 24,92z" android:fillColor="#FF4F6E4C" />
+    <path android:pathData="M24,92L30.77,73.39" android:strokeColor="#FF7FA07A" android:strokeWidth="0.8" android:strokeLineCap="round" android:strokeLineJoin="round" />
+    <path android:pathData="M88,30Q74.48,33.62 76.3,50.26Q91.62,43.52 88,30z" android:fillColor="#FF4F6E4C" />
+    <path android:pathData="M88,30L78.1,47.15" android:strokeColor="#FF7FA07A" android:strokeWidth="0.8" android:strokeLineCap="round" android:strokeLineJoin="round" />
+    <path android:pathData="M74,18Q68.74,29.28 81.11,37.55Q85.28,23.26 74,18z" android:fillColor="#FF4F6E4C" />
+    <path android:pathData="M74,18L80.02,34.54" android:strokeColor="#FF7FA07A" android:strokeWidth="0.8" android:strokeLineCap="round" android:strokeLineJoin="round" />
+</vector>
