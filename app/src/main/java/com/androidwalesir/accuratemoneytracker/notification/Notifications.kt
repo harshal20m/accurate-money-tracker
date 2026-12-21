@@ -66,6 +66,9 @@ object Notifications {
             NotificationManagerCompat.from(context).areNotificationsEnabled()
 
     /** An intent that opens the app and is handled by [MainActivity] (see its ACTION_* constants). */
+    /** Nothing may still tell about data that was erased. */
+    fun cancelAll(context: Context) = androidx.core.app.NotificationManagerCompat.from(context).cancelAll()
+
     fun openApp(context: Context, action: String, requestCode: Int, extras: Intent.() -> Unit = {}): PendingIntent =
         PendingIntent.getActivity(
             context,

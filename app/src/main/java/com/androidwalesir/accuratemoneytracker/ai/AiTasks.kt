@@ -328,8 +328,7 @@ Give amount (as written), date (yyyy-MM-dd, or null for today), category and acc
         val date: LocalDate?,
         val category: String?,
         val account: String?,
-        val note: String?,
-    )
+        val note: String?, val merchant: String? = null)
 
     /**
      * "coffee 120, lunch 350 on card, got salary 50000" -> one entry per amount. Every amount must appear in
@@ -343,18 +342,18 @@ Accounts: ${accounts.joinToString(", ")}
 The user described their spending and income in their own words:
 "${text.take(1200)}"
 
-List every separate payment or income in it, one item per amount. For each give: amount (number as written), type (expense or income), date (yyyy-MM-dd, or null if no day is mentioned), category and account (from the lists, or null if unsure), note (what it was for, a few words from the text, or null).
+List every separate payment or income in it, one item per amount. For each give: amount (number as written), type (expense or income), date (yyyy-MM-dd, or null if no day is mentioned), category and account (from the lists, or null if unsure), merchant (the shop or person paid or paying, or null), note (what it was for, a few words from the text, or null).
 Do not invent entries or amounts that are not in the text."""
         val schema = AiJson.obj(
             listOf("items"),
-            mapOf("items" to AiJson.arrayOf(AiJson.obj(listOf("amount", "type", "date", "category", "account", "note"), mapOf(
+            mapOf("items" to AiJson.arrayOf(AiJson.obj(listOf("amount", "type", "date", "category", "account", "merchant", "note"), mapOf(
                 "amount" to AiJson.type("string"), "type" to AiJson.enumOf(listOf("expense", "income")),
                 "date" to AiJson.type("string", "null"),
                 "category" to AiJson.enumOf(categories, nullable = true), "account" to AiJson.enumOf(accounts, nullable = true),
-                "note" to AiJson.type("string", "null"),
+                "merchant" to AiJson.type("string", "null"), "note" to AiJson.type("string", "null"),
             )))),
         )
-        val example = """{"items": [{"amount": "<number>", "type": "expense" or "income", "date": "yyyy-MM-dd" or null, "category": "<from the list>" or null, "account": "<from the list>" or null, "note": "<few words>" or null}]}"""
+        val example = """{"items": [{"amount": "<number>", "type": "expense" or "income", "date": "yyyy-MM-dd" or null, "category": "<from the list>" or null, "account": "<from the list>" or null, "merchant": "<shop or person>" or null, "note": "<few words>" or null}]}"""
         return AiTask("day_entries", AiRequest(SYSTEM, prompt, schema, 500, example)) { o ->
             val items = (o["items"] as? JsonArray) ?: return@AiTask null
             val out = mutableListOf<EntryGuess>()
@@ -367,7 +366,8 @@ Do not invent entries or amounts that are not in the text."""
                     val date = item.str("date")?.let { runCatching { LocalDate.parse(it) }.getOrNull() }
                         ?.takeIf { !it.isBefore(today.minusDays(400)) && !it.isAfter(today.plusDays(31)) }
                     val note = item.str("note")?.take(60)?.takeIf { AiChecks.nameFromText(it, text) }
-                    out += EntryGuess(amount, income, date, AiChecks.pick(item.str("category"), categories), AiChecks.pick(item.str("account"), accounts), note)
+                    val merchant = item.str("merchant")?.trim()?.take(40)?.takeIf { it.length >= 2 && AiChecks.nameFromText(it, text) }
+                    out += EntryGuess(amount, income, date, AiChecks.pick(item.str("category"), categories), AiChecks.pick(item.str("account"), accounts), note, merchant)
                 }
             }
             out.takeIf { it.isNotEmpty() }

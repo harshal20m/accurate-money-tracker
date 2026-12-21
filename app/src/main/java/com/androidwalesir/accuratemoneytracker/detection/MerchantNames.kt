@@ -26,6 +26,9 @@ object MerchantNames {
         while (true) s = s.replace(COMPANY, "").trim(' ', '.', ',').also { if (it == s) return finish(it) }
     }
 
+    /** A well-known shop or service named in the user's own words. */
+    fun brandIn(text: String): String? = BRANDS.firstOrNull { (p, _) -> p.containsMatchIn(text) }?.second
+
     private fun finish(s: String): String? {
         if (s.count(Char::isLetter) < 2) return null
         // Shouting or all-lowercase text gets capitals; "DMart" and "Pret A Manger" are already right.

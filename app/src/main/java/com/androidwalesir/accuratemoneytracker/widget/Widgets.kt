@@ -1,5 +1,9 @@
 package com.androidwalesir.accuratemoneytracker.widget
 
+import androidx.glance.ImageProvider
+import androidx.glance.ColorFilter
+import androidx.glance.semantics.semantics
+import androidx.glance.semantics.contentDescription
 import android.content.Context
 import android.content.Intent
 import android.content.res.Configuration
@@ -87,6 +91,7 @@ data class WidgetData(
     val base: CurrencyCode?,
     val today: LocalDate,
     val todaySpent: Long,
+    val weekSpent: Long,
     val month: DateRange,
     val monthSpent: Long,
     val budget: BudgetStatus?,
@@ -98,6 +103,26 @@ data class WidgetData(
     val locale: Locale = ctx.resources.configuration.locales[0] ?: Locale.getDefault(),
 ) {
     fun money(minor: Long) = base?.let { f.format(Money(minor, it)) } ?: ""
+
+    /** The largest font from [sp] down to [min] in which the whole amount fits, or [sp] when it has to be shortened anyway. */
+    fun fontFor(minor: Long, widthDp: Float, sp: Int, min: Int): Int = (sp downTo min).firstOrNull { textWidth(money(minor)) * it <= widthDp } ?: sp
+
+    /** The whole amount if it fits [widthDp] in bold [sp] text, else shortened: "₹1.85L", "₹1.9L", "₹2L". */
+    fun money(minor: Long, widthDp: Float, sp: Int): String {
+        val full = money(minor)
+        val b = base ?: return full
+        val tries = listOf(full) + (2 downTo 0).map { f.formatCompactCurrency(Money(minor, b), it) }
+        return tries.firstOrNull { textWidth(it) * sp <= widthDp } ?: tries.last()
+    }
+
+    /** Widgets can't measure text; this is close for bold Roboto, in parts of the font size. */
+    private fun textWidth(t: String): Float = t.sumOf { ch ->
+        when {
+            ch.isDigit() -> 0.58
+            ch.isWhitespace() || ch in ".,'" -> 0.29
+            else -> 0.68
+        }
+    }.toFloat()
 
     companion object {
         suspend fun load(context: Context): WidgetData {
@@ -111,13 +136,17 @@ data class WidgetData(
             val month = Periods.monthContaining(today, p.monthStartDay)
             val base = p.baseCurrency
             if (!p.onboardingDone || base == null) {
-                return WidgetData(false, null, today, 0, month, 0, null, emptyMap(), firstDay, f, ctx)
+                return WidgetData(false, null, today, 0, 0, month, 0, null, emptyMap(), firstDay, f, ctx)
             }
-            val totals = e.transactions().observeDayTotals(month.startKey, month.endKey).first()
+            // A week can begin in the month before.
+            val week = Periods.weekContaining(today, firstDay)
+            val all = e.transactions().observeDayTotals(minOf(week.startKey, month.startKey), maxOf(week.endKey, month.endKey)).first()
+            val totals = all.filter { it.localDate in month.startKey..month.endKey }
             val budget = e.budgets().statusesNow().firstOrNull { it.budget.categoryId == null && it.budget.period == BudgetPeriod.MONTHLY }
             return WidgetData(
                 ready = true, base = base, today = today,
-                todaySpent = totals.firstOrNull { it.localDate == DayKey.of(today) }?.expenseMinor ?: 0,
+                todaySpent = all.firstOrNull { it.localDate == DayKey.of(today) }?.expenseMinor ?: 0,
+                weekSpent = all.filter { it.localDate in week.startKey..week.endKey }.sumOf { it.expenseMinor },
                 month = month, monthSpent = totals.sumOf { it.expenseMinor }, budget = budget,
                 dayExpense = totals.associate { it.localDate to it.expenseMinor },
                 firstDay = firstDay, f = f, ctx = ctx,
@@ -160,11 +189,16 @@ private fun addIntent(context: Context) =
 private fun openIntent(context: Context) =
     Intent(context, MainActivity::class.java).setAction(Intent.ACTION_MAIN).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
 
+/** Android 12+ rounds the corners itself; before, the shape is a tinted picture. */
+private fun GlanceModifier.rounded(color: ColorProvider, radius: androidx.compose.ui.unit.Dp, @androidx.annotation.DrawableRes shape: Int): GlanceModifier =
+    if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.S) background(color).cornerRadius(radius)
+    else background(ImageProvider(shape), colorFilter = ColorFilter.tint(color))
+
 @Composable
 private fun Frame(context: Context, content: @Composable () -> Unit) {
     Box(
-        GlanceModifier.fillMaxSize().appWidgetBackground().background(GlanceTheme.colors.widgetBackground)
-            .cornerRadius(20.dp).padding(12.dp).clickable(actionStartActivity(openIntent(context))),
+        GlanceModifier.fillMaxSize().appWidgetBackground().rounded(GlanceTheme.colors.widgetBackground, 24.dp, R.drawable.widget_card)
+            .padding(14.dp).clickable(actionStartActivity(openIntent(context))),
     ) { content() }
 }
 
@@ -175,7 +209,7 @@ private fun NotSetUp(d: WidgetData) {
 
 private fun label(color: ColorProvider, size: Int = 12) = TextStyle(color = color, fontSize = size.sp)
 
-/** Small: today's spending and a quick-add button. */
+/** Small (2x2): today in large, the week and the month below it, and a round add button. */
 class TodayWidget : GlanceAppWidget() {
     override val sizeMode = SizeMode.Exact
 
@@ -183,31 +217,62 @@ class TodayWidget : GlanceAppWidget() {
         val first = WidgetData.load(context)
         provideContent {
             val d by remember { WidgetData.changes(context) }.collectAsState(first)
-            GlanceTheme {
-                Frame(context) {
-                    if (!d.ready) NotSetUp(d) else Column(GlanceModifier.fillMaxSize()) {
-                        Text(d.ctx.getString(R.string.widget_today), style = label(GlanceTheme.colors.onSurfaceVariant))
-                        Text(
-                            d.money(d.todaySpent),
-                            style = TextStyle(color = GlanceTheme.colors.onSurface, fontSize = 22.sp, fontWeight = FontWeight.Bold),
-                            maxLines = 1,
-                        )
-                        Spacer(GlanceModifier.defaultWeight())
-                        Box(
-                            GlanceModifier.fillMaxWidth().height(40.dp).cornerRadius(20.dp).background(GlanceTheme.colors.primary)
-                                .clickable(actionStartActivity(addIntent(context))),
-                            contentAlignment = Alignment.Center,
-                        ) {
-                            Text(
-                                "+ " + d.ctx.getString(R.string.widget_add),
-                                style = TextStyle(color = GlanceTheme.colors.onPrimary, fontWeight = FontWeight.Medium),
-                            )
-                        }
-                    }
-                }
+            GlanceTheme { Frame(context) { if (!d.ready) NotSetUp(d) else Overview(context, d) } }
+        }
+    }
+
+    @Composable
+    private fun Overview(context: Context, d: WidgetData) {
+        val size = LocalSize.current
+        val wide = size.width.value - 28
+        val high = size.height.value
+        val big = if (high >= 150) d.fontFor(d.todaySpent, wide, 28, 20) else d.fontFor(d.todaySpent, wide, 22, 18)
+        Column(GlanceModifier.fillMaxSize()) {
+            Row(GlanceModifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                Text(
+                    d.ctx.getString(R.string.widget_today), maxLines = 1, modifier = GlanceModifier.defaultWeight(),
+                    style = TextStyle(color = GlanceTheme.colors.onSurfaceVariant, fontSize = 15.sp, fontWeight = FontWeight.Medium),
+                )
+                Box(
+                    GlanceModifier.size(if (high >= 150) 40.dp else 34.dp).rounded(GlanceTheme.colors.primary, 20.dp, R.drawable.widget_circle)
+                        .semantics { contentDescription = d.ctx.getString(R.string.widget_add) }.clickable(actionStartActivity(addIntent(context))),
+                    contentAlignment = Alignment.Center,
+                ) { Text("+", style = TextStyle(color = GlanceTheme.colors.onPrimary, fontSize = 22.sp, fontWeight = FontWeight.Medium)) }
+            }
+            Text(
+                d.money(d.todaySpent, wide, big), maxLines = 1,
+                style = TextStyle(color = GlanceTheme.colors.onSurface, fontSize = big.sp, fontWeight = FontWeight.Bold),
+            )
+            Spacer(GlanceModifier.defaultWeight())
+            val week = d.ctx.getString(R.string.widget_week)
+            val month = d.ctx.getString(R.string.widget_month)
+            if (high >= 170) {
+                // Room below: a line each, so the amounts can be written out.
+                Line(week, d.money(d.weekSpent, wide - 56, 14))
+                Spacer(GlanceModifier.height(6.dp))
+                Line(month, d.money(d.monthSpent, wide - 56, 14))
+            } else Row(GlanceModifier.fillMaxWidth()) {
+                val each = (wide - 6) / 2 - 16
+                Part(week, d.money(d.weekSpent, each, 13), GlanceModifier.defaultWeight())
+                Spacer(GlanceModifier.width(6.dp))
+                Part(month, d.money(d.monthSpent, each, 13), GlanceModifier.defaultWeight())
             }
         }
     }
+
+    @Composable
+    private fun Line(label: String, amount: String) =
+        Row(GlanceModifier.fillMaxWidth().rounded(GlanceTheme.colors.secondaryContainer, 14.dp, R.drawable.widget_tile).padding(horizontal = 10.dp, vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+            Text(label, style = TextStyle(color = GlanceTheme.colors.onSecondaryContainer, fontSize = 12.sp), maxLines = 1, modifier = GlanceModifier.defaultWeight())
+            Text(amount, style = TextStyle(color = GlanceTheme.colors.onSecondaryContainer, fontSize = 14.sp, fontWeight = FontWeight.Bold), maxLines = 1)
+        }
+
+    @Composable
+    private fun Part(label: String, amount: String, modifier: GlanceModifier) =
+        Column(modifier.rounded(GlanceTheme.colors.secondaryContainer, 14.dp, R.drawable.widget_tile).padding(horizontal = 8.dp, vertical = 6.dp)) {
+            Text(label, style = TextStyle(color = GlanceTheme.colors.onSecondaryContainer, fontSize = 11.sp), maxLines = 1)
+            Text(amount, style = TextStyle(color = GlanceTheme.colors.onSecondaryContainer, fontSize = 13.sp, fontWeight = FontWeight.Bold), maxLines = 1)
+        }
 }
 
 /** Medium: this budget month's spending against the overall monthly budget. */

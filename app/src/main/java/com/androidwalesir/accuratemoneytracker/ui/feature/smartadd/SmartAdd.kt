@@ -1,5 +1,7 @@
 package com.androidwalesir.accuratemoneytracker.ui.feature.smartadd
 
+import com.androidwalesir.accuratemoneytracker.domain.PayeeReader
+import androidx.compose.ui.text.input.KeyboardCapitalization
 import com.androidwalesir.accuratemoneytracker.domain.MakeCommands
 import com.androidwalesir.accuratemoneytracker.ui.components.splitText
 import com.androidwalesir.accuratemoneytracker.ui.components.splitLabel
@@ -178,7 +180,7 @@ data class EntryDraft(
     val note: String?,
     /** The words it came from. */
     val source: String,
-    /** Only when fixing a detection. */
+    /** The shop or person, when the words name one; the user can fill it in. */
     val merchant: String? = null,
     /** The model on the phone thought about what it is; the user checks it. */
     val categoryAssumed: Boolean = false,
@@ -1028,17 +1030,20 @@ class SmartAddViewModel @Inject constructor(
                         categoryId = fits(g.category?.let { n -> r.categories.firstOrNull { catName(it) == n }?.id }, type) ?: fits(m?.categoryId, type),
                         accountId = g.account?.let { n -> r.accounts.firstOrNull { it.name == n }?.id } ?: m?.accountId,
                         note = g.note ?: m?.note,
-                        source = m?.source ?: g.note.orEmpty(),
+                        source = m?.source ?: g.note.orEmpty(), merchant = g.merchant,
                     )
                 } + rules.filterIndexed { i, d -> i !in used && d.amount != null && answer.value.none { it.amount.compareTo(d.amount) == 0 } }
             }
         }
         val fallbackAccount = r.accounts.firstOrNull { it.id == r.lastAccountId }?.id ?: r.accounts.firstOrNull()?.id
+        val accountNames = r.accounts.map { it.name }
         val drafts = entries.map { d ->
+            // The words of this entry; with only one entry, the whole message.
+            val payee = d.merchant ?: PayeeReader.read(if (entries.size == 1) text else d.source, accountNames)
             EntryDraft(
                 key = nextKey++, type = d.type, amountText = amountText(d.amount, sep),
                 date = d.date ?: today, dateAssumed = d.date == null,
-                categoryId = fits(d.categoryId, d.type),
+                categoryId = fits(d.categoryId, d.type) ?: payee?.let { fits(txRepo.suggestCategory(it), d.type) }, merchant = payee,
                 accountId = d.accountId ?: fallbackAccount, accountAssumed = d.accountId == null,
                 note = d.note, source = d.source, categoryAssumed = d in thought,
                 split = split?.split?.takeIf { d.type == TransactionType.EXPENSE },
@@ -1181,7 +1186,7 @@ val YES = Regex("(?i)(yes|yeah|yep|yup|ok|okay|sure|do it|confirm|haan?|ha|ji)[.
             val input = TransactionInput(
                 type = d.type, amount = amount, accountId = d.accountId ?: return,
                 categoryId = d.categoryId, note = d.note?.ifBlank { null },
-                merchant = if (det != null) d.merchant?.trim()?.ifEmpty { null } else null, paymentMode = det?.paymentMode,
+                merchant = d.merchant?.trim()?.ifEmpty { null }, paymentMode = det?.paymentMode,
                 date = d.date, source = det?.source ?: TransactionSource.MANUAL,
             )
             when (val b = TransactionBuilder.build(input, r.base ?: amount.currency, zone, now)) {
@@ -1202,7 +1207,7 @@ val YES = Regex("(?i)(yes|yeah|yep|yup|ok|okay|sure|do it|confirm|haan?|ha|ji)[.
             // Into the conversation, so its history tells what came of the message.
             val turn = if (det != null) null else ChatTurn(
                 nextKey++, s.text.trim().ifEmpty { s.drafts.joinToString(", ") { d -> d.source }.ifBlank { "+" } },
-                Reply.Saved(entities.mapIndexed { i, e -> Reply.Saved.Item(e.note, e.categoryId, Money(e.amountMinor, CurrencyCode(e.currency)), splits[i]?.people?.joinToString(", ") { it.name }) }), null,
+                Reply.Saved(entities.mapIndexed { i, e -> Reply.Saved.Item(e.note ?: e.merchant, e.categoryId, Money(e.amountMinor, CurrencyCode(e.currency)), splits[i]?.people?.joinToString(", ") { it.name }) }), null,
             )
             savedTurn = turn?.id
             _ui.update { it.copy(savedIds = ids, streak = streak, chat = it.chat + listOfNotNull(turn)) }
@@ -1474,11 +1479,6 @@ private fun DraftCard(
                 "“${d.source}”", style = MaterialTheme.typography.bodySmall, fontStyle = FontStyle.Italic,
                 color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 2, overflow = TextOverflow.Ellipsis,
             )
-            if (d.merchant != null || !canRemove) OutlinedTextField(
-                value = d.merchant.orEmpty(), onValueChange = { v -> vm.edit(d.key) { it.copy(merchant = v) } },
-                label = { Text(stringResource(R.string.tx_merchant)) }, singleLine = true,
-                modifier = Modifier.fillMaxWidth().testTag("smart_merchant"),
-            )
             OutlinedTextField(
                 value = d.amountText,
                 onValueChange = { v -> vm.edit(d.key) { it.copy(amountText = v.filter { c -> c.isDigit() || c == sep || c == '.' || c == ',' }) } },
@@ -1490,6 +1490,12 @@ private fun DraftCard(
                 keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
                 modifier = Modifier.fillMaxWidth().testTag("smart_amount"),
                 textStyle = MaterialTheme.typography.titleMedium.copy(color = if (d.type == TransactionType.INCOME) incomeColor() else expenseColor()),
+            )
+            OutlinedTextField(
+                value = d.merchant.orEmpty(), onValueChange = { v -> vm.edit(d.key) { it.copy(merchant = v) } },
+                label = { Text(stringResource(R.string.smart_payee)) }, leadingIcon = { Text("🏪") }, singleLine = true,
+                keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Words),
+                modifier = Modifier.fillMaxWidth().testTag("smart_merchant"),
             )
 
             Question(

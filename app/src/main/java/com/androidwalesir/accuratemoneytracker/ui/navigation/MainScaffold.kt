@@ -1,5 +1,6 @@
 package com.androidwalesir.accuratemoneytracker.ui.navigation
 
+import com.androidwalesir.accuratemoneytracker.ui.feature.settings.ClearDataScreen
 import com.androidwalesir.accuratemoneytracker.ui.feature.home.NoticesViewModel
 import com.androidwalesir.accuratemoneytracker.domain.Notice
 import com.androidwalesir.accuratemoneytracker.ui.feature.lending.LendingBadgeViewModel
@@ -132,7 +133,7 @@ private val moreRoutes = listOf(
     CategoriesRoute::class, CategoryEditRoute::class, SettingsRoute::class, RecurringRoute::class, RecurringEditRoute::class,
     LendingRoute::class, LoanEditRoute::class, LoanDetailRoute::class, HabitsRoute::class, HabitEditRoute::class,
     ReviewRoute::class, DetectionSettingsRoute::class, ImportRoute::class, AiSettingsRoute::class, AiPlaygroundRoute::class,
-    AnimationSettingsRoute::class, ReminderSettingsRoute::class, AboutRoute::class,
+    AnimationSettingsRoute::class, ReminderSettingsRoute::class, AboutRoute::class, ClearDataRoute::class,
 )
 
 /** Projects gets its own tab only once the user has created a project; until then it lives under More. */
@@ -464,10 +465,12 @@ fun MainScaffold(prefs: UserPrefs, launch: LaunchEvent? = null) {
                             onAnimations = { nav.navigate(AnimationSettingsRoute) },
                             onReminder = { nav.navigate(ReminderSettingsRoute) },
                             onAbout = { nav.navigate(AboutRoute) },
+                            onClearData = { nav.navigate(ClearDataRoute) },
                             onTour = { nav.popBackStack(MoreRoute, inclusive = false); tour.start() },
                         )
                     }
                     composable<ReminderSettingsRoute> { ReminderSettingsScreen(onBack = { back() }) }
+                    composable<ClearDataRoute> { ClearDataScreen(onBack = { back() }) }
                     composable<AboutRoute> { AboutScreen(onBack = { back() }) }
                     composable<AnimationSettingsRoute> { AnimationSettingsScreen(onBack = { back() }) }
                     composable<SearchRoute> { SearchScreen(onBack = { back() }, onOpenTx = openTx) }

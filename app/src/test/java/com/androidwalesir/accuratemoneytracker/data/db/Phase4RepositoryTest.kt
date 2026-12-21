@@ -1,5 +1,6 @@
 package com.androidwalesir.accuratemoneytracker.data.db
 
+import com.androidwalesir.accuratemoneytracker.data.repo.ClearDataRepository
 import com.androidwalesir.accuratemoneytracker.data.db.entity.BudgetPeriod
 import com.androidwalesir.accuratemoneytracker.data.db.entity.HabitRuleType
 import com.androidwalesir.accuratemoneytracker.data.db.entity.RecurringMode
@@ -238,6 +239,34 @@ class Phase4RepositoryTest {
         val page = txRepo.observeAccountMonth(bank, 202611, 30).first()
         assertEquals(30, page.size); assertEquals("the newest first", 20261128, page.first().tx.localDate)
         assertEquals(700, txRepo.observeAccountMonth(bank, 202611, 1_000).first().size)
+    }
+
+    @Test fun clearingOldDaysKeepsBalancesAndOpenLoans() = runBlocking {
+        val old = 20250110; val day = LocalDate.of(2025, 1, 10)
+        repeat(1_200) { txRepo.save(tx(100, old)) }
+        txRepo.save(tx(5_000, 20261201))
+        lending.createLoan("Raj", LendDirection.LENT, Money(40_000, inr), day, null, "Open", bank)
+        val paid = lending.createLoan("Amit", LendDirection.LENT, Money(30_000, inr), day, null, "Settled", bank)
+        lending.settle(paid, Money(30_000, inr), bank, day)
+        val before = balance()
+        val repo = ClearDataRepository(db, prefs, clock)
+
+        val plan = repo.plan(setOf(old), openLoansToo = false)
+        assertEquals(listOf(1_202, 1, 1), listOf(plan.entries, plan.settledGone, plan.openStay))
+        assertEquals("looking changes nothing", before, balance())
+        repo.clear(setOf(old), openLoansToo = false, keepBalances = true)
+        assertEquals("today's balance is still right", before, balance())
+        assertEquals("Raj still owes it", mapOf("Raj" to 40_000L), owed())
+        assertEquals("really gone, not just hidden", 2, db.clearDao().entries().size)
+        assertEquals(listOf(20261201, old), repo.observeDays().first().map { it.day })
+        assertTrue("again finds nothing", repo.plan(setOf(old), false).isEmpty)
+
+        repo.clear(setOf(old), openLoansToo = true, keepBalances = false)
+        assertTrue(owed().isEmpty())
+        assertEquals("without keeping, the balance moves back by the loan", before + 40_000, balance())
+
+        repo.eraseEverything()
+        assertTrue(db.accountDao().observeWithBalances().first().isEmpty()); assertEquals(false, prefs.prefs.first().onboardingDone)
     }
 
     @Test fun settledLoansAreGroupedAndCanBeRemoved() = runBlocking {

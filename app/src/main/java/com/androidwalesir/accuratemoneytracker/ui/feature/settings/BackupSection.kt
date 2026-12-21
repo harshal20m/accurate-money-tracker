@@ -1,5 +1,6 @@
 package com.androidwalesir.accuratemoneytracker.ui.feature.settings
 
+import androidx.compose.material3.FilledTonalButton
 import android.net.Uri
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
@@ -193,6 +194,29 @@ fun BackupSection(lastBackupAt: Long, vm: BackupViewModel = hiltViewModel()) {
             confirmButton = { TextButton(onClick = vm::confirmRestore, modifier = Modifier.testTag("restore_confirm")) { Text(stringResource(R.string.backup_restore_replace)) } },
             dismissButton = { TextButton(onClick = vm::cancelRestore) { Text(stringResource(R.string.action_cancel)) } },
         )
+    }
+}
+
+/** "Save a backup first", where something is about to be deleted. Says below the button whether it worked. */
+@Composable
+fun BackupFirstButton(vm: BackupViewModel = hiltViewModel()) {
+    val s by vm.state.collectAsStateWithLifecycle()
+    var ask by remember { mutableStateOf(false) }
+    var result by remember { mutableStateOf<Int?>(null) }
+    val create = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("application/octet-stream")) { vm.create(it) }
+    LaunchedEffect(Unit) {
+        vm.eventFlow.collect { e -> result = if (e is BackupEvent.Failed) e.error.messageRes() else R.string.backup_created }
+    }
+    Column {
+        FilledTonalButton(onClick = { ask = true }, enabled = !s.busy, modifier = Modifier.fillMaxWidth().testTag("backup_first")) { Text("💾 " + stringResource(R.string.backup_first)) }
+        if (s.busy) LinearProgressIndicator(Modifier.fillMaxWidth().padding(top = 8.dp))
+        result?.let { Text(stringResource(it), Modifier.padding(top = 4.dp), style = MaterialTheme.typography.bodySmall) }
+    }
+    if (ask) PasswordDialog(confirm = true, onDismiss = { ask = false }) { pw ->
+        ask = false
+        result = null
+        vm.setPassword(pw)
+        create.launch("money-backup-${java.time.LocalDate.now()}.amtbackup")
     }
 }
 

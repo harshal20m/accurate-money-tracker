@@ -277,6 +277,13 @@ class UserPrefsRepository @Inject constructor(private val store: DataStore<Prefe
     suspend fun addRemindedBills(keys: Set<String>, from: Int) = store.edit { p ->
         p[BILLS_REMINDED] = (p[BILLS_REMINDED].orEmpty() + keys).filter { (it.substringAfter(':').toIntOrNull() ?: 0) >= from }.toSet()
     }
+    /** Every setting back to the start. A downloaded AI model stays in use: it is no personal data and large to get again. */
+    suspend fun eraseAll() = store.edit { p ->
+        val local = p[AI_LOCAL]; val model = p[AI_LOCAL_MODEL]
+        p.clear()
+        if (local != null) p[AI_LOCAL] = local
+        if (model != null) p[AI_LOCAL_MODEL] = model
+    }
     suspend fun setKeepChats(on: Boolean) = store.edit { it[KEEP_CHATS] = on }
     suspend fun setUpdatesEnabled(on: Boolean) = store.edit { it[UPDATES] = on }
     suspend fun setUpdateNotified(version: String) = store.edit { it[UPDATE_NOTIFIED] = version }

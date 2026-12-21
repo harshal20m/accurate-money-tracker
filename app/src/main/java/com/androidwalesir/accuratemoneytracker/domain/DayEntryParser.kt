@@ -22,6 +22,8 @@ object DayEntryParser {
         val note: String?,
         /** The words this entry came from, shown so the user can check it. */
         val source: String,
+        /** Only from an online AI; otherwise [PayeeReader] looks for it. */
+        val merchant: String? = null,
     )
 
     private val separators = Regex("""\s*(?:\n|;|\s*,\s+|(?<![Rr][Ss])\.\s+|\s+and\s+|\s+aur\s+|\s+our\s+(?=\d)|\s+then\s+|\s+also\s+|\s+&\s+|\s+plus\s+)\s*""", RegexOption.IGNORE_CASE)

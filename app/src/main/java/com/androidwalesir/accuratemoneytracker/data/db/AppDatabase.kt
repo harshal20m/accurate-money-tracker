@@ -38,6 +38,7 @@ abstract class AppDatabase : RoomDatabase() {
     abstract fun lendDao(): com.androidwalesir.accuratemoneytracker.data.db.dao.LendDao
     abstract fun habitDao(): com.androidwalesir.accuratemoneytracker.data.db.dao.HabitDao
     abstract fun detectionDao(): com.androidwalesir.accuratemoneytracker.data.db.dao.DetectionDao
+    abstract fun clearDao(): com.androidwalesir.accuratemoneytracker.data.db.dao.ClearDao
     abstract fun chatDao(): com.androidwalesir.accuratemoneytracker.data.db.dao.ChatDao
     abstract fun importDao(): com.androidwalesir.accuratemoneytracker.data.db.dao.ImportDao
 

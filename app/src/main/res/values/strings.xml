@@ -1017,6 +1017,54 @@ Or let me set things up:
     <string name="made_category">✅ New category: %1$s</string>
     <string name="make_project">Create %1$s? Entries you add from now on can go into it.</string>
     <string name="made_project">✅ %1$s created</string>
+    <string name="clear_title">Clear data</string>
+    <string name="clear_setting_hint">Delete old months, weeks or days, or start over</string>
+    <string name="clear_intro">Choose what you no longer need. You see what happens before anything is deleted.</string>
+    <string name="clear_none">Unselect all</string>
+    <string name="clear_older">Everything older than</string>
+    <string name="clear_older_3m">3 months</string>
+    <string name="clear_older_6m">6 months</string>
+    <string name="clear_older_1y">1 year</string>
+    <string name="clear_older_2y">2 years</string>
+    <string name="clear_by_month">Months</string>
+    <string name="clear_by_week">Weeks</string>
+    <string name="clear_by_day">Days</string>
+    <string name="clear_empty">There are no entries to delete.</string>
+    <string name="clear_spent">%1$s spent</string>
+    <plurals name="clear_entries"><item quantity="one">%d entry</item><item quantity="other">%d entries</item></plurals>
+    <plurals name="clear_chosen"><item quantity="one">%d entry chosen</item><item quantity="other">%d entries chosen</item></plurals>
+    <plurals name="clear_question"><item quantity="one">Delete %d entry?</item><item quantity="other">Delete %d entries?</item></plurals>
+    <plurals name="clear_delete"><item quantity="one">Delete %d entry for good</item><item quantity="other">Delete %d entries for good</item></plurals>
+    <string name="clear_effect_gone">They are deleted for good. There is no Undo, only a backup can bring them back.</string>
+    <string name="clear_effect_now">This includes entries from this month.</string>
+    <plurals name="clear_effect_settled"><item quantity="one">%d settled loan from these days is deleted too.</item><item quantity="other">%d settled loans from these days are deleted too.</item></plurals>
+    <plurals name="clear_effect_open_stay"><item quantity="one">%d loan is still open, so it stays with its payments. You won\'t forget who owes whom.</item><item quantity="other">%d loans are still open, so they stay with their payments. You won\'t forget who owes whom.</item></plurals>
+    <plurals name="clear_effect_settled_stay"><item quantity="one">%d settled loan stays, because it also has payments on other days.</item><item quantity="other">%d settled loans stay, because they also have payments on other days.</item></plurals>
+    <plurals name="clear_effect_open_gone"><item quantity="one">%d OPEN loan is deleted. The app forgets that this money is still owed.</item><item quantity="other">%d OPEN loans are deleted. The app forgets that this money is still owed.</item></plurals>
+    <string name="clear_open_too">Also delete loans that are still open</string>
+    <string name="clear_keep_balances">Keep my account balances</string>
+    <string name="clear_keep_hint">Your balances stay exactly as they are now. What these entries changed goes into each account\'s opening balance.</string>
+    <string name="clear_effect_charts">Charts, reports and past budgets no longer know these days, and habit streaks can get shorter.</string>
+    <string name="clear_effect_import">Importing a bank statement from these days again would bring its entries back.</string>
+    <string name="clear_effect_cloud">New Google Drive backups won\'t have these entries. The older ones are replaced over time.</string>
+    <string name="clear_effect_stays">Accounts, categories, budgets, recurring payments, habits and projects stay.</string>
+    <string name="clear_sure">I understand that this can\'t be undone</string>
+    <string name="clear_done">Deleted for good</string>
+    <string name="backup_first">Save a backup first</string>
+    <string name="erase_title">Erase everything</string>
+    <string name="erase_hint">Delete all data and settings, and start with an empty app.</string>
+    <string name="erase_button">Erase everything</string>
+    <string name="erase_question">Erase everything?</string>
+    <string name="erase_effect_all">All of it is deleted for good: %1$s, %2$s, categories, budgets, recurring payments, habits, projects, reminders and Tell AI chats.</string>
+    <string name="erase_effect_loans">The app forgets who owes whom:</string>
+    <string name="erase_effect_settings">Your settings, app lock and AI key are removed too. The app starts with the setup.</string>
+    <string name="erase_effect_cloud">Google Drive backup is turned off. Backups already in Drive stay there.</string>
+    <string name="erase_effect_stays">Backup files you saved and a downloaded AI model stay on the phone.</string>
+    <string name="erase_word">DELETE</string>
+    <string name="erase_type">Type %1$s to go on:</string>
+    <string name="smart_payee">Merchant or payee (optional)</string>
+    <string name="widget_week">Week</string>
+    <string name="widget_month">Month</string>
     <string name="chat_failed">That didn\'t work, so nothing changed.</string>
     <string name="chat_yes">Yes, do it</string>
     <string name="chat_no">No</string>
@@ -1308,7 +1356,7 @@ Or let me set things up:
     <string name="widget_name_today">Today\'s spending</string>
     <string name="widget_name_budget">Monthly budget</string>
     <string name="widget_name_heatmap">Month calendar</string>
-    <string name="widget_desc_today">What you\'ve spent today, with a quick add button</string>
+    <string name="widget_desc_today">Today, this week and this month, with a quick add button</string>
     <string name="widget_desc_budget">This month\'s spending against your budget</string>
     <string name="widget_desc_heatmap">This month as a heatmap of daily spending</string>
     <string name="widget_setup">Open the app to finish setting up</string>

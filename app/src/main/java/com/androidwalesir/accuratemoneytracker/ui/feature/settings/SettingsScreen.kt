@@ -60,7 +60,7 @@ import java.time.format.TextStyle
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun SettingsScreen(onBack: () -> Unit, onCategories: () -> Unit, onProjects: () -> Unit, onDetection: () -> Unit, onAi: () -> Unit, onAnimations: () -> Unit, onReminder: () -> Unit, onTour: () -> Unit, onAbout: () -> Unit, vm: SettingsViewModel = hiltViewModel()) {
+fun SettingsScreen(onBack: () -> Unit, onCategories: () -> Unit, onProjects: () -> Unit, onDetection: () -> Unit, onAi: () -> Unit, onAnimations: () -> Unit, onReminder: () -> Unit, onTour: () -> Unit, onAbout: () -> Unit, onClearData: () -> Unit, vm: SettingsViewModel = hiltViewModel()) {
     val p by vm.state.collectAsStateWithLifecycle()
     val locale = uiLocale()
     var dialog by rememberSaveable { mutableStateOf<String?>(null) }
@@ -186,6 +186,8 @@ fun SettingsScreen(onBack: () -> Unit, onCategories: () -> Unit, onProjects: () 
                 NavRow("🏷️", stringResource(R.string.categories_title), onCategories, subtitle = stringResource(R.string.settings_categories_hint))
                 GroupDivider()
                 NavRow("🧳", stringResource(R.string.projects_title), onProjects, subtitle = stringResource(R.string.settings_projects_hint))
+                GroupDivider()
+                NavRow("🧹", stringResource(R.string.clear_title), onClearData, Modifier.testTag("setting_clear_data"), subtitle = stringResource(R.string.clear_setting_hint), tone = Tone.ERROR)
                 GroupDivider()
                 NavRow("🧭", stringResource(R.string.tour_setting), onTour, Modifier.testTag("setting_tour"), subtitle = stringResource(R.string.tour_setting_hint))
                 GroupDivider()
