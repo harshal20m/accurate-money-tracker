@@ -25,3 +25,5 @@ signing.properties
 /app/play/
 /app/foss/
 /app/github/
+# Signed releases and AI models kept on this PC (tools/build-release.sh).
+/release/

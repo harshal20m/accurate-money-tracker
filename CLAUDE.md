@@ -14,6 +14,11 @@ The product spec is `theorder.md` and the approved Phase 0 plan is `PLAN.md`. Wo
 - Phase 7 (cloud backup, `play` only): done. Covers scheduled encrypted backups to the Google Drive app data folder (daily/weekly, Wi-Fi only option, 5 kept), Back up now, restore from a list of Drive backups, and a foss build without it. No DB change (still version 3).
 - All phases in `theorder.md` are done.
 
+## How we work (read these first)
+- **Releasing** (GitHub, and the Play version on the owner's phone): `docs/RELEASING.md`, scripts `tools/build-release.sh`, `rehearse.sh`, `release-page.py`, `phone.sh`. Add a line to its history with each release.
+- **Trying things** on the two emulators and the Xiaomi: `docs/TESTING.md`, helpers in `tools/device.sh`.
+- A feature: build → tests → look at it on `api29` → test app on the phone → full checks → commit → tell the owner in simple words. Release only after their yes.
+
 ## Commands (Windows; use Git Bash or PowerShell)
 ```
 ./gradlew assemblePlayDebug assembleFossDebug          # build
