@@ -36,27 +36,28 @@ class FxRepository @Inject constructor(
 
     suspend fun latestNow(): FxRates? = toRates(dao.latest(ECB_BASE))
 
-    /** Downloads and caches today's ECB rates. Throws IOException on network or format problems. */
+    /** Downloads and caches the newest ECB rates. Throws IOException when neither source has them. */
     suspend fun refresh(): FxRates = withContext(Dispatchers.IO) {
-        val conn = (URL(FxRates.ECB_URL).openConnection() as HttpURLConnection).apply {
-            connectTimeout = 15_000
-            readTimeout = 15_000
-            setRequestProperty("Accept", "application/xml")
+        val rates = try {
+            FxRates.parseFrankfurter(get(FxRates.FRANKFURTER_URL)) ?: throw IOException("Unexpected answer")
+        } catch (e: IOException) {
+            val direct = runCatching { FxRates.parseEcb(get(FxRates.ECB_URL)) }.getOrNull()
+            direct ?: throw e
         }
-        val xml = try {
-            if (conn.responseCode != 200) {
-                val body = runCatching { conn.errorStream?.bufferedReader()?.use { it.readText().take(200) } }.getOrNull()
-                throw IOException("HTTP ${conn.responseCode}: ${body.orEmpty()}")
-            }
-            conn.inputStream.bufferedReader().use { it.readText() }
-        } finally {
-            conn.disconnect()
-        }
-        val rates = FxRates.parseEcb(xml) ?: throw IOException("Unexpected rate file")
         val day = DayKey.of(rates.date)
         dao.insertAll(rates.rates.map { (code, r) -> ExchangeRateEntity(ECB_BASE, code, day, r.toPlainString(), "ECB") })
         dao.prune(ECB_BASE, DayKey.of(rates.date.minusDays(30)))
         rates
+    }
+
+    private fun get(url: String): String {
+        val conn = (URL(url).openConnection() as HttpURLConnection).apply { connectTimeout = 15_000; readTimeout = 15_000 }
+        try {
+            if (conn.responseCode != 200) throw IOException("HTTP ${conn.responseCode} from ${conn.url.host}")
+            return conn.inputStream.bufferedReader().use { it.readText() }
+        } finally {
+            conn.disconnect()
+        }
     }
 
     private fun toRates(list: List<ExchangeRateEntity>): FxRates? {

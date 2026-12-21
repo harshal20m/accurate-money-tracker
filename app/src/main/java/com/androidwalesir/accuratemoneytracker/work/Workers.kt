@@ -191,13 +191,4 @@ class WorkScheduler @Inject constructor(@ApplicationContext private val context:
                 .setBackoffCriteria(BackoffPolicy.EXPONENTIAL, 30, TimeUnit.MINUTES).build(),
         )
     }
-
-    fun refreshFxNow() {
-        val network = Constraints.Builder().setRequiredNetworkType(NetworkType.CONNECTED).build()
-        wm.enqueueUniqueWork(
-            "fx-now", ExistingWorkPolicy.REPLACE,
-            OneTimeWorkRequestBuilder<FxRatesWorker>().setConstraints(network)
-                .setBackoffCriteria(BackoffPolicy.EXPONENTIAL, 30, TimeUnit.SECONDS).build(),
-        )
-    }
 }

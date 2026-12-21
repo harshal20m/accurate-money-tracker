@@ -19,7 +19,7 @@ Only for features you use or turn on, and the check for new versions, which you 
 |---|---|---|
 | Downloading the AI model | Hugging Face | A normal download request, nothing about you. Afterwards the model works offline |
 | Check for a new version (GitHub edition only, once a day; switch it off in Settings → About) | GitHub | A normal request for the public release page, nothing about you |
-| Exchange rates (off by default) | European Central Bank | A normal download request |
+| Exchange rates (off by default) | [Frankfurter](https://frankfurter.dev), which passes on the European Central Bank's rates; the bank itself if that fails | A normal download request |
 | Your own AI key (off by default) | The service you choose: OpenRouter, Google, OpenAI, Anthropic or your own server | What that job needs: the text you write, category and account names, descriptions and a few sample rows when importing a statement, or monthly totals for a summary. In Tell AI your figures go along only with a second switch, also off by default |
 | Google Drive backup (Play edition only, off by default) | Your own Google Drive | A backup encrypted with your password |
 

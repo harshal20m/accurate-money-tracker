@@ -102,7 +102,7 @@ The product spec is `theorder.md` and the approved Phase 0 plan is `PLAN.md`. Wo
 - Background: `work/Workers.kt` (Hilt workers + `WorkScheduler`), logic in `work/BackgroundTasks.kt`. `App` is the `Configuration.Provider`; the WorkManager App Startup initializer is removed in the manifest.
   - `DailyWorker` (daily + once at app start): recurring catch-up, reminders, budget alerts, period summaries.
   - `BudgetCheckWorker`: after each transaction or budget save.
-  - `FxRatesWorker`: daily, network-constrained, only while the setting is on.
+  - `FxRatesWorker`: daily, network-constrained, only while the setting is on. Source: `api.frankfurter.dev` (ECB rates, made for apps, about 30 currencies, no AED); the ECB's own server answers apps with a 503 "Security Check" (seen on the Xiaomi, 2026-12-21) and only stands in. Settings loads them itself (`SettingsViewModel.loadFx`) to show loading, failure and sample rates.
 - Notifications: `notification/Notifications.kt` (channels budget/bills/reports). Taps reach `AppActivity` as `LaunchEvent`s (`ACTION_ADD_FROM_RULE`, `ACTION_OPEN_BUDGETS`, `ACTION_OPEN_REPORTS`). POST_NOTIFICATIONS is asked in context (`rememberNotificationPermission`).
 - Dedupe state lives in DataStore: `budget_alerts_sent` (`budgetId:periodStart:threshold`), `summaries_sent`.
 - Export: `export/Csv.kt` (RFC 4180, BOM, formula-injection guard) and `export/ReportExport.kt` (CSV + `PdfDocument`), written via SAF `CreateDocument`.

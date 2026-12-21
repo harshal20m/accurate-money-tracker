@@ -397,9 +397,12 @@
     <string name="tx_rate_use_reference">Use reference rate %1$s (ECB, %2$s)</string>
     <string name="settings_section_rates">Exchange rates</string>
     <string name="settings_fx_online">Online reference rates</string>
-    <string name="settings_fx_online_hint">Downloads daily ECB rates to show converted totals and suggest a rate. Your data never leaves the device.</string>
-    <string name="settings_fx_updated">Rates updated (tap to refresh)</string>
+    <string name="settings_fx_online_hint">Shows your whole money in one currency under Accounts, and suggests a rate when you add an entry in another currency. Official ECB rates, once a day. None of your data is sent.</string>
+    <string name="settings_fx_updated">Latest rates (tap to refresh)</string>
     <string name="accounts_converted_total">≈ %1$s in total at reference rates (%2$s)</string>
+    <string name="settings_fx_loading">Downloading…</string>
+    <string name="settings_fx_failed">Couldn\'t get the rates. Check your internet and tap to try again.</string>
+    <string name="settings_fx_no_base">There are no rates for %1$s</string>
     <string name="settings_fx_never">Not downloaded yet</string>
     <plurals name="every_n_days"><item quantity="one">Every day</item><item quantity="other">Every %d days</item></plurals>
     <plurals name="every_n_weeks"><item quantity="one">Every week</item><item quantity="other">Every %d weeks</item></plurals>
@@ -1257,7 +1260,7 @@
     <string name="about_licence_hint">Free to use, not to copy or rename</string>
     <string-array name="privacy_text">
         <item>Your entries stay on your phone. There is no account, no ads, no tracking and no server of ours: the developer never sees your data.</item>
-        <item>The app goes online only for things you turn on: downloading the AI model (from Hugging Face), exchange rates (from the European Central Bank), and your own AI key if you add one.</item>
+        <item>The app goes online only for things you turn on: downloading the AI model (from Hugging Face), exchange rates (the European Central Bank\'s, from frankfurter.dev), and your own AI key if you add one.</item>
         <item>The GitHub edition also looks on GitHub once a day for a new version, without sending anything about you. You can switch that off in About.</item>
         <item>With your own AI key, the text you write to Tell AI goes to the service you chose. Your figures go along only if you switch that on as well. Bank messages and the names of people you lent to are never sent.</item>
         <item>The downloaded AI works without internet. What you write to it stays on the phone.</item>

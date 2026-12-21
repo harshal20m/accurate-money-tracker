@@ -181,6 +181,14 @@ class Phase3DomainTest {
         assertNull(FxRates.parseEcb("<html>maintenance</html>"))
     }
 
+    @Test fun frankfurterRatesParse() {
+        val fx = FxRates.parseFrankfurter("""{"amount":1.0,"base":"EUR","date":"2026-12-18","rates":{"IDR":19717.36,"INR":98.813,"USD":1.0704}}""")!!
+        assertEquals(LocalDate.of(2026, 12, 18), fx.date)
+        assertEquals("92.31", fx.rate(CurrencyCode("USD"), CurrencyCode("INR"))!!.setScale(2, java.math.RoundingMode.HALF_EVEN).toPlainString())
+        assertNull(FxRates.parseFrankfurter("<html>Security Check</html>"))
+        assertNull(FxRates.parseFrankfurter("""{"base":"USD","date":"2026-12-18","rates":{"INR":92.3}}"""))
+    }
+
     // ---- CSV ----
 
     @Test fun csvEscapesAndDefusesFormulas() {

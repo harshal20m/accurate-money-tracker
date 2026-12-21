@@ -24,18 +24,27 @@ import javax.inject.Inject
 @HiltViewModel
 class SettingsViewModel @Inject constructor(
     private val prefs: UserPrefsRepository,
-    fx: FxRepository,
+    private val fx: FxRepository,
     private val scheduler: WorkScheduler,
     private val reminders: DailyReminderScheduler,
 ) : ViewModel() {
     val state = prefs.prefs.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), UserPrefs())
 
-    /** Date of the stored reference rates, or null if none yet (or the setting is off). */
-    val fxDate = fx.latest.map { it?.date }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), null)
+    /** The stored reference rates, or null if none yet (or the setting is off). */
+    val fxRates = fx.latest.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), null)
+    enum class Loading { NO, YES, FAILED }
+    val fxLoading = kotlinx.coroutines.flow.MutableStateFlow(Loading.NO)
 
     // App observes this setting and schedules/cancels the daily refresh.
-    fun setFxOnline(on: Boolean) = launch { prefs.setFxOnline(on) }
-    fun refreshFx() = scheduler.refreshFxNow()
+    fun setFxOnline(on: Boolean) = launch { prefs.setFxOnline(on); if (on) loadFx() else fxLoading.value = Loading.NO }
+    fun refreshFx() = launch { loadFx() }
+
+    /** Here and not only in a worker, so the screen can say what happens. */
+    private suspend fun loadFx() {
+        if (fxLoading.value == Loading.YES) return
+        fxLoading.value = Loading.YES
+        fxLoading.value = try { fx.refresh(); Loading.NO } catch (_: java.io.IOException) { Loading.FAILED }
+    }
 
     fun setLanguage(tag: String) { com.androidwalesir.accuratemoneytracker.ui.AppLanguage.set(tag); com.androidwalesir.accuratemoneytracker.widget.Widgets.languageChanged.tryEmit(Unit); scheduler.refreshWidgets() }
     fun setRegion(r: String) = launch { prefs.setRegion(r) }

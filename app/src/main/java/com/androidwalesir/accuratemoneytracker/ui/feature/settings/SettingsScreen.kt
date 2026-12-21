@@ -1,5 +1,9 @@
 package com.androidwalesir.accuratemoneytracker.ui.feature.settings
 
+import com.androidwalesir.accuratemoneytracker.ui.LocalFormatting
+import com.androidwalesir.accuratemoneytracker.core.money.Money
+import com.androidwalesir.accuratemoneytracker.core.money.CurrencyCode
+import com.androidwalesir.accuratemoneytracker.domain.FxRates
 import com.androidwalesir.accuratemoneytracker.ui.components.AskDismiss
 import com.androidwalesir.accuratemoneytracker.ui.components.AskConfirm
 import com.androidwalesir.accuratemoneytracker.ui.components.AskDialog
@@ -134,15 +138,19 @@ fun SettingsScreen(onBack: () -> Unit, onCategories: () -> Unit, onProjects: () 
                 NavRow("🤝", stringResource(R.string.loan_remind_title), { dialog = "loans" }, Modifier.testTag("setting_loan_reminder"), subtitle = loanRemindLabel(p.loanDays), tone = Tone.SECONDARY)
             }
 
-            val fxDate by vm.fxDate.collectAsStateWithLifecycle()
+            val fxRates by vm.fxRates.collectAsStateWithLifecycle()
+            val fxLoading by vm.fxLoading.collectAsStateWithLifecycle()
             GroupCard(title = stringResource(R.string.settings_section_rates)) {
                 SwitchRow("📈", stringResource(R.string.settings_fx_online), p.fxOnlineEnabled, vm::setFxOnline, subtitle = stringResource(R.string.settings_fx_online_hint), tone = Tone.TERTIARY)
                 if (p.fxOnlineEnabled) {
                     GroupDivider()
                     ValueRow(
                         stringResource(R.string.settings_fx_updated),
-                        fxDate?.let { java.time.format.DateTimeFormatter.ofLocalizedDate(java.time.format.FormatStyle.MEDIUM).withLocale(locale).format(it) }
-                            ?: stringResource(R.string.settings_fx_never),
+                        when (fxLoading) {
+                            SettingsViewModel.Loading.YES -> stringResource(R.string.settings_fx_loading)
+                            SettingsViewModel.Loading.FAILED -> stringResource(R.string.settings_fx_failed)
+                            SettingsViewModel.Loading.NO -> fxRates?.let { fxSummary(it, p.baseCurrency) } ?: stringResource(R.string.settings_fx_never)
+                        },
                         { vm.refreshFx() },
                         icon = "🔄", tone = Tone.TERTIARY,
                     )
@@ -240,6 +248,17 @@ fun SettingsScreen(onBack: () -> Unit, onCategories: () -> Unit, onProjects: () 
             dismissButton = { AskDismiss(onClick = { dialog = null }) { Text(stringResource(R.string.action_cancel)) } },
         )
     }
+}
+
+/** "18 Dec 2026", then what a dollar, a euro and a pound are worth: one sees at once that it works. */
+@Composable
+private fun fxSummary(rates: FxRates, base: CurrencyCode?): String {
+    val f = LocalFormatting.current
+    val date = java.time.format.DateTimeFormatter.ofLocalizedDate(java.time.format.FormatStyle.MEDIUM).withLocale(f.locale).format(rates.date)
+    if (base == null) return date
+    val samples = listOf("USD", "EUR", "GBP", "INR").map(::CurrencyCode).filter { it != base }.take(3)
+        .mapNotNull { c -> rates.convert(Money.ofMajor(java.math.BigDecimal.ONE, c), base)?.let { "1 ${c.code} = ${f.exact.format(it)}" } }
+    return (listOf(date) + samples.ifEmpty { listOf(stringResource(R.string.settings_fx_no_base, base.code)) }).joinToString("\n")
 }
 
 private fun ThemeMode.labelRes() = when (this) {

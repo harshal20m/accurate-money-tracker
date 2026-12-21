@@ -368,9 +368,12 @@
     <string name="tx_rate_use_reference">संदर्भ दर %1$s वापरा (ECB, %2$s)</string>
     <string name="settings_section_rates">विनिमय दर</string>
     <string name="settings_fx_online">ऑनलाइन संदर्भ दर</string>
-    <string name="settings_fx_online_hint">एकूण रक्कम रूपांतरित करून दाखवण्यासाठी आणि दर सुचवण्यासाठी रोज ECB चे दर डाउनलोड करते. तुमचा डेटा फोनबाहेर जात नाही.</string>
-    <string name="settings_fx_updated">दर अपडेट झाले (पुन्हा आणण्यासाठी टॅप करा)</string>
+    <string name="settings_fx_online_hint">खात्यांमध्ये तुमचे सर्व पैसे एकाच चलनात दाखवते, आणि इतर चलनातील नोंद जोडताना दर सुचवते. ECB चे अधिकृत दर, दिवसातून एकदा. तुमचा कोणताही डेटा पाठवला जात नाही.</string>
+    <string name="settings_fx_updated">ताजे दर (पुन्हा आणण्यासाठी टॅप करा)</string>
     <string name="accounts_converted_total">संदर्भ दरांनुसार एकूण ≈ %1$s (%2$s)</string>
+    <string name="settings_fx_loading">डाउनलोड होत आहे…</string>
+    <string name="settings_fx_failed">दर मिळाले नाहीत. इंटरनेट तपासा आणि पुन्हा प्रयत्न करण्यासाठी टॅप करा.</string>
+    <string name="settings_fx_no_base">%1$s साठी दर उपलब्ध नाहीत</string>
     <string name="settings_fx_never">अजून डाउनलोड झाले नाहीत</string>
     <plurals name="every_n_days">
         <item quantity="one" tools:ignore="ImpliedQuantity">दररोज</item>
@@ -1070,7 +1073,7 @@
     <string name="about_licence_hint">वापर मोफत, कॉपी करणे किंवा नाव बदलणे नाही</string>
     <string-array name="privacy_text">
         <item>तुमच्या नोंदी तुमच्या फोनवरच राहतात. अकाउंट नाही, जाहिराती नाहीत, ट्रॅकिंग नाही आणि आमचा कोणताही सर्व्हर नाही: ॲप बनवणारा तुमचा डेटा कधीही पाहत नाही.</item>
-        <item>ॲप फक्त तुम्ही चालू केलेल्या गोष्टींसाठी ऑनलाइन जाते: AI मॉडेल डाउनलोड करणे (Hugging Face वरून), विनिमय दर (European Central Bank कडून), आणि तुमची स्वतःची AI key, जर तुम्ही जोडली तर.</item>
+        <item>ॲप फक्त तुम्ही चालू केलेल्या गोष्टींसाठी ऑनलाइन जाते: AI मॉडेल डाउनलोड करणे (Hugging Face वरून), विनिमय दर (European Central Bank चे, frankfurter.dev वरून), आणि तुमची स्वतःची AI key, जर तुम्ही जोडली तर.</item>
         <item>GitHub आवृत्ती दिवसातून एकदा GitHub वर नवीन आवृत्तीही पाहते, तुमच्याबद्दल काहीही न पाठवता. ते \"ॲपबद्दल\" मध्ये बंद करता येते.</item>
         <item>तुमच्या AI key सोबत, तुम्ही AI ला जे लिहिता ते तुम्ही निवडलेल्या सेवेकडे जाते. तुमचे आकडे तुम्ही तेही चालू केल्यावरच सोबत जातात. बँक मेसेज आणि तुम्ही ज्यांना उधार दिले त्यांची नावे कधीही पाठवली जात नाहीत.</item>
         <item>डाउनलोड केलेले AI इंटरनेटशिवाय चालते. तुम्ही त्याला जे लिहिता ते फोनवरच राहते.</item>
