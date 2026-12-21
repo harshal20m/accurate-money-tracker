@@ -29,6 +29,10 @@
     <string name="picker_suggested">सुझाव</string>
     <string name="picker_language_more">अपनी भाषा जोड़ें या माँगें</string>
     <string name="picker_language_more_hint">GitHub पर खुलता है</string>
+    <string name="picker_nothing">कुछ नहीं मिला</string>
+    <string name="picker_region_hint">इसी से तय होता है कि रकम, तारीख और हफ़्ते कैसे दिखेंगे</string>
+    <string name="settings_month_start_hint">बजट और महीने का जोड़ इसी दिन से गिना जाता है</string>
+    <string name="loan_remind_hint">जब तक पैसे बाकी हैं, आपको याद दिलाया जाता है</string>
     <string name="language_system">फ़ोन की भाषा</string>
     <string name="field_name">नाम</string>
     <string name="field_type">प्रकार</string>

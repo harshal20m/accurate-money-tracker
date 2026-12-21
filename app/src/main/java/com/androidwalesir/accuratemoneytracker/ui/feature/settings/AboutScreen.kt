@@ -1,5 +1,7 @@
 package com.androidwalesir.accuratemoneytracker.ui.feature.settings
 
+import com.androidwalesir.accuratemoneytracker.ui.components.AskConfirm
+import com.androidwalesir.accuratemoneytracker.ui.components.AskDialog
 import com.androidwalesir.accuratemoneytracker.ui.components.HeroCard
 import com.androidwalesir.accuratemoneytracker.detection.SmsSupport
 import androidx.compose.material3.TopAppBar
@@ -16,8 +18,6 @@ import androidx.compose.runtime.setValue
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.getValue
-import androidx.compose.material3.TextButton
-import androidx.compose.material3.AlertDialog
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.rememberScrollState
 import androidx.annotation.ArrayRes
@@ -113,15 +113,16 @@ private enum class AboutPage(@param:StringRes val title: Int, @param:ArrayRes va
 }
 
 @Composable
-private fun AboutDialog(page: AboutPage, onDismiss: () -> Unit) = AlertDialog(
+private fun AboutDialog(page: AboutPage, onDismiss: () -> Unit) = AskDialog(
     onDismissRequest = onDismiss,
+    emoji = "ℹ️",
     title = { Text(stringResource(page.title)) },
     text = {
         Column(Modifier.verticalScroll(rememberScrollState()).testTag("about_text"), verticalArrangement = Arrangement.spacedBy(12.dp)) {
             stringArrayResource(page.text).forEach { Text(it, style = MaterialTheme.typography.bodyMedium) }
         }
     },
-    confirmButton = { TextButton(onClick = onDismiss) { Text(stringResource(R.string.action_ok)) } },
+    confirmButton = { AskConfirm(onClick = onDismiss) { Text(stringResource(R.string.action_ok)) } },
 )
 
 /** Opens the page in the matching app or the browser; without either, nothing happens. */

@@ -38,6 +38,10 @@
     <string name="picker_language_more">Add or request your language</string>
     <string name="picker_language_more_hint">Opens on GitHub</string>
     <string name="translate_url" translatable="false">https://github.com/harshal20m/accurate-money-tracker/blob/master/docs/TRANSLATING.md</string>
+    <string name="picker_nothing">Nothing found</string>
+    <string name="picker_region_hint">Decides how amounts, dates and weeks look</string>
+    <string name="settings_month_start_hint">Budgets and monthly totals count from this day</string>
+    <string name="loan_remind_hint">While money is still open, you get a reminder</string>
     <string name="language_system">System default</string>
 
     <!-- Fields & errors -->

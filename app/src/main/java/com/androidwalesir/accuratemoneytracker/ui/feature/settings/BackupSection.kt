@@ -1,5 +1,8 @@
 package com.androidwalesir.accuratemoneytracker.ui.feature.settings
 
+import com.androidwalesir.accuratemoneytracker.ui.components.AskDismiss
+import com.androidwalesir.accuratemoneytracker.ui.components.AskConfirm
+import com.androidwalesir.accuratemoneytracker.ui.components.AskDialog
 import androidx.compose.material3.FilledTonalButton
 import android.net.Uri
 import androidx.activity.compose.rememberLauncherForActivityResult
@@ -9,12 +12,10 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.text.KeyboardOptions
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -178,8 +179,9 @@ fun BackupSection(lastBackupAt: Long, vm: BackupViewModel = hiltViewModel()) {
         }
     }
     s.pending?.let { (_, info) ->
-        AlertDialog(
+        AskDialog(
             onDismissRequest = vm::cancelRestore,
+            emoji = "♻️", danger = true,
             title = { Text(stringResource(R.string.backup_restore_confirm_title)) },
             text = {
                 Text(
@@ -191,8 +193,8 @@ fun BackupSection(lastBackupAt: Long, vm: BackupViewModel = hiltViewModel()) {
                     )
                 )
             },
-            confirmButton = { TextButton(onClick = vm::confirmRestore, modifier = Modifier.testTag("restore_confirm")) { Text(stringResource(R.string.backup_restore_replace)) } },
-            dismissButton = { TextButton(onClick = vm::cancelRestore) { Text(stringResource(R.string.action_cancel)) } },
+            confirmButton = { AskConfirm(onClick = vm::confirmRestore, modifier = Modifier.testTag("restore_confirm")) { Text(stringResource(R.string.backup_restore_replace)) } },
+            dismissButton = { AskDismiss(onClick = vm::cancelRestore) { Text(stringResource(R.string.action_cancel)) } },
         )
     }
 }
@@ -231,8 +233,9 @@ internal fun PasswordDialog(
     var pw by remember { mutableStateOf("") }
     var again by remember { mutableStateOf("") }
     var error by remember { mutableStateOf<Int?>(null) }
-    AlertDialog(
+    AskDialog(
         onDismissRequest = onDismiss,
+        emoji = "🔐",
         title = { Text(title ?: stringResource(if (confirm) R.string.backup_create else R.string.backup_restore)) },
         text = {
             // Dialogs are separate windows: expose test tags to UI Automator here too.
@@ -258,7 +261,7 @@ internal fun PasswordDialog(
             }
         },
         confirmButton = {
-            TextButton(onClick = {
+            AskConfirm(onClick = {
                 error = when {
                     confirm && pw.length < MIN_PASSWORD -> R.string.backup_password_short
                     confirm && pw != again -> R.string.backup_password_mismatch
@@ -268,7 +271,7 @@ internal fun PasswordDialog(
                 if (error == null) onOk(pw)
             }, modifier = Modifier.testTag("backup_password_ok")) { Text(stringResource(R.string.action_continue)) }
         },
-        dismissButton = { TextButton(onClick = onDismiss) { Text(stringResource(R.string.action_cancel)) } },
+        dismissButton = { AskDismiss(onClick = onDismiss) { Text(stringResource(R.string.action_cancel)) } },
     )
 }
 

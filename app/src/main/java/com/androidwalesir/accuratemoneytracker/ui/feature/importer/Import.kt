@@ -1,5 +1,9 @@
 package com.androidwalesir.accuratemoneytracker.ui.feature.importer
 
+import com.androidwalesir.accuratemoneytracker.ui.components.rowColors
+import com.androidwalesir.accuratemoneytracker.ui.components.AskDismiss
+import com.androidwalesir.accuratemoneytracker.ui.components.AskConfirm
+import com.androidwalesir.accuratemoneytracker.ui.components.AskDialog
 import android.content.Context
 import android.net.Uri
 import androidx.activity.compose.rememberLauncherForActivityResult
@@ -19,7 +23,6 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import com.androidwalesir.accuratemoneytracker.ui.components.AppCard
 import androidx.compose.material3.CardDefaults
@@ -391,8 +394,9 @@ fun ImportScreen(onBack: () -> Unit, vm: ImportViewModel = hiltViewModel()) {
     s.password?.let { p ->
         // The password lives only in this dialog's state and the one call that opens the file.
         var pw by remember(p) { mutableStateOf("") }
-        AlertDialog(
+        AskDialog(
             onDismissRequest = vm::cancelPassword,
+            emoji = "🔒",
             title = { Text(stringResource(R.string.import_password_title)) },
             text = {
                 // Dialogs are separate windows: expose test tags to UI Automator here too.
@@ -404,8 +408,8 @@ fun ImportScreen(onBack: () -> Unit, vm: ImportViewModel = hiltViewModel()) {
                     )
                 }
             },
-            confirmButton = { TextButton(onClick = { vm.retryWithPassword(pw) }, enabled = pw.isNotEmpty()) { Text(stringResource(R.string.import_password_open)) } },
-            dismissButton = { TextButton(onClick = vm::cancelPassword) { Text(stringResource(R.string.action_cancel)) } },
+            confirmButton = { AskConfirm(onClick = { vm.retryWithPassword(pw) }, enabled = pw.isNotEmpty()) { Text(stringResource(R.string.import_password_open)) } },
+            dismissButton = { AskDismiss(onClick = vm::cancelPassword) { Text(stringResource(R.string.action_cancel)) } },
         )
     }
 }
@@ -632,8 +636,9 @@ private fun fmt(f: com.androidwalesir.accuratemoneytracker.ui.Formatting, v: Big
 private fun RowEditDialog(row: ImportRow, categories: List<CategoryEntity>, onDismiss: () -> Unit, onSave: (String, Long?) -> Unit) {
     var merchant by rememberSaveable { mutableStateOf(row.merchant) }
     var category by rememberSaveable { mutableStateOf(row.categoryId) }
-    AlertDialog(
+    AskDialog(
         onDismissRequest = onDismiss,
+        emoji = "✏️",
         title = { Text(stringResource(R.string.import_edit_row)) },
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -642,6 +647,7 @@ private fun RowEditDialog(row: ImportRow, categories: List<CategoryEntity>, onDi
                 LazyColumn(Modifier.fillMaxWidth().padding(top = 4.dp).heightIn(max = 280.dp)) {
                     items(categories, key = { it.id }) { c ->
                         ListItem(
+                        colors = rowColors(),
                             modifier = Modifier.clickable { category = c.id },
                             leadingContent = { Text(c.icon) },
                             headlineContent = { Text(categoryName(c)) },
@@ -651,8 +657,8 @@ private fun RowEditDialog(row: ImportRow, categories: List<CategoryEntity>, onDi
                 }
             }
         },
-        confirmButton = { TextButton(onClick = { onSave(merchant, category) }) { Text(stringResource(R.string.action_save)) } },
-        dismissButton = { TextButton(onClick = onDismiss) { Text(stringResource(R.string.action_cancel)) } },
+        confirmButton = { AskConfirm(onClick = { onSave(merchant, category) }) { Text(stringResource(R.string.action_save)) } },
+        dismissButton = { AskDismiss(onClick = onDismiss) { Text(stringResource(R.string.action_cancel)) } },
     )
 }
 

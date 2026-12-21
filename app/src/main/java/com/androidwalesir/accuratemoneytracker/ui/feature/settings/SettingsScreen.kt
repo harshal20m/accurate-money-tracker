@@ -1,5 +1,10 @@
 package com.androidwalesir.accuratemoneytracker.ui.feature.settings
 
+import com.androidwalesir.accuratemoneytracker.ui.components.AskDismiss
+import com.androidwalesir.accuratemoneytracker.ui.components.AskConfirm
+import com.androidwalesir.accuratemoneytracker.ui.components.AskDialog
+import com.androidwalesir.accuratemoneytracker.ui.components.MonthDaySheet
+import com.androidwalesir.accuratemoneytracker.ui.components.ChoiceSheet
 import com.androidwalesir.accuratemoneytracker.data.prefs.AppDesign
 import com.androidwalesir.accuratemoneytracker.BuildConfig
 import com.androidwalesir.accuratemoneytracker.ui.components.GroupCard
@@ -19,7 +24,6 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -27,7 +31,6 @@ import androidx.compose.material3.ListItem
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -50,7 +53,6 @@ import com.androidwalesir.accuratemoneytracker.ui.AppLock
 import androidx.compose.ui.platform.testTag
 import com.androidwalesir.accuratemoneytracker.ui.components.CurrencyPickerDialog
 import com.androidwalesir.accuratemoneytracker.ui.components.LanguagePickerDialog
-import com.androidwalesir.accuratemoneytracker.ui.components.OptionDialog
 import com.androidwalesir.accuratemoneytracker.ui.components.RegionPickerDialog
 import com.androidwalesir.accuratemoneytracker.ui.components.SectionHeader
 import com.androidwalesir.accuratemoneytracker.ui.components.ValueRow
@@ -208,30 +210,34 @@ fun SettingsScreen(onBack: () -> Unit, onCategories: () -> Unit, onProjects: () 
         "language" -> LanguagePickerDialog(AppLanguage.current(), vm::setLanguage, { dialog = null })
         "region" -> RegionPickerDialog(p.region, vm::setRegion) { dialog = null }
         "currency" -> CurrencyPickerDialog(p.baseCurrency, listOf(RegionDefaults.currencyFor(p.region)), vm::setBaseCurrency) { dialog = null }
-        "monthStart" -> OptionDialog(
-            stringResource(R.string.settings_month_start), (1..Periods.MAX_MONTH_START_DAY).toList(), p.monthStartDay,
-            { stringResource(R.string.settings_month_start_value, it) }, vm::setMonthStartDay,
-        ) { dialog = null }
-        "firstDay" -> OptionDialog(
-            stringResource(R.string.settings_first_day), listOf<DayOfWeek?>(null) + DayOfWeek.entries, p.firstDayOfWeek,
-            { it?.getDisplayName(TextStyle.FULL, locale) ?: stringResource(R.string.settings_first_day_auto_short) }, vm::setFirstDayOfWeek,
-        ) { dialog = null }
-        "theme" -> OptionDialog(
-            stringResource(R.string.settings_theme), ThemeMode.entries, p.theme, { stringResource(it.labelRes()) }, vm::setTheme,
-        ) { dialog = null }
-        "loans" -> LoanReminderDialog(p.loanDays, { vm.setLoanDays(it) }) { dialog = null }
-        "noLock" -> AlertDialog(
-            onDismissRequest = { dialog = null },
-            title = { Text(stringResource(R.string.settings_app_lock)) },
-            text = { Text(stringResource(R.string.lock_unavailable)) },
-            confirmButton = { TextButton(onClick = { dialog = null }) { Text(stringResource(R.string.action_ok)) } },
+        "monthStart" -> MonthDaySheet(
+            stringResource(R.string.settings_month_start), Periods.MAX_MONTH_START_DAY, p.monthStartDay, { d -> d?.let(vm::setMonthStartDay) }, { dialog = null },
+            emoji = "📅", hint = stringResource(R.string.settings_month_start_hint),
         )
-        "rerun" -> AlertDialog(
+        "firstDay" -> ChoiceSheet(
+            stringResource(R.string.settings_first_day), listOf<DayOfWeek?>(null) + DayOfWeek.entries, p.firstDayOfWeek,
+            { it?.getDisplayName(TextStyle.FULL, locale) ?: stringResource(R.string.settings_first_day_auto_short) }, vm::setFirstDayOfWeek, { dialog = null },
+            emoji = "🗓️", columns = 2,
+        )
+        "theme" -> ChoiceSheet(
+            stringResource(R.string.settings_theme), ThemeMode.entries, p.theme, { stringResource(it.labelRes()) }, vm::setTheme, { dialog = null },
+            emoji = "🌗", columns = 2, badge = { when (it) { ThemeMode.SYSTEM -> "📱"; ThemeMode.LIGHT -> "☀️"; ThemeMode.DARK -> "🌙"; ThemeMode.AMOLED -> "⚫" } },
+        )
+        "loans" -> LoanReminderDialog(p.loanDays, { vm.setLoanDays(it) }) { dialog = null }
+        "noLock" -> AskDialog(
             onDismissRequest = { dialog = null },
+            emoji = "🔒",
+            title = { Text(stringResource(R.string.settings_app_lock)) },
+            text = { Text(stringResource(R.string.lock_unavailable), textAlign = androidx.compose.ui.text.style.TextAlign.Center) },
+            confirmButton = { AskConfirm(onClick = { dialog = null }) { Text(stringResource(R.string.action_ok)) } },
+        )
+        "rerun" -> AskDialog(
+            onDismissRequest = { dialog = null },
+            emoji = "🔁",
             title = { Text(stringResource(R.string.settings_rerun_setup)) },
-            text = { Text(stringResource(R.string.settings_rerun_setup_body)) },
-            confirmButton = { TextButton(onClick = { dialog = null; vm.rerunSetup() }) { Text(stringResource(R.string.action_continue)) } },
-            dismissButton = { TextButton(onClick = { dialog = null }) { Text(stringResource(R.string.action_cancel)) } },
+            text = { Text(stringResource(R.string.settings_rerun_setup_body), textAlign = androidx.compose.ui.text.style.TextAlign.Center) },
+            confirmButton = { AskConfirm(onClick = { dialog = null; vm.rerunSetup() }) { Text(stringResource(R.string.action_continue)) } },
+            dismissButton = { AskDismiss(onClick = { dialog = null }) { Text(stringResource(R.string.action_cancel)) } },
         )
     }
 }

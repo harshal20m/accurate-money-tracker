@@ -1,5 +1,7 @@
 package com.androidwalesir.accuratemoneytracker.ui.feature.settings
 
+import com.androidwalesir.accuratemoneytracker.ui.components.AskDismiss
+import com.androidwalesir.accuratemoneytracker.ui.components.AskDialog
 import com.androidwalesir.accuratemoneytracker.ui.theme.sheetColor
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -19,7 +21,6 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.CardDefaults
@@ -410,8 +411,9 @@ private fun EraseDialog(e: EraseReview, busy: Boolean, vm: ClearDataViewModel) {
     val f = LocalFormatting.current.money
     var typed by remember { mutableStateOf("") }
     val word = stringResource(R.string.erase_word)
-    AlertDialog(
+    AskDialog(
         onDismissRequest = vm::close,
+        emoji = "🗑️", danger = true,
         title = { Text(stringResource(R.string.erase_question)) },
         text = {
             Column(Modifier.semantics { testTagsAsResourceId = true }.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(12.dp)) {
@@ -438,6 +440,6 @@ private fun EraseDialog(e: EraseReview, busy: Boolean, vm: ClearDataViewModel) {
                 ) { Text(stringResource(R.string.erase_button)) }
             }
         },
-        dismissButton = { TextButton(onClick = vm::close, enabled = !busy) { Text(stringResource(R.string.action_cancel)) } },
+        dismissButton = { AskDismiss(onClick = vm::close, enabled = !busy) { Text(stringResource(R.string.action_cancel)) } },
     )
 }

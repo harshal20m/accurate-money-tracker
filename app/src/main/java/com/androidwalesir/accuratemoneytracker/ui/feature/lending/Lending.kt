@@ -1,5 +1,8 @@
 package com.androidwalesir.accuratemoneytracker.ui.feature.lending
 
+import com.androidwalesir.accuratemoneytracker.ui.components.AskDismiss
+import com.androidwalesir.accuratemoneytracker.ui.components.AskConfirm
+import com.androidwalesir.accuratemoneytracker.ui.components.AskDialog
 import com.androidwalesir.accuratemoneytracker.ui.theme.solidCard
 import com.androidwalesir.accuratemoneytracker.ui.feature.settings.loanRemindLabel
 import com.androidwalesir.accuratemoneytracker.ui.feature.settings.LoanReminderDialog
@@ -53,7 +56,6 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.Add
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.AssistChip
 import androidx.compose.material3.Button
 import com.androidwalesir.accuratemoneytracker.ui.components.AppCard
@@ -710,12 +712,13 @@ fun LoanDetailScreen(onBack: () -> Unit, onOpenTx: (Long) -> Unit, vm: LoanDetai
         "due" -> DatePickDialog(
             row?.loan?.dueDate?.let(DayKey::toDate), { vm.setDue(it) }, { dialog = null }, onClear = { vm.setDue(null) },
         )
-        "delete" -> AlertDialog(
+        "delete" -> AskDialog(
             onDismissRequest = { dialog = null },
+            emoji = "🗑️", danger = true,
             title = { Text(stringResource(R.string.loan_delete_title)) },
-            text = { Text(stringResource(R.string.loan_delete_text)) },
-            confirmButton = { TextButton(onClick = { dialog = null; vm.delete(onBack) }) { Text(stringResource(R.string.action_delete)) } },
-            dismissButton = { TextButton(onClick = { dialog = null }) { Text(stringResource(R.string.action_cancel)) } },
+            text = { Text(stringResource(R.string.loan_delete_text), textAlign = androidx.compose.ui.text.style.TextAlign.Center) },
+            confirmButton = { AskConfirm(onClick = { dialog = null; vm.delete(onBack) }) { Text(stringResource(R.string.action_delete)) } },
+            dismissButton = { AskDismiss(onClick = { dialog = null }) { Text(stringResource(R.string.action_cancel)) } },
         )
     }
 }
@@ -731,8 +734,9 @@ private fun SettleDialog(owed: Money, name: String, accounts: List<AccountEntity
     var date by remember { mutableStateOf(LocalDate.now()) }
     var error by remember { mutableStateOf(false) }
     var picking by remember { mutableStateOf<String?>(null) }
-    AlertDialog(
+    AskDialog(
         onDismissRequest = onDismiss,
+        emoji = "🤝",
         title = { Text(stringResource(R.string.loan_settle_with, name)) },
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -753,19 +757,19 @@ private fun SettleDialog(owed: Money, name: String, accounts: List<AccountEntity
             }
         },
         confirmButton = {
-            TextButton(
+            AskConfirm(
                 onClick = {
                     val m = (AmountParser.parse(text, c, decimal) as? AmountParser.Result.Ok)?.money
                     val acc = accountId
-                    if (fixed && acc != null) { onSettle(owed, acc, date); onDismiss(); return@TextButton }
-                    if (m == null || m.minor <= 0 || m.minor > left || acc == null) { error = true; return@TextButton }
+                    if (fixed && acc != null) { onSettle(owed, acc, date); onDismiss(); return@AskConfirm }
+                    if (m == null || m.minor <= 0 || m.minor > left || acc == null) { error = true; return@AskConfirm }
                     onSettle(m, acc, date); onDismiss()
                 },
                 enabled = accounts.isNotEmpty(),
                 modifier = Modifier.testTag("settle_confirm"),
             ) { Text(stringResource(R.string.action_save)) }
         },
-        dismissButton = { TextButton(onClick = onDismiss) { Text(stringResource(R.string.action_cancel)) } },
+        dismissButton = { AskDismiss(onClick = onDismiss) { Text(stringResource(R.string.action_cancel)) } },
     )
     when (picking) {
         "account" -> OptionDialog(

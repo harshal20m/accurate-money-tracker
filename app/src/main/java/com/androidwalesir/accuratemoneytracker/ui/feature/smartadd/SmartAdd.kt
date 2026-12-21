@@ -1,5 +1,7 @@
 package com.androidwalesir.accuratemoneytracker.ui.feature.smartadd
 
+import com.androidwalesir.accuratemoneytracker.ui.components.AskDismiss
+import com.androidwalesir.accuratemoneytracker.ui.components.AskDialog
 import com.androidwalesir.accuratemoneytracker.domain.PayeeReader
 import androidx.compose.ui.text.input.KeyboardCapitalization
 import com.androidwalesir.accuratemoneytracker.domain.MakeCommands
@@ -66,7 +68,6 @@ import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.Close
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.AssistChip
 import androidx.compose.material3.Button
 import androidx.compose.material3.CircularProgressIndicator
@@ -1609,8 +1610,9 @@ private fun ConfirmDialog(
     onSave: () -> Unit, onDismiss: () -> Unit,
 ) {
     val f = LocalFormatting.current.money
-    AlertDialog(
+    AskDialog(
         onDismissRequest = onDismiss,
+        emoji = "✅",
         title = { Text(pluralStringResource(R.plurals.smart_confirm_title, drafts.size, drafts.size)) },
         text = {
             Column(Modifier.semantics { testTagsAsResourceId = true }, verticalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -1645,7 +1647,7 @@ private fun ConfirmDialog(
             }
         },
         confirmButton = { Button(onClick = onSave, modifier = Modifier.testTag("smart_confirm")) { Text(stringResource(R.string.smart_confirm_save)) } },
-        dismissButton = { TextButton(onClick = onDismiss) { Text(stringResource(R.string.smart_confirm_back)) } },
+        dismissButton = { AskDismiss(onClick = onDismiss) { Text(stringResource(R.string.smart_confirm_back)) } },
     )
 }
 

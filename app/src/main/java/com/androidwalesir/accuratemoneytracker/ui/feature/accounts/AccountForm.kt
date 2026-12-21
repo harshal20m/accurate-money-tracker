@@ -1,5 +1,6 @@
 package com.androidwalesir.accuratemoneytracker.ui.feature.accounts
 
+import com.androidwalesir.accuratemoneytracker.ui.components.MonthDaySheet
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -126,13 +127,10 @@ fun AccountForm(
         "currency" -> CurrencyPickerDialog(draft.currency, suggestedCurrencies, { onChange(draft.copy(currency = it)) }, { dialog = null })
         "statement", "due" -> {
             val isStatement = dialog == "statement"
-            OptionDialog(
-                stringResource(if (isStatement) R.string.field_statement_day else R.string.field_due_day),
-                listOf<Int?>(null) + (1..31).toList(),
-                if (isStatement) draft.statementDay else draft.dueDay,
-                { it?.toString() ?: stringResource(R.string.value_not_set) },
-                { onChange(if (isStatement) draft.copy(statementDay = it) else draft.copy(dueDay = it)) },
-                { dialog = null },
+            MonthDaySheet(
+                stringResource(if (isStatement) R.string.field_statement_day else R.string.field_due_day), 31, if (isStatement) draft.statementDay else draft.dueDay,
+                { onChange(if (isStatement) draft.copy(statementDay = it) else draft.copy(dueDay = it)) }, { dialog = null },
+                emoji = "💳", none = stringResource(R.string.value_not_set),
             )
         }
         "linked" -> OptionDialog(

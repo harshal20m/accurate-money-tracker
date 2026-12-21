@@ -1,5 +1,8 @@
 package com.androidwalesir.accuratemoneytracker.ui.feature.recurring
 
+import com.androidwalesir.accuratemoneytracker.ui.components.AskDismiss
+import com.androidwalesir.accuratemoneytracker.ui.components.AskConfirm
+import com.androidwalesir.accuratemoneytracker.ui.components.AskDialog
 import com.androidwalesir.accuratemoneytracker.ui.components.ToastCenter
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -23,7 +26,6 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.Add
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.DatePicker
 import androidx.compose.material3.DatePickerDialog
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -453,12 +455,13 @@ fun RecurringEditScreen(onBack: () -> Unit, vm: RecurringEditViewModel = hiltVie
                 dismissButton = { TextButton(onClick = { dialog = null }) { Text(stringResource(R.string.action_cancel)) } },
             ) { DatePicker(state) }
         }
-        "delete" -> AlertDialog(
+        "delete" -> AskDialog(
             onDismissRequest = { dialog = null },
+            emoji = "🗑️", danger = true,
             title = { Text(stringResource(R.string.recurring_delete_title)) },
-            text = { Text(stringResource(R.string.recurring_delete_body)) },
-            confirmButton = { TextButton(onClick = { dialog = null; vm.delete() }) { Text(stringResource(R.string.action_delete)) } },
-            dismissButton = { TextButton(onClick = { dialog = null }) { Text(stringResource(R.string.action_cancel)) } },
+            text = { Text(stringResource(R.string.recurring_delete_body), textAlign = androidx.compose.ui.text.style.TextAlign.Center) },
+            confirmButton = { AskConfirm(onClick = { dialog = null; vm.delete() }) { Text(stringResource(R.string.action_delete)) } },
+            dismissButton = { AskDismiss(onClick = { dialog = null }) { Text(stringResource(R.string.action_cancel)) } },
         )
     }
 }

@@ -1,5 +1,8 @@
 package com.androidwalesir.accuratemoneytracker.ui.feature.budgets
 
+import com.androidwalesir.accuratemoneytracker.ui.components.AskDismiss
+import com.androidwalesir.accuratemoneytracker.ui.components.AskConfirm
+import com.androidwalesir.accuratemoneytracker.ui.components.AskDialog
 import com.androidwalesir.accuratemoneytracker.ui.navigation.LocalNavBarSpace
 import com.androidwalesir.accuratemoneytracker.ui.components.ToastCenter
 import androidx.compose.foundation.clickable
@@ -23,7 +26,6 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.Add
-import androidx.compose.material3.AlertDialog
 import com.androidwalesir.accuratemoneytracker.ui.components.AppCard
 import androidx.compose.material3.DatePickerDialog
 import androidx.compose.material3.DateRangePicker
@@ -415,11 +417,12 @@ fun BudgetEditScreen(onBack: () -> Unit, vm: BudgetEditViewModel = hiltViewModel
                 dismissButton = { TextButton(onClick = { dialog = null }) { Text(stringResource(R.string.action_cancel)) } },
             ) { DateRangePicker(state, modifier = Modifier.weight(1f)) }
         }
-        "delete" -> AlertDialog(
+        "delete" -> AskDialog(
             onDismissRequest = { dialog = null },
+            emoji = "🗑️", danger = true,
             title = { Text(stringResource(R.string.budget_delete_title)) },
-            confirmButton = { TextButton(onClick = { dialog = null; vm.delete() }) { Text(stringResource(R.string.action_delete)) } },
-            dismissButton = { TextButton(onClick = { dialog = null }) { Text(stringResource(R.string.action_cancel)) } },
+            confirmButton = { AskConfirm(onClick = { dialog = null; vm.delete() }) { Text(stringResource(R.string.action_delete)) } },
+            dismissButton = { AskDismiss(onClick = { dialog = null }) { Text(stringResource(R.string.action_cancel)) } },
         )
     }
 }

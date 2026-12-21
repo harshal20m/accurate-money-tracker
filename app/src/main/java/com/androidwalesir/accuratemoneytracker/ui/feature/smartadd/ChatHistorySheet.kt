@@ -1,5 +1,8 @@
 package com.androidwalesir.accuratemoneytracker.ui.feature.smartadd
 
+import com.androidwalesir.accuratemoneytracker.ui.components.AskDismiss
+import com.androidwalesir.accuratemoneytracker.ui.components.AskConfirm
+import com.androidwalesir.accuratemoneytracker.ui.components.AskDialog
 import com.androidwalesir.accuratemoneytracker.ui.theme.sheetColor
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.ExperimentalFoundationApi
@@ -18,7 +21,6 @@ import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.MoreVert
 import androidx.compose.material.icons.filled.Search
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Checkbox
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
@@ -190,21 +192,23 @@ fun ChatHistorySheet(onOpen: (ChatEntity) -> Unit, onDeleted: () -> Unit, onDism
         }
     }
 
-    if (deleteAll) AlertDialog(
+    if (deleteAll) AskDialog(
         onDismissRequest = { deleteAll = false },
+        emoji = "🗑️", danger = true,
         title = { Text(stringResource(R.string.history_delete_all_title)) },
-        text = { Text(stringResource(R.string.history_delete_all_text)) },
-        confirmButton = { TextButton(onClick = { deleteAll = false; vm.delete(null, onDeleted) }) { Text(stringResource(R.string.action_delete)) } },
-        dismissButton = { TextButton(onClick = { deleteAll = false }) { Text(stringResource(R.string.action_cancel)) } },
+        text = { Text(stringResource(R.string.history_delete_all_text), textAlign = androidx.compose.ui.text.style.TextAlign.Center) },
+        confirmButton = { AskConfirm(onClick = { deleteAll = false; vm.delete(null, onDeleted) }) { Text(stringResource(R.string.action_delete)) } },
+        dismissButton = { AskDismiss(onClick = { deleteAll = false }) { Text(stringResource(R.string.action_cancel)) } },
     )
     rename?.let { c ->
         var title by remember(c.id) { mutableStateOf(c.title) }
-        AlertDialog(
+        AskDialog(
             onDismissRequest = { rename = null },
+            emoji = "✏️",
             title = { Text(stringResource(R.string.history_rename)) },
             text = { OutlinedTextField(title, { title = it }, singleLine = true, modifier = Modifier.testTag("history_name")) },
-            confirmButton = { TextButton(onClick = { vm.rename(c.id, title); rename = null }, enabled = title.isNotBlank()) { Text(stringResource(R.string.action_save)) } },
-            dismissButton = { TextButton(onClick = { rename = null }) { Text(stringResource(R.string.action_cancel)) } },
+            confirmButton = { AskConfirm(onClick = { vm.rename(c.id, title); rename = null }, enabled = title.isNotBlank()) { Text(stringResource(R.string.action_save)) } },
+            dismissButton = { AskDismiss(onClick = { rename = null }) { Text(stringResource(R.string.action_cancel)) } },
         )
     }
 }

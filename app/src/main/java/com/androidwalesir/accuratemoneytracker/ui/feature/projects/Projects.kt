@@ -1,5 +1,8 @@
 package com.androidwalesir.accuratemoneytracker.ui.feature.projects
 
+import com.androidwalesir.accuratemoneytracker.ui.components.AskDismiss
+import com.androidwalesir.accuratemoneytracker.ui.components.AskConfirm
+import com.androidwalesir.accuratemoneytracker.ui.components.AskDialog
 import androidx.compose.foundation.layout.width
 import com.androidwalesir.accuratemoneytracker.ui.navigation.LocalNavBarSpace
 import com.androidwalesir.accuratemoneytracker.ui.components.ToastCenter
@@ -29,7 +32,6 @@ import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material.icons.filled.MoreVert
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.AssistChip
 import com.androidwalesir.accuratemoneytracker.ui.components.AppCard
 import androidx.compose.material3.Checkbox
@@ -601,12 +603,13 @@ fun ProjectDetailScreen(
     }
 
     when (dialog) {
-        "delete" -> AlertDialog(
+        "delete" -> AskDialog(
             onDismissRequest = { dialog = null },
+            emoji = "🗑️", danger = true,
             title = { Text(stringResource(R.string.project_delete_title)) },
-            text = { Text(stringResource(R.string.project_delete_text)) },
-            confirmButton = { TextButton(onClick = { dialog = null; vm.delete(onBack) }) { Text(stringResource(R.string.action_delete)) } },
-            dismissButton = { TextButton(onClick = { dialog = null }) { Text(stringResource(R.string.action_cancel)) } },
+            text = { Text(stringResource(R.string.project_delete_text), textAlign = androidx.compose.ui.text.style.TextAlign.Center) },
+            confirmButton = { AskConfirm(onClick = { dialog = null; vm.delete(onBack) }) { Text(stringResource(R.string.action_delete)) } },
+            dismissButton = { AskDismiss(onClick = { dialog = null }) { Text(stringResource(R.string.action_cancel)) } },
         )
         "duplicate" -> DuplicateDialog(p?.name.orEmpty(), { name, start -> dialog = null; vm.duplicate(name, start, onOpenProject) }, { dialog = null })
         "assign" -> AssignDialog(vm, s.base, { dialog = null })
@@ -676,8 +679,9 @@ private fun DuplicateDialog(name: String, onConfirm: (String, LocalDate) -> Unit
     var text by rememberSaveable { mutableStateOf(name) }
     var start by remember { mutableStateOf(LocalDate.now()) }
     var picking by remember { mutableStateOf(false) }
-    AlertDialog(
+    AskDialog(
         onDismissRequest = onDismiss,
+        emoji = "🧳",
         title = { Text(stringResource(R.string.project_duplicate)) },
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -686,8 +690,8 @@ private fun DuplicateDialog(name: String, onConfirm: (String, LocalDate) -> Unit
                 AssistChip(onClick = { picking = true }, label = { Text(stringResource(R.string.project_start) + ": " + mediumDate(start)) })
             }
         },
-        confirmButton = { TextButton(onClick = { onConfirm(text.ifBlank { name }, start) }) { Text(stringResource(R.string.action_save)) } },
-        dismissButton = { TextButton(onClick = onDismiss) { Text(stringResource(R.string.action_cancel)) } },
+        confirmButton = { AskConfirm(onClick = { onConfirm(text.ifBlank { name }, start) }) { Text(stringResource(R.string.action_save)) } },
+        dismissButton = { AskDismiss(onClick = onDismiss) { Text(stringResource(R.string.action_cancel)) } },
     )
     if (picking) DatePickDialog(start, { start = it }, { picking = false })
 }
@@ -698,8 +702,9 @@ private fun AssignDialog(vm: ProjectDetailViewModel, base: CurrencyCode?, onDism
     var rows by remember { mutableStateOf<List<TransactionRow>?>(null) }
     val selected = remember { mutableStateListOf<Long>() }
     LaunchedEffect(Unit) { rows = vm.candidates() }
-    AlertDialog(
+    AskDialog(
         onDismissRequest = onDismiss,
+        emoji = "🧳",
         title = { Text(stringResource(R.string.project_add_existing)) },
         text = {
             val list = rows
@@ -729,11 +734,11 @@ private fun AssignDialog(vm: ProjectDetailViewModel, base: CurrencyCode?, onDism
             }
         },
         confirmButton = {
-            TextButton(onClick = { vm.assign(selected.toList()); onDismiss() }, enabled = selected.isNotEmpty(), modifier = Modifier.testTag("assign_confirm")) {
+            AskConfirm(onClick = { vm.assign(selected.toList()); onDismiss() }, enabled = selected.isNotEmpty(), modifier = Modifier.testTag("assign_confirm")) {
                 Text(pluralStringResource(R.plurals.project_add_n, selected.size, selected.size))
             }
         },
-        dismissButton = { TextButton(onClick = onDismiss) { Text(stringResource(R.string.action_cancel)) } },
+        dismissButton = { AskDismiss(onClick = onDismiss) { Text(stringResource(R.string.action_cancel)) } },
     )
 }
 

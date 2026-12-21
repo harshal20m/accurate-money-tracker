@@ -1,5 +1,9 @@
 package com.androidwalesir.accuratemoneytracker.ui.feature.settings
 
+import com.androidwalesir.accuratemoneytracker.ui.components.rowColors
+import com.androidwalesir.accuratemoneytracker.ui.components.AskDismiss
+import com.androidwalesir.accuratemoneytracker.ui.components.AskConfirm
+import com.androidwalesir.accuratemoneytracker.ui.components.AskDialog
 import android.content.Intent
 import android.text.format.Formatter
 import androidx.activity.compose.rememberLauncherForActivityResult
@@ -12,13 +16,11 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.selection.toggleable
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.ListItem
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -338,14 +340,16 @@ fun CloudBackupSection(vm: CloudBackupViewModel = hiltViewModel()) {
     }
 
     s.backups?.let { list ->
-        AlertDialog(
+        AskDialog(
             onDismissRequest = vm::closePicker,
+            emoji = "☁️",
             title = { Text(stringResource(R.string.cloud_restore_pick)) },
             text = {
                 if (list.isEmpty()) Text(stringResource(R.string.cloud_restore_none))
                 else LazyColumn {
                     items(list, key = { it.id }) { b ->
                         ListItem(
+                        colors = rowColors(),
                             headlineContent = { Text(date(b.createdAt)) },
                             supportingContent = {
                                 Text(listOfNotNull(b.device, Formatter.formatShortFileSize(context, b.size)).joinToString(" · "))
@@ -355,15 +359,16 @@ fun CloudBackupSection(vm: CloudBackupViewModel = hiltViewModel()) {
                     }
                 }
             },
-            confirmButton = { TextButton(onClick = vm::closePicker) { Text(stringResource(R.string.action_cancel)) } },
+            confirmButton = { AskConfirm(onClick = vm::closePicker) { Text(stringResource(R.string.action_cancel)) } },
         )
     }
     if (s.choosing != null) {
         PasswordDialog(confirm = false, onDismiss = vm::closePicker, title = stringResource(R.string.cloud_restore)) { vm.unlock(it) }
     }
     s.pending?.let { (_, info) ->
-        AlertDialog(
+        AskDialog(
             onDismissRequest = vm::cancelRestore,
+            emoji = "♻️", danger = true,
             title = { Text(stringResource(R.string.backup_restore_confirm_title)) },
             text = {
                 Text(
@@ -375,8 +380,8 @@ fun CloudBackupSection(vm: CloudBackupViewModel = hiltViewModel()) {
                     )
                 )
             },
-            confirmButton = { TextButton(onClick = vm::confirmRestore, modifier = Modifier.testTag("restore_confirm")) { Text(stringResource(R.string.backup_restore_replace)) } },
-            dismissButton = { TextButton(onClick = vm::cancelRestore) { Text(stringResource(R.string.action_cancel)) } },
+            confirmButton = { AskConfirm(onClick = vm::confirmRestore, modifier = Modifier.testTag("restore_confirm")) { Text(stringResource(R.string.backup_restore_replace)) } },
+            dismissButton = { AskDismiss(onClick = vm::cancelRestore) { Text(stringResource(R.string.action_cancel)) } },
         )
     }
 }

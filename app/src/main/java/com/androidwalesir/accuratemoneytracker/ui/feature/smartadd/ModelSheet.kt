@@ -1,5 +1,8 @@
 package com.androidwalesir.accuratemoneytracker.ui.feature.smartadd
 
+import com.androidwalesir.accuratemoneytracker.ui.components.AskDismiss
+import com.androidwalesir.accuratemoneytracker.ui.components.AskConfirm
+import com.androidwalesir.accuratemoneytracker.ui.components.AskDialog
 import com.androidwalesir.accuratemoneytracker.ui.theme.sheetColor
 import android.text.format.Formatter
 import androidx.compose.foundation.layout.Column
@@ -10,7 +13,6 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.ListItem
 import androidx.compose.material3.MaterialTheme
@@ -93,12 +95,13 @@ fun ModelSheet(onAiSettings: () -> Unit, onDismiss: () -> Unit, vm: AiSettingsVi
     // The same warning as in the AI settings: from here on, words leave the phone.
     if (warn) {
         val vendor = stringResource(vendorLabel(CloudVendor.of(s.ai.cloudVendor)))
-        AlertDialog(
+        AskDialog(
             onDismissRequest = { warn = false },
+            emoji = "☁️",
             title = { Text(stringResource(R.string.ai_cloud_warning_title, vendor)) },
             text = { Text(stringResource(R.string.ai_cloud_warning, vendor), Modifier.verticalScroll(rememberScrollState())) },
-            confirmButton = { TextButton(onClick = { warn = false; vm.setCloudEnabled(true); onDismiss() }) { Text(stringResource(R.string.ai_cloud_accept)) } },
-            dismissButton = { TextButton(onClick = { warn = false }) { Text(stringResource(R.string.action_cancel)) } },
+            confirmButton = { AskConfirm(onClick = { warn = false; vm.setCloudEnabled(true); onDismiss() }) { Text(stringResource(R.string.ai_cloud_accept)) } },
+            dismissButton = { AskDismiss(onClick = { warn = false }) { Text(stringResource(R.string.action_cancel)) } },
         )
     }
 }

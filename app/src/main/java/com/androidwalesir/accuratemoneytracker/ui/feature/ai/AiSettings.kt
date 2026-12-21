@@ -1,5 +1,8 @@
 package com.androidwalesir.accuratemoneytracker.ui.feature.ai
 
+import com.androidwalesir.accuratemoneytracker.ui.components.AskDismiss
+import com.androidwalesir.accuratemoneytracker.ui.components.AskConfirm
+import com.androidwalesir.accuratemoneytracker.ui.components.AskDialog
 import com.androidwalesir.accuratemoneytracker.BuildConfig
 import androidx.compose.foundation.selection.selectable
 import androidx.core.net.toUri
@@ -33,7 +36,6 @@ import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import com.androidwalesir.accuratemoneytracker.ui.components.AppCard
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -405,18 +407,19 @@ private fun CloudSection(s: AiSettingsUi, width: Modifier, vm: AiSettingsViewMod
         )
         if (s.ai.cloudEnabled) TestRow(s, AiProviderId.CLOUD, width, vm)
     }
-    if (confirm) AlertDialog(
+    if (confirm) AskDialog(
         onDismissRequest = { confirm = false },
+        emoji = "☁️",
         title = { Text(stringResource(R.string.ai_cloud_warning_title, vendorName)) },
         text = { Text(stringResource(R.string.ai_cloud_warning, vendorName)) },
         confirmButton = {
-            TextButton(onClick = {
+            AskConfirm(onClick = {
                 vm.saveCloud(vendor, model, url, key.takeIf { it.isNotBlank() })
                 key = ""
                 confirm = false
             }, modifier = Modifier.testTag("ai_cloud_accept")) { Text(stringResource(R.string.ai_cloud_accept)) }
         },
-        dismissButton = { TextButton(onClick = { confirm = false }) { Text(stringResource(R.string.action_cancel)) } },
+        dismissButton = { AskDismiss(onClick = { confirm = false }) { Text(stringResource(R.string.action_cancel)) } },
     )
 }
 
@@ -424,9 +427,9 @@ private fun CloudSection(s: AiSettingsUi, width: Modifier, vm: AiSettingsViewMod
 @Composable
 private fun KeyHelpDialog(vendor: CloudVendor, name: String, onDismiss: () -> Unit) {
     val context = LocalContext.current
-    AlertDialog(
+    AskDialog(
         onDismissRequest = onDismiss,
-        icon = { Icon(Icons.Outlined.Info, null) },
+        emoji = "🔑",
         title = { Text(stringResource(R.string.ai_key_help, name)) },
         text = {
             Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -440,14 +443,14 @@ private fun KeyHelpDialog(vendor: CloudVendor, name: String, onDismiss: () -> Un
             }
         },
         confirmButton = {
-            vendor.keyPage?.let { page ->
-                TextButton(onClick = {
-                    runCatching { context.startActivity(android.content.Intent(android.content.Intent.ACTION_VIEW, page.toUri())) }
-                    onDismiss()
-                }) { Text(stringResource(R.string.ai_help_open)) }
-            }
+            val page = vendor.keyPage
+            if (page == null) AskConfirm(onClick = onDismiss) { Text(stringResource(R.string.action_ok)) }
+            else AskConfirm(onClick = {
+                runCatching { context.startActivity(android.content.Intent(android.content.Intent.ACTION_VIEW, page.toUri())) }
+                onDismiss()
+            }) { Text(stringResource(R.string.ai_help_open)) }
         },
-        dismissButton = { TextButton(onClick = onDismiss) { Text(stringResource(R.string.action_ok)) } },
+        dismissButton = if (vendor.keyPage == null) null else ({ AskDismiss(onClick = onDismiss) { Text(stringResource(R.string.action_ok)) } }),
     )
 }
 
