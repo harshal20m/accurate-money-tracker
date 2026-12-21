@@ -58,7 +58,7 @@ fun MoneyStatTile(
     val clickable = if (onClick != null) Modifier.pressScale(source)
         .clip(shape).clickable(interactionSource = source, indication = androidx.compose.material3.ripple(), onClick = onClick)
     else Modifier
-    androidx.compose.material3.Surface(shape = shape, color = tint.copy(alpha = 0.10f), modifier = modifier.then(clickable)) {
+    androidx.compose.material3.Surface(shape = shape, color = com.androidwalesir.accuratemoneytracker.ui.theme.LocalDesign.current?.tile ?: tint.copy(alpha = 0.10f), modifier = modifier.then(clickable)) {
         androidx.compose.foundation.layout.BoxWithConstraints(Modifier.padding(horizontal = 12.dp, vertical = 10.dp)) {
             val measurer = androidx.compose.ui.text.rememberTextMeasurer()
             val max = constraints.maxWidth

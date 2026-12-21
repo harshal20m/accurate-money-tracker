@@ -22,6 +22,9 @@ import javax.inject.Singleton
 
 enum class ThemeMode { SYSTEM, LIGHT, DARK, AMOLED }
 
+/** A wallpaper with matching colours (Settings → Design). Stored by name. */
+enum class AppDesign { NONE, AURORA, BOTANICAL, CITY_LIGHTS, MOUNTAIN_DAWN, BLOCK_PRINT, GREAT_WAVES, POP_SHAPES, MIDNIGHT_GOLD }
+
 /** How one screen gives way to the next (Settings → Animations). */
 enum class ScreenAnimation { SLIDE, FADE, ZOOM, RISE, BOUNCE, NONE }
 enum class AnimationSpeed { RELAXED, NORMAL, FAST }
@@ -57,6 +60,8 @@ data class UserPrefs(
     val firstDayOfWeek: DayOfWeek? = null,
     val theme: ThemeMode = ThemeMode.SYSTEM,
     val dynamicColor: Boolean = true,
+    /** With a design, [theme] and [dynamicColor] rest. */
+    val design: AppDesign = AppDesign.NONE,
     val screenAnimation: ScreenAnimation = ScreenAnimation.SLIDE,
     val animationSpeed: AnimationSpeed = AnimationSpeed.NORMAL,
     /** Animate the messages shown after saving and deleting. */
@@ -166,6 +171,7 @@ class UserPrefsRepository @Inject constructor(private val store: DataStore<Prefe
             firstDayOfWeek = p[FIRST_DAY_OF_WEEK]?.let { runCatching { DayOfWeek.of(it) }.getOrNull() },
             theme = p[THEME]?.let { runCatching { ThemeMode.valueOf(it) }.getOrNull() } ?: ThemeMode.SYSTEM,
             dynamicColor = p[DYNAMIC_COLOR] ?: true,
+            design = p[DESIGN]?.let { d -> AppDesign.entries.firstOrNull { it.name == d } } ?: AppDesign.NONE,
             screenAnimation = p[SCREEN_ANIMATION]?.let { runCatching { ScreenAnimation.valueOf(it) }.getOrNull() } ?: ScreenAnimation.SLIDE,
             animationSpeed = p[ANIMATION_SPEED]?.let { runCatching { AnimationSpeed.valueOf(it) }.getOrNull() } ?: AnimationSpeed.NORMAL,
             toastAnimations = p[TOAST_ANIMATIONS] ?: true,
@@ -236,6 +242,7 @@ class UserPrefsRepository @Inject constructor(private val store: DataStore<Prefe
     }
     suspend fun setTheme(t: ThemeMode) = store.edit { it[THEME] = t.name }
     suspend fun setDynamicColor(on: Boolean) = store.edit { it[DYNAMIC_COLOR] = on }
+    suspend fun setDesign(d: AppDesign) = store.edit { it[DESIGN] = d.name }
     suspend fun setScreenAnimation(a: ScreenAnimation) = store.edit { it[SCREEN_ANIMATION] = a.name }
     suspend fun setAnimationSpeed(s: AnimationSpeed) = store.edit { it[ANIMATION_SPEED] = s.name }
     suspend fun setToastAnimations(on: Boolean) = store.edit { it[TOAST_ANIMATIONS] = on }
@@ -383,6 +390,7 @@ class UserPrefsRepository @Inject constructor(private val store: DataStore<Prefe
         private val MONTH_START_DAY = intPreferencesKey("month_start_day")
         private val FIRST_DAY_OF_WEEK = intPreferencesKey("first_day_of_week")
         private val THEME = stringPreferencesKey("theme")
+        private val DESIGN = stringPreferencesKey("design")
         private val SCREEN_ANIMATION = stringPreferencesKey("screen_animation")
         private val ANIMATION_SPEED = stringPreferencesKey("animation_speed")
         private val TOAST_ANIMATIONS = booleanPreferencesKey("toast_animations")

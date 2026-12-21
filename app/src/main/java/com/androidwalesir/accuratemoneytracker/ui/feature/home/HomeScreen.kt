@@ -1,5 +1,8 @@
 package com.androidwalesir.accuratemoneytracker.ui.feature.home
 
+import androidx.compose.foundation.BorderStroke
+import com.androidwalesir.accuratemoneytracker.ui.theme.solidCard
+import com.androidwalesir.accuratemoneytracker.ui.theme.LocalDesign
 import com.androidwalesir.accuratemoneytracker.domain.Notice
 import androidx.compose.ui.semantics.Role
 import androidx.compose.foundation.selection.selectableGroup
@@ -187,6 +190,7 @@ fun HomeScreen(
     val notices by noticesVm.notices.collectAsStateWithLifecycle()
     val noticeCategories by noticesVm.categories.collectAsStateWithLifecycle()
     var noticeSheet by rememberSaveable { mutableStateOf(false) }
+    val design = LocalDesign.current
 
     Scaffold(
         topBar = {
@@ -226,14 +230,16 @@ fun HomeScreen(
                 onClick = onTellAi,
                 icon = { Text("✨") },
                 text = { Text(stringResource(R.string.smart_fab)) },
-                containerColor = MaterialTheme.colorScheme.tertiaryContainer,
-                contentColor = MaterialTheme.colorScheme.onTertiaryContainer,
+                containerColor = design?.aiButton ?: MaterialTheme.colorScheme.tertiaryContainer,
+                contentColor = design?.onAiButton ?: MaterialTheme.colorScheme.onTertiaryContainer,
                 modifier = Modifier.testTag("fab_ai").tourTarget(TourTarget.TELL_AI),
             )
             ExtendedFloatingActionButton(
                 onClick = { onAdd(if (settings.weekMode || YearMonth.from(selected) == shownMonth) selected else if (onCurrent) today else shownMonth.atDay(1)) },
                 icon = { Icon(Icons.Filled.Add, null) },
                 text = { Text(stringResource(R.string.tx_add)) },
+                containerColor = design?.addButton ?: MaterialTheme.colorScheme.primaryContainer,
+                contentColor = design?.onAddButton ?: MaterialTheme.colorScheme.onPrimaryContainer,
                 modifier = Modifier.testTag("fab_add").tourTarget(TourTarget.ADD),
             )
           }
@@ -306,7 +312,8 @@ fun HomeScreen(
                         val totals by remember(start) { vm.totals(start, start.plusDays(6)) }.collectAsState(RangeTotals())
                         WeekRow(start, totals, settings.baseCurrency, today, selected) { d -> selectedEpoch = d.toEpochDay() }
                     }
-                    DayContent(
+                    // Text needs a quiet ground below the week.
+                    Surface(shape = RoundedCornerShape(28.dp), color = if (design != null) solidCard() else Color.Transparent) { DayContent(
                         date = selected,
                         vm = vm,
                         base = settings.baseCurrency,
@@ -315,7 +322,7 @@ fun HomeScreen(
                         onDeleteTx = onDeleteTx,
                         onAdd = { onAdd(selected) },
                         inline = true,
-                    )
+                    ) }
                 }
                 Spacer(Modifier.height(160.dp + LocalNavBarSpace.current))
             }
@@ -366,18 +373,19 @@ fun HomeScreen(
 @Composable
 private fun CalendarModeRow(week: Boolean, onCurrent: Boolean, onSwitch: () -> Unit, onToday: () -> Unit) {
     Row(Modifier.fillMaxWidth().height(40.dp), verticalAlignment = Alignment.CenterVertically) {
-        Surface(shape = CircleShape, color = MaterialTheme.colorScheme.surfaceContainerHigh) {
+        val design = LocalDesign.current
+        Surface(shape = CircleShape, color = design?.card ?: MaterialTheme.colorScheme.surfaceContainerHigh, border = design?.let { BorderStroke(1.dp, it.line) }) {
             Row(Modifier.padding(3.dp).selectableGroup()) {
                 listOf(false to R.string.cal_mode_month, true to R.string.cal_mode_week).forEach { (isWeek, label) ->
                     val on = isWeek == week
                     Box(
-                        Modifier.height(34.dp).clip(CircleShape).background(if (on) MaterialTheme.colorScheme.secondaryContainer else Color.Transparent)
+                        Modifier.height(34.dp).clip(CircleShape).background(if (on) design?.accent ?: MaterialTheme.colorScheme.secondaryContainer else Color.Transparent)
                             .selectable(on, role = Role.Tab) { if (!on) onSwitch() }.padding(horizontal = 18.dp).testTag(if (isWeek) "cal_week" else "cal_month"),
                         contentAlignment = Alignment.Center,
                     ) {
                         Text(
                             stringResource(label), style = MaterialTheme.typography.labelLarge, fontWeight = if (on) FontWeight.SemiBold else FontWeight.Medium,
-                            color = if (on) MaterialTheme.colorScheme.onSecondaryContainer else MaterialTheme.colorScheme.onSurfaceVariant,
+                            color = if (on) design?.onAccent ?: MaterialTheme.colorScheme.onSecondaryContainer else MaterialTheme.colorScheme.onSurfaceVariant,
                         )
                     }
                 }
@@ -421,7 +429,7 @@ private fun SwipePill() {
 
 @Composable
 private fun SummaryHeader(t: RangeTotals, base: CurrencyCode, budget: BudgetStatus?, onOpen: (TotalKind) -> Unit) {
-    Surface(shape = RoundedCornerShape(28.dp), color = MaterialTheme.colorScheme.surfaceContainerLow, modifier = Modifier.fillMaxWidth()) {
+    Surface(shape = RoundedCornerShape(28.dp), color = MaterialTheme.colorScheme.surfaceContainerLow, border = LocalDesign.current?.let { BorderStroke(1.dp, it.line) }, modifier = Modifier.fillMaxWidth()) {
         Column(Modifier.padding(bottom = 12.dp)) {
             if (budget != null) BudgetRing(budget, base)
             Row(Modifier.fillMaxWidth().padding(start = 12.dp, end = 12.dp, top = 12.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {

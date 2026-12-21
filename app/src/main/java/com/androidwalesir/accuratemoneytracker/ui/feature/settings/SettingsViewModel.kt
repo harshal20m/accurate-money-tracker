@@ -43,6 +43,7 @@ class SettingsViewModel @Inject constructor(
     fun setFirstDayOfWeek(d: DayOfWeek?) = launch { prefs.setFirstDayOfWeek(d); prefs.markSetupDone(SetupItem.PERIODS) }
     fun setTheme(t: ThemeMode) = launch { prefs.setTheme(t) }
     fun setDynamicColor(on: Boolean) = launch { prefs.setDynamicColor(on) }
+    fun setDesign(d: com.androidwalesir.accuratemoneytracker.data.prefs.AppDesign) = launch { prefs.setDesign(d) }
     fun setScreenAnimation(a: ScreenAnimation) = launch { prefs.setScreenAnimation(a) }
     fun setAnimationSpeed(s: AnimationSpeed) = launch { prefs.setAnimationSpeed(s) }
     fun setToastAnimations(on: Boolean) = launch { prefs.setToastAnimations(on) }

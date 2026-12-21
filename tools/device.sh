@@ -49,3 +49,13 @@ load_model(){
   local d="/data/data/$P" u; "$ADB" root >/dev/null; sleep 2; u=$("$ADB" shell stat -c %u "$d" | tr -d '\r')
   "$ADB" push "$(cygpath -m "$1")" /data/local/tmp/m.bin >/dev/null
   "$ADB" shell "mkdir -p $d/files/models; cat /data/local/tmp/m.bin > $d/files/models/$(basename "$1"); rm -f /data/local/tmp/m.bin; chown -R $u:$u $d/files; restorecon -R $d"; }
+# Sets a text setting without tapping through the app: set_pref design AURORA (closes the app).
+set_pref(){
+  local f="/data/data/$P/files/datastore/user_prefs.preferences_pb" u; "$ADB" root >/dev/null; stop_app; u=$("$ADB" shell stat -c %u "/data/data/$P" | tr -d '\r')
+  "$ADB" exec-out cat "$f" > "$OUT/prefs.bin"
+  # A later entry for the same name replaces the earlier one.
+  python -c "
+import sys
+k,v,f=sys.argv[1].encode(),sys.argv[2].encode(),sys.argv[3]; e=b'\x0a'+bytes([len(k)])+k+b'\x12'+bytes([len(v)+2])+b'\x2a'+bytes([len(v)])+v
+open(f,'ab').write(b'\x0a'+bytes([len(e)])+e)" "$1" "$2" "$(cygpath -m "$OUT/prefs.bin")"
+  "$ADB" push "$(cygpath -m "$OUT/prefs.bin")" /data/local/tmp/p.bin >/dev/null 2>&1; "$ADB" shell "cat /data/local/tmp/p.bin > $f; rm /data/local/tmp/p.bin; chown $u:$u $f; restorecon $f" >/dev/null 2>&1; }

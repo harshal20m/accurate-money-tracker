@@ -1,5 +1,10 @@
 package com.androidwalesir.accuratemoneytracker
 
+import com.androidwalesir.accuratemoneytracker.data.prefs.AppDesign
+import androidx.core.view.WindowCompat
+import com.androidwalesir.accuratemoneytracker.ui.theme.isAppInDarkTheme
+import com.androidwalesir.accuratemoneytracker.ui.theme.Wallpaper
+import com.androidwalesir.accuratemoneytracker.ui.theme.Designs
 import android.content.Intent
 import android.os.Bundle
 import androidx.core.content.pm.ShortcutInfoCompat
@@ -61,12 +66,19 @@ class MainActivity : AppCompatActivity() {
                 if (secure) window.addFlags(WindowManager.LayoutParams.FLAG_SECURE)
                 else window.clearFlags(WindowManager.LayoutParams.FLAG_SECURE)
             }
-            AppTheme(mode = ready.prefs.theme, dynamicColor = ready.prefs.dynamicColor) {
+            // The app's own look decides about the clock and battery on top, not the phone's.
+            val dark = Designs.colors(ready.prefs.design)?.dark ?: isAppInDarkTheme(ready.prefs.theme)
+            LaunchedEffect(dark, ready.prefs.design) {
+                // Otherwise the system lays a white or grey strip over the wallpaper behind its three buttons.
+                window.isNavigationBarContrastEnforced = ready.prefs.design == AppDesign.NONE
+                WindowCompat.getInsetsController(window, window.decorView).run { isAppearanceLightStatusBars = !dark; isAppearanceLightNavigationBars = !dark }
+            }
+            AppTheme(mode = ready.prefs.theme, dynamicColor = ready.prefs.dynamicColor, design = ready.prefs.design) {
                 val formatting = Formatting(formattingLocale(uiLocale(), ready.prefs.region), ready.prefs.hideAmounts)
                 CompositionLocalProvider(LocalFormatting provides formatting) {
                     // Exposes testTags as resource ids for UI Automator / accessibility tooling.
                     Box(Modifier.semantics { testTagsAsResourceId = true }) {
-                        if (ready.prefs.appLock && locked) LockScreen() else AppRoot(ready.prefs, launch)
+                        if (ready.prefs.appLock && locked) { Wallpaper(ready.prefs.design, calm = true); LockScreen() } else AppRoot(ready.prefs, launch)
                     }
                 }
             }

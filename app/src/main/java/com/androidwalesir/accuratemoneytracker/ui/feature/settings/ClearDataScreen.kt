@@ -1,5 +1,6 @@
 package com.androidwalesir.accuratemoneytracker.ui.feature.settings
 
+import com.androidwalesir.accuratemoneytracker.ui.theme.sheetColor
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -352,7 +353,7 @@ private fun ReviewSheet(r: ClearReview, busy: Boolean, vm: ClearDataViewModel) {
     // Said again whenever something about it changes.
     var sure by rememberSaveable(r.openLoansToo, r.keepBalances) { mutableStateOf(false) }
     val p = r.plan
-    ModalBottomSheet(onDismissRequest = vm::close, sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)) {
+    ModalBottomSheet(containerColor = sheetColor(), onDismissRequest = vm::close, sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)) {
         Column(
             Modifier.semantics { testTagsAsResourceId = true }.testTag("clear_sheet").verticalScroll(rememberScrollState()).navigationBarsPadding()
                 .padding(start = 24.dp, end = 24.dp, bottom = 16.dp),

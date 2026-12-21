@@ -1,5 +1,6 @@
 package com.androidwalesir.accuratemoneytracker.ui.components
 
+import com.androidwalesir.accuratemoneytracker.ui.theme.sheetColor
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
@@ -81,7 +82,7 @@ fun SplitSheet(total: Money, initial: Split?, known: List<String>, onDone: (Spli
     val split = current(names)
     val shares = SplitMath.shares(total.minor, split)
 
-    ModalBottomSheet(onDismissRequest = onDismiss, sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)) {
+    ModalBottomSheet(containerColor = sheetColor(), onDismissRequest = onDismiss, sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)) {
         Column(
             Modifier.semantics { testTagsAsResourceId = true }.testTag("split_sheet").imePadding().navigationBarsPadding().verticalScroll(rememberScrollState()).padding(horizontal = 20.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp),

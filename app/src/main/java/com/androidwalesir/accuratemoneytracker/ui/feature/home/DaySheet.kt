@@ -1,5 +1,7 @@
 package com.androidwalesir.accuratemoneytracker.ui.feature.home
 
+import com.androidwalesir.accuratemoneytracker.ui.theme.solidCard
+import com.androidwalesir.accuratemoneytracker.ui.theme.sheetColor
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.dropWhile
 import androidx.compose.runtime.snapshotFlow
@@ -76,7 +78,7 @@ fun DaySheet(
         snapshotFlow { sheet.currentValue }.dropWhile { it == SheetValue.Hidden }.first { it == SheetValue.Hidden }
         onDismiss()
     }
-    ModalBottomSheet(onDismissRequest = onDismiss, sheetState = sheet, modifier = Modifier.testTag("day_sheet")) {
+    ModalBottomSheet(containerColor = sheetColor(), onDismissRequest = onDismiss, sheetState = sheet, modifier = Modifier.testTag("day_sheet")) {
         Box(Modifier.semantics { testTagsAsResourceId = true }) {
             Column(Modifier.navigationBarsPadding().verticalScroll(rememberScrollState())) {
                 DayContent(
@@ -183,7 +185,7 @@ fun SwipeableRow(
             onClick = { onOpenTx(row.tx.id) },
             onLongClick = { onDuplicateTx(row.tx.id) },
             perspectiveAccountId = perspectiveAccountId,
-            modifier = Modifier.background(MaterialTheme.colorScheme.surfaceContainerLow),
+            modifier = Modifier.background(solidCard()),
         )
     }
 }

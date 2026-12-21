@@ -1,5 +1,6 @@
 package com.androidwalesir.accuratemoneytracker.ui.feature.home
 
+import com.androidwalesir.accuratemoneytracker.ui.theme.sheetColor
 import androidx.compose.material3.CardDefaults
 import com.androidwalesir.accuratemoneytracker.ui.feature.settings.loanRemindLabel
 import com.androidwalesir.accuratemoneytracker.ui.feature.settings.LoanReminderDialog
@@ -161,7 +162,7 @@ fun NoticeSheet(
     onOpen: (Notice) -> Unit, onClear: (List<Notice>) -> Unit, onLoanDays: (Int) -> Unit, onDismiss: () -> Unit,
 ) {
     var choose by rememberSaveable { mutableStateOf(false) }
-    ModalBottomSheet(onDismissRequest = onDismiss, sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)) {
+    ModalBottomSheet(containerColor = sheetColor(), onDismissRequest = onDismiss, sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)) {
         Box(Modifier.semantics { testTagsAsResourceId = true }.testTag("notice_sheet")) {
             Column(Modifier.fillMaxWidth().navigationBarsPadding().padding(bottom = 12.dp).animateContentSize()) {
                 Row(Modifier.fillMaxWidth().padding(start = 24.dp, end = 12.dp), verticalAlignment = Alignment.CenterVertically) {

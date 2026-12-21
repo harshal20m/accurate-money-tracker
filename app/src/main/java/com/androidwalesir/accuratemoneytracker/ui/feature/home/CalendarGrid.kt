@@ -1,5 +1,6 @@
 package com.androidwalesir.accuratemoneytracker.ui.feature.home
 
+import com.androidwalesir.accuratemoneytracker.ui.theme.LocalDesign
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -46,7 +47,8 @@ import java.time.format.TextStyle
 @Composable
 fun WeekdayHeader(firstDay: DayOfWeek, modifier: Modifier = Modifier) {
     val locale = LocalFormatting.current.locale
-    Row(modifier.fillMaxWidth()) {
+    val strip = LocalDesign.current?.strip
+    Row(modifier.fillMaxWidth().then(if (strip != null) Modifier.background(strip, RoundedCornerShape(12.dp)).padding(vertical = 5.dp) else Modifier)) {
         CalendarMath.weekdays(firstDay).forEach { d ->
             Text(
                 d.getDisplayName(TextStyle.SHORT_STANDALONE, locale),
@@ -121,8 +123,13 @@ private fun DayCell(
     val scheme = MaterialTheme.colorScheme
     val expense = total?.expenseMinor ?: 0
     val level = CalendarMath.heatLevel(expense, max)
-    val bg = if (level == 0) scheme.surfaceContainerLow else lerp(scheme.surfaceContainerHigh, scheme.primaryContainer, level / 4f)
-    val textColor = if (level >= 3) scheme.onPrimaryContainer else scheme.onSurface
+    val design = LocalDesign.current
+    val bg = when {
+        design != null -> when (level) { 0 -> design.cell; 1 -> design.heat1; 2, 3 -> design.heat2; else -> design.heat3 }
+        level == 0 -> scheme.surfaceContainerLow
+        else -> lerp(scheme.surfaceContainerHigh, scheme.primaryContainer, level / 4f)
+    }
+    val textColor = if (design != null && level >= 4) design.onHeat3 else if (level >= 3) scheme.onPrimaryContainer else scheme.onSurface
     val shape = RoundedCornerShape(12.dp)
     val dateText = DateTimeFormatter.ofLocalizedDate(FormatStyle.FULL).withLocale(f.locale).format(date)
     val spoken = buildString {
@@ -154,7 +161,8 @@ private fun DayCell(
         Text(
             java.text.NumberFormat.getIntegerInstance(f.locale).format(date.dayOfMonth),
             style = MaterialTheme.typography.labelLarge,
-            color = if (isToday) scheme.primary else textColor,
+            color = if (isToday && design == null) scheme.primary else textColor,
+            fontWeight = if (isToday && design != null) androidx.compose.ui.text.font.FontWeight.Bold else null,
         )
         if (base != null && expense > 0) {
             Text(

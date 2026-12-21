@@ -1,5 +1,9 @@
 package com.androidwalesir.accuratemoneytracker.ui.components
 
+import androidx.compose.ui.graphics.lerp
+import androidx.compose.foundation.BorderStroke
+import com.androidwalesir.accuratemoneytracker.ui.theme.solidSurface
+import com.androidwalesir.accuratemoneytracker.ui.theme.LocalDesign
 import androidx.compose.foundation.layout.offset
 import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.animateFloatAsState
@@ -107,7 +111,7 @@ fun GroupCard(modifier: Modifier = Modifier, title: String? = null, content: @Co
         if (title != null) GroupLabel(title)
         Surface(
             shape = RoundedCornerShape(28.dp),
-            color = MaterialTheme.colorScheme.surfaceContainerLow,
+            color = MaterialTheme.colorScheme.surfaceContainerLow, border = LocalDesign.current?.let { BorderStroke(1.dp, it.line) },
             modifier = Modifier.padding(horizontal = 16.dp).fillMaxWidth(),
         ) {
             Column(Modifier.padding(vertical = 6.dp), content = content)
@@ -241,7 +245,8 @@ fun FeatureTile(
     Surface(
         onClick = onClick,
         shape = RoundedCornerShape(28.dp),
-        color = tone.container().copy(alpha = 0.55f),
+        // On a wallpaper a half-clear tile would be hard to read.
+        color = LocalDesign.current?.let { lerp(it.solidCard, tone.container(), 0.55f).copy(alpha = 0.92f) } ?: tone.container().copy(alpha = 0.55f),
         interactionSource = source,
         modifier = modifier.pressScale(source),
     ) {
@@ -263,7 +268,7 @@ fun FeatureTile(
 @Composable
 fun HeroCard(modifier: Modifier = Modifier, tone: Tone = Tone.PRIMARY, onClick: (() -> Unit)? = null, content: @Composable ColumnScope.() -> Unit) {
     val source = remember { MutableInteractionSource() }
-    val brush = Brush.linearGradient(listOf(tone.container(), tone.container().copy(alpha = 0.6f)))
+    val brush = Brush.linearGradient(listOf(tone.container(), if (LocalDesign.current == null) tone.container().copy(alpha = 0.6f) else lerp(tone.container(), solidSurface(), 0.35f)))
     val shape = RoundedCornerShape(32.dp)
     val inner: @Composable () -> Unit = {
         Column(Modifier.background(brush).padding(20.dp), verticalArrangement = Arrangement.spacedBy(6.dp), content = content)
@@ -318,7 +323,7 @@ fun AppCard(
 @Composable
 fun LiveDot(modifier: Modifier = Modifier) {
     Box(
-        modifier.offset(x = 3.dp, y = (-3).dp).size(13.dp).background(MaterialTheme.colorScheme.surface, CircleShape).padding(2.dp)
+        modifier.offset(x = 3.dp, y = (-3).dp).size(13.dp).background(solidSurface(), CircleShape).padding(2.dp)
             .background(Color(0xFF25D366), CircleShape),
     )
 }

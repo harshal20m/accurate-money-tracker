@@ -192,6 +192,14 @@ The product spec is `theorder.md` and the approved Phase 0 plan is `PLAN.md`. Wo
 - Emulator test: `settings put global auto_time 0`, then `cmd alarm set-time <millis>` to just before the time.
 - Icon: adaptive only (minSdk 29): `ic_launcher_background|foreground|monochrome` (piggy bank with "AI"), inside the 66dp safe circle. The foreground is also the splash icon.
 
+## Designs (wallpapers)
+- Settings → Design (`DesignScreen`, pref `design`, `AppDesign`): eight designs, each a wallpaper plus all colours; NONE is the plain look. The user chose them from drafts (`ss/designs/`, not in Git) and wants them exactly like that.
+- `ui/theme/WallpaperArt.kt` draws them in units of a 400 x 868 phone with a fixed random seed (off the main thread, software blur because Android 10 and 11 have none). `Wallpaper` sits behind everything in `MainScaffold`, the setup and the lock screen, with a veil (`calm`) on every screen but the calendar. It also sets the colour of the phone's own buttons (`darkBottom`).
+- `ui/theme/Designs.kt`: `DesignColors` and `scheme()`. Background and surface are **see-through** and `surfaceContainerLow` (cards) half: for anything that must hide what's behind it use `solidCard()` (rows with a swipe background), `solidSurface()`, and `containerColor = sheetColor()` in **every** `ModalBottomSheet`. Read special colours from `LocalDesign.current` (null without a design).
+- Screens have no background of their own then, so `ScreenTransitions(seeThrough)` fades the old one out first.
+- New design: enum value, colours, drawing, two strings, `labelRes`/`hintRes`. `DesignsTest` checks the contrast of every text and that the drawing fills the screen and never changes.
+- Emulator: `set_pref design AURORA` (tools/device.sh) switches without tapping. Tags: `setting_design`, `design_<NAME>`.
+
 ## UI kit (expressive pass)
 - `ui/components/Expressive.kt` holds the shared look; use it for new screens instead of bare `Card`/`ListItem`:
   - `GroupCard` (titled rounded group) with `NavRow` / `SwitchRow` / `ValueRow(icon=…)` rows separated by `GroupDivider` (inset gradient line); `LabeledDivider` for a text separator.

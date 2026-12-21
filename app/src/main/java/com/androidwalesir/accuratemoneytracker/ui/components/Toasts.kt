@@ -1,5 +1,6 @@
 package com.androidwalesir.accuratemoneytracker.ui.components
 
+import com.androidwalesir.accuratemoneytracker.ui.theme.solidSurface
 import android.os.SystemClock
 import androidx.annotation.StringRes
 import androidx.compose.animation.AnimatedContent
@@ -244,7 +245,7 @@ private fun ToastCard(t: AppToast, animate: Boolean, showMs: Long, onUndo: () ->
 private fun ToastIcon(t: AppToast, animate: Boolean, accent: Color) {
     val p = remember(t.id) { Animatable(if (animate) 0f else 1f) }
     LaunchedEffect(t.id) { p.animateTo(1f, tween(if (t.kind == ToastKind.DELETED) 1_000 else 750, delayMillis = 120, easing = FastOutSlowInEasing)) }
-    val on = MaterialTheme.colorScheme.surface
+    val on = solidSurface()
     Canvas(Modifier.size(44.dp)) {
         when (t.kind) {
             ToastKind.SAVED -> tick(p.value, accent, on)

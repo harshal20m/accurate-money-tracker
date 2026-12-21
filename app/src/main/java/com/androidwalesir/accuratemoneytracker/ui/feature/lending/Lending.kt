@@ -1,5 +1,6 @@
 package com.androidwalesir.accuratemoneytracker.ui.feature.lending
 
+import com.androidwalesir.accuratemoneytracker.ui.theme.solidCard
 import com.androidwalesir.accuratemoneytracker.ui.feature.settings.loanRemindLabel
 import com.androidwalesir.accuratemoneytracker.ui.feature.settings.LoanReminderDialog
 import com.androidwalesir.accuratemoneytracker.data.prefs.LOAN_DAYS
@@ -314,7 +315,7 @@ private fun SettledCard(name: String, loans: List<LoanRow>, onOpen: (Long) -> Un
         Column(Modifier.animateContentSize()) {
             SwipeToRemove(onRemove = { onRemove(loans) }, Modifier.testTag("settled_person")) {
                 Row(
-                    Modifier.fillMaxWidth().background(MaterialTheme.colorScheme.surfaceContainerLow).clickable(onClickLabel = stringResource(R.string.loan_details)) { expanded = !expanded }
+                    Modifier.fillMaxWidth().background(solidCard()).clickable(onClickLabel = stringResource(R.string.loan_details)) { expanded = !expanded }
                         .padding(horizontal = 14.dp, vertical = 10.dp),
                     verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp),
                 ) {
@@ -394,7 +395,7 @@ private fun SettledLine(row: LoanRow, onClick: () -> Unit) {
     val lent = row.loan.direction == LendDirection.LENT
     val direction = stringResource(if (lent) R.string.loan_i_lent else R.string.loan_i_borrowed)
     Row(
-        Modifier.fillMaxWidth().background(MaterialTheme.colorScheme.surfaceContainerLow).clickable(onClickLabel = stringResource(R.string.loan_details), onClick = onClick).padding(start = 64.dp, end = 14.dp, top = 8.dp, bottom = 8.dp),
+        Modifier.fillMaxWidth().background(solidCard()).clickable(onClickLabel = stringResource(R.string.loan_details), onClick = onClick).padding(start = 64.dp, end = 14.dp, top = 8.dp, bottom = 8.dp),
         verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp),
     ) {
         Column(Modifier.weight(1f)) {

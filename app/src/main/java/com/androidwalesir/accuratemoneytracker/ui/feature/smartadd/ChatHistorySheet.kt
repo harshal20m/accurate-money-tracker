@@ -1,5 +1,6 @@
 package com.androidwalesir.accuratemoneytracker.ui.feature.smartadd
 
+import com.androidwalesir.accuratemoneytracker.ui.theme.sheetColor
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.combinedClickable
@@ -139,7 +140,7 @@ fun ChatHistorySheet(onOpen: (ChatEntity) -> Unit, onDeleted: () -> Unit, onDism
     val today = LocalDate.now()
     val zone = ZoneId.systemDefault()
 
-    ModalBottomSheet(onDismissRequest = { vm.search.value = ""; onDismiss() }, sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)) {
+    ModalBottomSheet(containerColor = sheetColor(), onDismissRequest = { vm.search.value = ""; onDismiss() }, sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)) {
         BackHandler(selected.isNotEmpty()) { selected = emptyList() }
         Box {
             Column(Modifier.semantics { testTagsAsResourceId = true }.testTag("history_sheet").navigationBarsPadding()) {

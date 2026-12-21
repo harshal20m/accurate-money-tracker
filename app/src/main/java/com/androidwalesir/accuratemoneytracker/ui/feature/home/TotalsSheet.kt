@@ -1,5 +1,6 @@
 package com.androidwalesir.accuratemoneytracker.ui.feature.home
 
+import com.androidwalesir.accuratemoneytracker.ui.theme.sheetColor
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -130,6 +131,7 @@ fun TotalsSheet(
     val dates = DateTimeFormatter.ofLocalizedDate(FormatStyle.MEDIUM).withLocale(f.locale)
     val period = "${dates.format(from)} – ${dates.format(to)}"
     ModalBottomSheet(
+        containerColor = sheetColor(),
         onDismissRequest = onDismiss,
         sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = kind != TotalKind.NET),
         modifier = Modifier.testTag("totals_sheet"),

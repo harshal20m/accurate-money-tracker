@@ -1,5 +1,6 @@
 package com.androidwalesir.accuratemoneytracker.ui.feature.smartadd
 
+import com.androidwalesir.accuratemoneytracker.ui.theme.sheetColor
 import android.text.format.Formatter
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -54,7 +55,7 @@ fun ModelSheet(onAiSettings: () -> Unit, onDismiss: () -> Unit, vm: AiSettingsVi
     val local = s.ai.localModel.takeIf { !online && s.ai.localEnabled && it in s.installed }
     fun useLocal(id: String) { vm.setCloudEnabled(false); vm.useModel(id); onDismiss() }
 
-    ModalBottomSheet(onDismissRequest = onDismiss, sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)) {
+    ModalBottomSheet(containerColor = sheetColor(), onDismissRequest = onDismiss, sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)) {
         Column(Modifier.semantics { testTagsAsResourceId = true }.testTag("model_sheet").verticalScroll(rememberScrollState()).navigationBarsPadding()) {
             Text(stringResource(R.string.brain_title), Modifier.padding(horizontal = 24.dp, vertical = 8.dp), style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.SemiBold)
             Column(Modifier.selectableGroup()) {

@@ -1,5 +1,8 @@
 package com.androidwalesir.accuratemoneytracker.ui.navigation
 
+import com.androidwalesir.accuratemoneytracker.ui.feature.settings.DesignScreen
+import com.androidwalesir.accuratemoneytracker.data.prefs.AppDesign
+import com.androidwalesir.accuratemoneytracker.ui.theme.Wallpaper
 import com.androidwalesir.accuratemoneytracker.ui.feature.settings.ClearDataScreen
 import com.androidwalesir.accuratemoneytracker.ui.feature.home.NoticesViewModel
 import com.androidwalesir.accuratemoneytracker.domain.Notice
@@ -133,7 +136,7 @@ private val moreRoutes = listOf(
     CategoriesRoute::class, CategoryEditRoute::class, SettingsRoute::class, RecurringRoute::class, RecurringEditRoute::class,
     LendingRoute::class, LoanEditRoute::class, LoanDetailRoute::class, HabitsRoute::class, HabitEditRoute::class,
     ReviewRoute::class, DetectionSettingsRoute::class, ImportRoute::class, AiSettingsRoute::class, AiPlaygroundRoute::class,
-    AnimationSettingsRoute::class, ReminderSettingsRoute::class, AboutRoute::class, ClearDataRoute::class,
+    AnimationSettingsRoute::class, DesignRoute::class, ReminderSettingsRoute::class, AboutRoute::class, ClearDataRoute::class,
 )
 
 /** Projects gets its own tab only once the user has created a project; until then it lives under More. */
@@ -230,7 +233,7 @@ fun MainScaffold(prefs: UserPrefs, launch: LaunchEvent? = null) {
     val pillShown = pill && tabs.any { t -> dest?.hasRoute(t.cls) == true }
 
     val rtl = LocalLayoutDirection.current == LayoutDirection.Rtl
-    val transitions = remember(prefs.screenAnimation, prefs.animationSpeed, rtl) { ScreenTransitions(prefs.screenAnimation, prefs.animationSpeed, rtl) }
+    val transitions = remember(prefs.screenAnimation, prefs.animationSpeed, rtl, prefs.design) { ScreenTransitions(prefs.screenAnimation, prefs.animationSpeed, rtl, seeThrough = prefs.design != AppDesign.NONE) }
     // Between two tabs the direction follows their order in the bar; opening anything else goes forward.
     fun forward(from: NavDestination, to: NavDestination): Boolean {
         val a = tabs.indexOfFirst { from.hasRoute(it.cls) }
@@ -242,6 +245,7 @@ fun MainScaffold(prefs: UserPrefs, launch: LaunchEvent? = null) {
         LocalSnackbar provides snackbar, LocalToasts provides toasts, LocalToastAnimations provides prefs.toastAnimations, LocalNavBarSpace provides barSpace, LocalTour provides tour,
     ) {
         Box(Modifier.fillMaxSize()) {
+            Wallpaper(prefs.design, calm = dest != null && !dest.hasRoute(CalendarRoute::class))
             NavigationSuiteScaffold(
                 layoutType = if (pill) NavigationSuiteType.None else suite,
                 navigationSuiteItems = {
@@ -463,6 +467,7 @@ fun MainScaffold(prefs: UserPrefs, launch: LaunchEvent? = null) {
                             onDetection = { nav.navigate(DetectionSettingsRoute) },
                             onAi = { nav.navigate(AiSettingsRoute) },
                             onAnimations = { nav.navigate(AnimationSettingsRoute) },
+                            onDesign = { nav.navigate(DesignRoute) },
                             onReminder = { nav.navigate(ReminderSettingsRoute) },
                             onAbout = { nav.navigate(AboutRoute) },
                             onClearData = { nav.navigate(ClearDataRoute) },
@@ -471,6 +476,7 @@ fun MainScaffold(prefs: UserPrefs, launch: LaunchEvent? = null) {
                     }
                     composable<ReminderSettingsRoute> { ReminderSettingsScreen(onBack = { back() }) }
                     composable<ClearDataRoute> { ClearDataScreen(onBack = { back() }) }
+                    composable<DesignRoute> { DesignScreen(onBack = { back() }) }
                     composable<AboutRoute> { AboutScreen(onBack = { back() }) }
                     composable<AnimationSettingsRoute> { AnimationSettingsScreen(onBack = { back() }) }
                     composable<SearchRoute> { SearchScreen(onBack = { back() }, onOpenTx = openTx) }

@@ -1,5 +1,6 @@
 package com.androidwalesir.accuratemoneytracker.ui.navigation
 
+import com.androidwalesir.accuratemoneytracker.ui.theme.LocalDesign
 import com.androidwalesir.accuratemoneytracker.R
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.platform.testTag
@@ -58,18 +59,19 @@ class NavPillItem(val label: String, val icon: Painter, val badge: Int, /** Some
 /** The phone's navigation: a pill floating over the content, with a highlight that springs between tabs. */
 @Composable
 fun FloatingNavBar(items: List<NavPillItem>, selected: Int, modifier: Modifier = Modifier) {
+    val design = LocalDesign.current
     Surface(
         shape = CircleShape,
-        color = MaterialTheme.colorScheme.surfaceContainerHigh,
+        color = design?.nav ?: MaterialTheme.colorScheme.surfaceContainerHigh,
         shadowElevation = 10.dp,
-        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f)),
+        border = BorderStroke(1.dp, design?.line ?: MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f)),
         modifier = modifier.padding(horizontal = 20.dp, vertical = NAV_PILL_MARGIN).widthIn(max = 480.dp).fillMaxWidth().height(NAV_PILL_HEIGHT),
     ) {
         BoxWithConstraints(Modifier.padding(6.dp)) {
             val slot = maxWidth / items.size
             val x by animateDpAsState(slot * selected.coerceAtLeast(0), spring(0.65f, Spring.StiffnessMediumLow), label = "navHighlight")
             if (selected >= 0) Box(
-                Modifier.offset(x = x).width(slot).fillMaxHeight().background(MaterialTheme.colorScheme.secondaryContainer, CircleShape),
+                Modifier.offset(x = x).width(slot).fillMaxHeight().background(design?.navOn ?: MaterialTheme.colorScheme.secondaryContainer, CircleShape),
             )
             Row(Modifier.selectableGroup()) {
                 items.forEachIndexed { i, item ->

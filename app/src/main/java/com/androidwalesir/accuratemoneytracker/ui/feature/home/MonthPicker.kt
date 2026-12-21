@@ -1,5 +1,6 @@
 package com.androidwalesir.accuratemoneytracker.ui.feature.home
 
+import com.androidwalesir.accuratemoneytracker.ui.theme.sheetColor
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.SizeTransform
 import androidx.compose.animation.core.animateFloatAsState
@@ -95,7 +96,7 @@ fun MonthPickerSheet(shown: YearMonth, now: YearMonth, base: CurrencyCode, vm: C
     val windowHeight = with(LocalDensity.current) { LocalWindowInfo.current.containerSize.height.toDp() }
     // Five rows where they fit, fewer on a phone held sideways.
     val wheel = minOf(ROW * 5, windowHeight * 0.45f).coerceAtLeast(ROW * 1.5f)
-    ModalBottomSheet(onDismissRequest = onDismiss, sheetState = sheet) {
+    ModalBottomSheet(containerColor = sheetColor(), onDismissRequest = onDismiss, sheetState = sheet) {
         Column(Modifier.semantics { testTagsAsResourceId = true }.testTag("month_sheet").navigationBarsPadding().padding(horizontal = 16.dp), horizontalAlignment = Alignment.CenterHorizontally) {
             val data = totals
             if (data == null) { Spacer(Modifier.height(wheel + 200.dp)); return@Column }

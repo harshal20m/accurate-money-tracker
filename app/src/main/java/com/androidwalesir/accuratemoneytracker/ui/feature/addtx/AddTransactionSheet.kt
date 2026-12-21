@@ -1,5 +1,6 @@
 package com.androidwalesir.accuratemoneytracker.ui.feature.addtx
 
+import com.androidwalesir.accuratemoneytracker.ui.theme.sheetColor
 import com.androidwalesir.accuratemoneytracker.ui.components.splitLabel
 import com.androidwalesir.accuratemoneytracker.ui.components.SplitSheet
 import androidx.compose.ui.graphics.graphicsLayer
@@ -119,7 +120,7 @@ fun AddTransactionSheet(vm: AddTxViewModel) {
     val toCurrency = vm.currencyOf(form.toAccountId)
     val transfer = form.type == TransactionType.TRANSFER
 
-    ModalBottomSheet(onDismissRequest = vm::close, sheetState = sheetState, modifier = Modifier.testTag("add_sheet")) {
+    ModalBottomSheet(containerColor = sheetColor(), onDismissRequest = vm::close, sheetState = sheetState, modifier = Modifier.testTag("add_sheet")) {
         if (!form.ready) {
             Box(Modifier.height(200.dp)); return@ModalBottomSheet
         }
