@@ -37,11 +37,12 @@ import kotlin.math.sin
  * seed, so a design looks the same on every phone and every start. Slow enough to need a background thread.
  */
 object WallpaperArt {
-    fun render(design: AppDesign, width: Int, height: Int): ImageBitmap {
+    /** [from]: which part of the scene a picture too low for all of it shows, 0 = its top, 1 = its bottom. */
+    fun render(design: AppDesign, width: Int, height: Int, from: Float = 0f): ImageBitmap {
         val out = ImageBitmap(width, height)
         val scale = max(width / 400f, height / 868f)
         CanvasDrawScope().draw(Density(1f), LayoutDirection.Ltr, Canvas(out), Size(width.toFloat(), height.toFloat())) {
-            withTransform({ scale(scale, scale, Offset.Zero) }) {
+            withTransform({ translate(0f, -from * max(0f, 868f * scale - height)); scale(scale, scale, Offset.Zero) }) {
                 val art = Art(this, max(400.0, (width / scale).toDouble()), max(868.0, (height / scale).toDouble()))
                 when (design) {
                     AppDesign.NONE -> Unit

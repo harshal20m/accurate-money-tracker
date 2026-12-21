@@ -1,5 +1,7 @@
 package com.androidwalesir.accuratemoneytracker
 
+import com.androidwalesir.accuratemoneytracker.ui.inAppLanguage
+import kotlinx.coroutines.flow.drop
 import kotlinx.coroutines.flow.first
 import com.androidwalesir.accuratemoneytracker.notification.DailyReminderScheduler
 import android.app.Application
@@ -32,7 +34,7 @@ class App : Application(), Configuration.Provider {
 
     override fun onCreate() {
         super.onCreate()
-        Notifications.createChannels(this)
+        Notifications.createChannels(inAppLanguage())
         scheduler.onAppStart()
         // Schedule or cancel the optional reference-rate refresh when the setting changes.
         appScope.launch {
@@ -46,6 +48,10 @@ class App : Application(), Configuration.Provider {
                 val age = System.currentTimeMillis() - prefs.prefs.first().updates.checkedAt
                 scheduler.setUpdateChecks(on, stale = age !in 0..UPDATE_CHECK_AGE_MS)
             }
+        }
+        // The widgets wear the app's look and follow its region.
+        appScope.launch {
+            prefs.prefs.map { listOf(it.design, it.theme, it.dynamicColor, it.region) }.distinctUntilChanged().drop(1).collect { scheduler.refreshWidgets() }
         }
         // Sets, moves or cancels the daily reminder's alarm (also at start, in case it was lost).
         appScope.launch { prefs.prefs.map { it.reminder }.distinctUntilChanged().collect(reminders::schedule) }

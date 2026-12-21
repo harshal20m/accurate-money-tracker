@@ -57,6 +57,7 @@ Give a build for the phone its own version number, even without a GitHub release
 ## History
 | Version | Date | GitHub | Main news |
 |---|---|---|---|
+| 0.2.9 | 2026-12-21 | yes | Eight designs, Hindi and Marathi, better widgets |
 | 0.2.8 | 2026-12-21 | yes | Clear data, 2x2 widget, payee in Tell AI |
 | 0.2.7 | 2026-12-21 | no, phone only | A card per month in accounts |
 | 0.2.6 | 2026-12-20 | yes | Tell AI sets things up, reminders behind a bell |

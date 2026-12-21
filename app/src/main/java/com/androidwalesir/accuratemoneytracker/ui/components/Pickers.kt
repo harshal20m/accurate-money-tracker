@@ -45,13 +45,19 @@ import com.androidwalesir.accuratemoneytracker.R
 
 /** Single-choice dialog with radio buttons. */
 @Composable
-fun <T> OptionDialog(
+fun <T> OptionDialog(title: String, options: List<T>, selected: T?, label: @Composable (T) -> String, onSelect: (T) -> Unit, onDismiss: () -> Unit) =
+    OptionDialogWithFooter(title, options, selected, label, onSelect, onDismiss, footer = null)
+
+/** [footer] comes after the options, for something that isn't one of them. */
+@Composable
+fun <T> OptionDialogWithFooter(
     title: String,
     options: List<T>,
     selected: T?,
     label: @Composable (T) -> String,
     onSelect: (T) -> Unit,
     onDismiss: () -> Unit,
+    footer: (@Composable () -> Unit)?,
 ) {
     AlertDialog(
         onDismissRequest = onDismiss,
@@ -67,6 +73,7 @@ fun <T> OptionDialog(
                             .selectable(option == selected, role = Role.RadioButton) { onSelect(option); onDismiss() },
                     )
                 }
+                footer?.let { f -> item { f() } }
             }
         },
         confirmButton = { TextButton(onClick = onDismiss) { Text(stringResource(R.string.action_cancel)) } },

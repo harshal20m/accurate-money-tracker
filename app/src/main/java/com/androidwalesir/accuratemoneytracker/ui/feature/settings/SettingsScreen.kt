@@ -205,7 +205,7 @@ fun SettingsScreen(onBack: () -> Unit, onCategories: () -> Unit, onProjects: () 
     }
 
     when (dialog) {
-        "language" -> LanguagePickerDialog(AppLanguage.current(), { AppLanguage.set(it) }, { dialog = null })
+        "language" -> LanguagePickerDialog(AppLanguage.current(), vm::setLanguage, { dialog = null })
         "region" -> RegionPickerDialog(p.region, vm::setRegion) { dialog = null }
         "currency" -> CurrencyPickerDialog(p.baseCurrency, listOf(RegionDefaults.currencyFor(p.region)), vm::setBaseCurrency) { dialog = null }
         "monthStart" -> OptionDialog(

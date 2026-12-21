@@ -1,5 +1,6 @@
 package com.androidwalesir.accuratemoneytracker.detection
 
+import com.androidwalesir.accuratemoneytracker.ui.inAppLanguage
 import kotlinx.coroutines.withContext
 import android.widget.Toast
 import android.app.Notification
@@ -173,9 +174,7 @@ class AndroidDetectionNotifier @Inject constructor(
         if (!Notifications.canPost(context)) return
         val p = prefs.prefs.first()
         // The app's chosen language (AppCompat per-app locales don't reach background work on API 29–32).
-        val res = AppCompatDelegate.getApplicationLocales()[0]?.let { chosen ->
-            context.createConfigurationContext(Configuration(context.resources.configuration).apply { setLocale(chosen) }).resources
-        } ?: context.resources
+        val res = context.inAppLanguage().resources
         val locale = formattingLocale(res.configuration.locales[0] ?: Locale.getDefault(), p.region)
         val amount = MoneyFormatter(locale, p.hideAmounts).format(Money(d.amountMinor, CurrencyCode(d.currency)))
         val title = when {

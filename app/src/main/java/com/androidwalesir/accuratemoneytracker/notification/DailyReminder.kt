@@ -1,5 +1,6 @@
 package com.androidwalesir.accuratemoneytracker.notification
 
+import com.androidwalesir.accuratemoneytracker.ui.inAppLanguage
 import android.app.AlarmManager
 import android.app.PendingIntent
 import android.content.BroadcastReceiver
@@ -70,7 +71,7 @@ class DailyReminderScheduler @Inject constructor(
 
     private fun show(r: DailyReminder, streak: Int) {
         if (!Notifications.canPost(context)) return
-        val res = context.resources
+        val res = context.inAppLanguage().resources
         val lines = res.getStringArray(R.array.reminder_lines)
         val title = if (streak >= 2) res.getQuantityString(R.plurals.reminder_title_streak, streak, streak) else res.getString(R.string.reminder_title)
         val text = r.message.ifBlank { lines[LocalDate.now(clock).toEpochDay().mod(lines.size)] }

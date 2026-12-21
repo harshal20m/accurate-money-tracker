@@ -15,19 +15,20 @@ import java.util.Locale
  */
 object AppLanguage {
     /** Language tags we ship strings for. "" = follow the system. Add a tag when adding values-xx. */
-    val supported = listOf("", "en")
+    val supported = listOf("", "en", "hi", "mr")
 
     fun current(): String = AppCompatDelegate.getApplicationLocales().toLanguageTags()
         .substringBefore(',').substringBefore('-').let { if (it in supported) it else "" }
 
     fun set(tag: String) {
         AppCompatDelegate.setApplicationLocales(
-            if (tag.isEmpty()) LocaleListCompat.getEmptyLocaleList() else LocaleListCompat.forLanguageTags(tag)
+            if (tag.isEmpty()) LocaleListCompat.getEmptyLocaleList() else LocaleListCompat.forLanguageTags(if (tag == "mr") "mr-u-nu-latn" else tag)
         )
     }
 
-    fun displayName(tag: String, inLocale: Locale): String =
-        Locale.forLanguageTag(tag).getDisplayName(inLocale).replaceFirstChar { it.titlecase(inLocale) }
+    /** In its own language, so everyone finds theirs whatever the app is set to. */
+    fun displayName(tag: String): String =
+        Locale.forLanguageTag(tag).let { l -> l.getDisplayName(l).replaceFirstChar { it.titlecase(l) } }
 }
 
 /**
@@ -47,5 +48,25 @@ val LocalFormatting = staticCompositionLocalOf { Formatting(Locale.getDefault())
 @ReadOnlyComposable
 fun uiLocale(): Locale = LocalConfiguration.current.locales[0]
 
-fun formattingLocale(ui: Locale, region: String): Locale =
-    if (region.isBlank()) ui else runCatching { Locale.Builder().setLocale(ui).setRegion(region).build() }.getOrDefault(ui)
+fun formattingLocale(ui: Locale, region: String): Locale = runCatching {
+    Locale.Builder().setLocale(ui).apply {
+        if (region.isNotBlank()) setRegion(region)
+        // Marathi would get its own digits, but amounts are typed, read by the chat and shown by banks as 0-9.
+        if (ui.language == "mr") setUnicodeLocaleKeyword("nu", "latn")
+    }.build()
+}.getOrDefault(ui)
+
+/**
+ * This context in the app's chosen language. Before Android 13 only activities get it by themselves; widgets,
+ * notifications and workers need it from here, also when no activity has run yet.
+ */
+fun android.content.Context.inAppLanguage(): android.content.Context = androidx.core.content.ContextCompat.getContextForLanguage(this).withLatinDigits()
+
+/** Numbers look the same in every language: a phone set to Marathi would otherwise write counts as \u0967\u0968\u0969. */
+fun android.content.Context.withLatinDigits(): android.content.Context {
+    val l = resources.configuration.locales[0] ?: return this
+    if (l.language != "mr" || l.getUnicodeLocaleType("nu") == "latn") return this
+    // Only the language is set, everything else (size, night, font) keeps following the phone.
+    val only = android.content.res.Configuration().apply { fontScale = 0f; setLocale(Locale.Builder().setLocale(l).setUnicodeLocaleKeyword("nu", "latn").build()) }
+    return createConfigurationContext(only)
+}

@@ -15,7 +15,9 @@ class MoneyFormatter(private val locale: Locale, private val hidden: Boolean = f
     /** "Hide amounts" is on: texts that hold figures of their own mustn't be shown either. */
     val hidesAmounts: Boolean get() = hidden
 
-    private val uLocale = ULocale.forLocale(locale)
+    private val spokenLocale = ULocale.forLocale(locale)
+    /** Marathi with the digits 0-9 has no lakh grouping in ICU ("1,234,567"); Hindi writes amounts the same way and has it. */
+    private val uLocale = if (locale.language == "mr") ULocale("hi", locale.country) else spokenLocale
 
     fun format(money: Money, signed: Boolean = false): String {
         if (hidden) return MASK
@@ -69,7 +71,7 @@ class MoneyFormatter(private val locale: Locale, private val hidden: Boolean = f
      * data without them for en-IN (it says "5.6M"), so those use K / L / Cr here on every version.
      */
     private fun compactNumber(value: java.math.BigDecimal, maxFractionDigits: Int): String {
-        if (locale.language == "en" && locale.country in LAKH_CRORE_REGIONS) {
+        if (locale.language in LAKH_CRORE_LANGUAGES && locale.country in LAKH_CRORE_REGIONS) {
             val abs = value.abs()
             val (divisor, unit) = when {
                 abs >= CRORE -> CRORE to "Cr"
@@ -91,7 +93,7 @@ class MoneyFormatter(private val locale: Locale, private val hidden: Boolean = f
 
     /** Words for screen readers, e.g. "250.00 Indian rupees". */
     fun formatSpoken(money: Money): String = if (hidden) MASK else
-        MeasureFormat.getInstance(uLocale, MeasureFormat.FormatWidth.WIDE)
+        MeasureFormat.getInstance(spokenLocale, MeasureFormat.FormatWidth.WIDE)
             .format(CurrencyAmount(money.toMajor(), IcuCurrency.getInstance(money.currency.code)))
 
     /** The decimal separator users of this locale expect ("." or ","). */
@@ -103,7 +105,9 @@ class MoneyFormatter(private val locale: Locale, private val hidden: Boolean = f
         const val MASK = "•••"
         private val LAKH = java.math.BigDecimal(100_000)
         private val CRORE = java.math.BigDecimal(10_000_000)
-        /** Regions whose English uses lakh and crore. */
+        /** "14.4 \u0939\u091C\u093C\u093E\u0930" is too wide for a day in the calendar; K, L and Cr are what payment apps show in Hindi and Marathi too. */
+        private val LAKH_CRORE_LANGUAGES = setOf("en", "hi", "mr")
+        /** Regions that count in lakh and crore. */
         private val LAKH_CRORE_REGIONS = setOf("IN", "PK", "BD", "NP", "LK")
     }
 

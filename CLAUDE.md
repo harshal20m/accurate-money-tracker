@@ -60,7 +60,11 @@ The product spec is `theorder.md` and the approved Phase 0 plan is `PLAN.md`. Wo
 - **Icons**: category and account icons are emoji strings, so there's no icon library. Navigation icons come from material-icons-core plus two vector drawables.
 - **Strings**: all user-facing strings go in `res/values/strings.xml`. `generateLocaleConfig` is on.
   - Per-app language goes through `AppLanguage`, which wraps AppCompatDelegate and uses the `autoStoreLocales` service for API 29–32.
-  - Add a language by adding `values-xx` and its tag in `AppLanguage.supported`.
+  - Languages: English, Hindi, Marathi. Add one with `values-xx` and its tag in `AppLanguage.supported`; `docs/TRANSLATING.md` tells others how (linked in the language picker, `language_more`). `MissingTranslation` lint is off: missing texts show in English.
+  - A new text needs Hindi and Marathi (`LanguagesTest`), **except** what the app says in Tell AI (`chat_`, `fact_`, `tips_`, `make_`, `made_`, `ask_`, `freq_`): the user wants the AI left as it was, so its prompts, rules and replies stay in English. A model that knows the language answers in it by itself.
+  - Only words change, never numbers (user's wish): digits 0-9, lakh grouping and K/L/Cr in every language. Marathi needs help for that: `withLatinDigits`, `formattingLocale`, and `MoneyFormatter` uses Hindi's pattern.
+  - Outside activities take texts from `context.inAppLanguage()` (notifications, widgets, workers), or Android 10 to 12 use the phone's language.
+  - Button names quoted in a text must match the button in that language. Line breaks in strings.xml are `\n`; real ones become spaces.
 - **Architecture**: single activity (`AppCompatActivity`, needed for per-app locales on older APIs).
   - Each screen has a Hilt ViewModel that exposes a `StateFlow` UiState.
   - Navigation uses type-safe routes in `ui/navigation/Routes.kt`, where `id = 0` means "new".
@@ -111,7 +115,9 @@ The product spec is `theorder.md` and the approved Phase 0 plan is `PLAN.md`. Wo
 - **Split with friends** (`domain/Split.kt`, `ui/components/SplitSheet.kt`, `LendRepository.saveSplit`): the entry is only the user's share, each friend's share a LENT loan with `splitTxId` (a friend paid: one BORROWED loan for the user's share). The loans' opening payments use the entry's account, so its balance moves by the whole bill, or not at all. `TransactionRepository.delete`/`restore` take the shares along and the loan queries hide them meanwhile; a share with a repayment stays. `findSimilar` and the import dedupe compare the whole bill. Only for new expenses; editing changes the own share alone. Tell AI reads the people with `SplitReader` (rules, add a `SplitTest` case per wording). Tags: `chip_split`, `smart_split`, `split_sheet|name|add|known|payer|share|mine|result|done|none`, `loan_ask`.
 - Habits: evaluated on the fly from `StatRow`s (no cache). Only MANUAL habits store `habit_checkins`.
 - Widgets: `widget/Widgets.kt` (Glance). Data comes from `WidgetData.changes()` (Room invalidation + prefs flow), so an open Glance session refreshes itself; `WidgetWorker` (`WorkScheduler.refreshWidgets()`) covers closed sessions.
-- The 2x2 widget shows today in large, week and month below (a line each when it's 170 dp high) and a round add button. Below Android 12 corners come from tinted shapes (`rounded`). RemoteViews can't measure text, so `WidgetData.money(minor, widthDp, sp)` estimates and shortens. The picker's picture is `widget_today_preview.png`, cut from a screenshot: renew it when the design changes.
+- All three wear the app's look (`widget/WidgetLook.kt`): the design's wallpaper as a rounded picture with the `calm` veil, else the theme's colours. `App` refreshes them when the look or region changes, `Widgets.languageChanged` tells open ones about the language. Budget (3x2): month, bar, today and week from 168 dp height. Month (4x4): the app's calendar with `heatColors`, amounts where a cell has room.
+- Draw bars as boxes: `LinearProgressIndicator` ignores its colour below Android 12.
+- The 2x2 widget shows today in large, week and month below (a line each when it's 170 dp high) and a round add button. Below Android 12 corners come from tinted shapes (`rounded`). RemoteViews can't measure text, so `WidgetData.money(minor, widthDp, sp)` estimates and shortens. The picker's pictures are `widget_<today|budget|heatmap>_preview.png`, cut from screenshots: renew them when the design changes.
 - Security: `ui/AppLock.kt` (BiometricPrompt, `BIOMETRIC_WEAK or DEVICE_CREDENTIAL`; locks at process start and after 30 s in the background). Hide amounts is `MoneyFormatter(hidden = true)`; use `LocalFormatting.current.exact` for values the user types or edits.
 - Backup: `backup/` (`BackupCrypto` PBKDF2-SHA256 600k → AES-256-GCM with the header as AAD; `BackupArchive` zip of JSON table dumps + prefs; `BackupManager` create/inspect/restore in one transaction with a foreign-key check). Bump `BackupArchive.FORMAT` for format changes and add `BackupMigrations` steps when the DB version moves. Prefs in `UserPrefsRepository.NOT_BACKED_UP` stay on the device.
 - Test tags: `more_projects|lending|habits`, `project_name`, `save_project`, `chip_project`, `pick_project`, `loan_add`, `loan_person`, `loan_amount`, `save_loan`, `settle_up`, `habit_name`, `save_habit`, `habit_card`, `habit_done`, `setting_app_lock`, `backup_create`, `backup_restore`.
@@ -288,7 +294,6 @@ The product spec is `theorder.md` and the approved Phase 0 plan is `PLAN.md`. Wo
 - Phase 4: backups have no attachments yet (the app stores none). Restore is offered in Settings only, not during onboarding.
 - Phase 4: Android Auto Backup excludes all app data from cloud backup and allows device-to-device transfer only.
 - Phase 4: the habit nudge is one inexact evening (~20:00) notification for habits still at risk.
-- Phase 4: widget previews use the app icon (no preview layouts yet).
 - Phase 5: DB v2 adds `detected_transactions` (`MIGRATION_1_2`); backups need no step (older archives just have no rows).
 - Phase 5: only parsed fields and a SHA-256 of the normalized text are stored, never the message.
 - Phase 5: the date is the time the message arrived, not a date parsed from the text.

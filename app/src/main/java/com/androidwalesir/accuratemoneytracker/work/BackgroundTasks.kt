@@ -1,5 +1,6 @@
 package com.androidwalesir.accuratemoneytracker.work
 
+import com.androidwalesir.accuratemoneytracker.ui.inAppLanguage
 import com.androidwalesir.accuratemoneytracker.domain.LoanReminders
 import com.androidwalesir.accuratemoneytracker.domain.Notices
 import android.content.Context
@@ -51,11 +52,7 @@ class BackgroundTasks @Inject constructor(
     private val clock: Clock,
 ) {
     /** A context in the app's chosen language (AppCompat per-app locales don't reach workers on API 29–32). */
-    private fun localized(): Context {
-        val chosen = AppCompatDelegate.getApplicationLocales()[0] ?: return app
-        val config = Configuration(app.resources.configuration).apply { setLocale(chosen) }
-        return app.createConfigurationContext(config)
-    }
+    private fun localized(): Context = app.inAppLanguage()
 
     private fun formatter(ctx: Context, p: UserPrefs) =
         MoneyFormatter(formattingLocale(ctx.resources.configuration.locales[0] ?: Locale.getDefault(), p.region))

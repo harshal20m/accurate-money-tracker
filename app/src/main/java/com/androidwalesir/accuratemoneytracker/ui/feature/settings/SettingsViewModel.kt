@@ -37,6 +37,7 @@ class SettingsViewModel @Inject constructor(
     fun setFxOnline(on: Boolean) = launch { prefs.setFxOnline(on) }
     fun refreshFx() = scheduler.refreshFxNow()
 
+    fun setLanguage(tag: String) { com.androidwalesir.accuratemoneytracker.ui.AppLanguage.set(tag); com.androidwalesir.accuratemoneytracker.widget.Widgets.languageChanged.tryEmit(Unit); scheduler.refreshWidgets() }
     fun setRegion(r: String) = launch { prefs.setRegion(r) }
     fun setBaseCurrency(c: CurrencyCode) = launch { prefs.setBaseCurrency(c) }
     fun setMonthStartDay(d: Int) = launch { prefs.setMonthStartDay(d); prefs.markSetupDone(SetupItem.PERIODS) }

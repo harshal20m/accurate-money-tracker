@@ -1,5 +1,6 @@
 package com.androidwalesir.accuratemoneytracker
 
+import com.androidwalesir.accuratemoneytracker.ui.withLatinDigits
 import com.androidwalesir.accuratemoneytracker.data.prefs.AppDesign
 import androidx.core.view.WindowCompat
 import com.androidwalesir.accuratemoneytracker.ui.theme.isAppInDarkTheme
@@ -48,6 +49,8 @@ class MainActivity : AppCompatActivity() {
 
     /** The latest shortcut/notification intent to act on; [LaunchEvent.seq] makes repeats distinct. */
     private val launchEvents = MutableStateFlow<LaunchEvent?>(null)
+
+    override fun attachBaseContext(newBase: android.content.Context) = super.attachBaseContext(newBase.withLatinDigits())
 
     override fun onCreate(savedInstanceState: Bundle?) {
         installSplashScreen().setKeepOnScreenCondition { viewModel.state.value is AppUiState.Loading }

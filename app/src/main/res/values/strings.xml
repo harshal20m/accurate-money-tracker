@@ -35,6 +35,9 @@
     <string name="picker_region_title">Choose region</string>
     <string name="picker_language_title">Choose language</string>
     <string name="picker_suggested">Suggested</string>
+    <string name="picker_language_more">Add or request your language</string>
+    <string name="picker_language_more_hint">Opens on GitHub</string>
+    <string name="translate_url" translatable="false">https://github.com/harshal20m/accurate-money-tracker/blob/master/docs/TRANSLATING.md</string>
     <string name="language_system">System default</string>
 
     <!-- Fields & errors -->
@@ -856,21 +859,7 @@
         <item>I\'m Penny 🐷 Not a person, but good with your money. Tell me what you spent, or ask me about it.</item>
     </string-array>
     <string-array name="chat_help">
-        <item>You can write:
-• coffee 120, uber 240 yesterday
-• how much on food this week?
-• show last 5 expenses
-• change coffee to 150
-• delete the last expense
-
-Or let me set things up:
-• lent 500 to Raj till Friday
-• Raj paid me back
-• food budget 5000
-• Netflix 199 every month
-• new habit: no Swiggy
-• create category Pets
-• remind me daily at 9 pm</item>
+        <item>You can write:\n• coffee 120, uber 240 yesterday\n• how much on food this week?\n• show last 5 expenses\n• change coffee to 150\n• delete the last expense\n\nOr let me set things up:\n• lent 500 to Raj till Friday\n• Raj paid me back\n• food budget 5000\n• Netflix 199 every month\n• new habit: no Swiggy\n• create category Pets\n• remind me daily at 9 pm</item>
     </string-array>
     <string-array name="chat_joke">
         <item>Why did the wallet go to the gym? It wanted to stop being so flat 😄</item>

@@ -22,6 +22,9 @@ stop_emulator
 `python tools/sample/many-entries.py` makes a database with 5000 more entries. Test tags are listed in `CLAUDE.md`.
 
 What cost time before:
+- Start the emulator as its own background task: a script with a time limit takes it down when it ends.
+- `api37` has no root, so `load_sample` and `set_pref` fail there: write the files with `run-as` (test app only). Its launcher adds a widget with a tap on it and then "Add".
+- `cmd locale set-app-locales <package> --user 0 --locales mr` changes the language like the phone's own settings (Android 13 and up).
 - The keyboard autocorrects typed text ("lent" became "let"): `keyboard off` first, `keyboard on` before instrumented tests.
 - The sample data is an old database version on purpose, so every start also tests the migrations. Its dates are around 20 December 2026: set the emulator's date near that, or this month looks empty.
 - Toasts go after 4 to 6 seconds, and reading the screen waits until it is still: tap Undo by coordinates.

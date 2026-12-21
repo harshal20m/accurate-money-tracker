@@ -38,12 +38,9 @@ fun AppTheme(
     val colors = Designs.colors(design)
     val base: ColorScheme = when {
         colors != null -> remember(design) { colors.scheme() }
-        dynamicColor && Build.VERSION.SDK_INT >= Build.VERSION_CODES.S ->
-            if (dark) dynamicDarkColorScheme(context) else dynamicLightColorScheme(context)
-        dark -> DarkFallback
-        else -> LightFallback
+        else -> plainScheme(context, dark, dynamicColor, mode == ThemeMode.AMOLED)
     }
-    val scheme = if (mode == ThemeMode.AMOLED && colors == null) base.amoled() else base
+    val scheme = base
     MaterialExpressiveTheme(
         colorScheme = scheme,
         motionScheme = MotionScheme.expressive(),
@@ -51,6 +48,19 @@ fun AppTheme(
         shapes = AppShapes,
     ) { // Text on a colour Material doesn't know (a design's solid sheet) would be black otherwise.
         CompositionLocalProvider(LocalDesign provides colors, LocalContentColor provides scheme.onSurface, content = content) }
+}
+
+/** The colours without a design. */
+fun plainScheme(context: android.content.Context, dark: Boolean, dynamicColor: Boolean, amoled: Boolean): ColorScheme = when {
+    dynamicColor && Build.VERSION.SDK_INT >= Build.VERSION_CODES.S -> if (dark) dynamicDarkColorScheme(context) else dynamicLightColorScheme(context)
+    dark -> DarkFallback
+    else -> LightFallback
+}.let { if (amoled) it.amoled() else it }
+
+/** A day's background and text colour for each [com.androidwalesir.accuratemoneytracker.domain.CalendarMath.heatLevel] (0 to 4). */
+fun heatColors(scheme: ColorScheme, design: DesignColors?): List<Pair<Color, Color>> = (0..4).map { level ->
+    if (design != null) when (level) { 0 -> design.cell; 1 -> design.heat1; 2, 3 -> design.heat2; else -> design.heat3 } to if (level == 4) design.onHeat3 else if (level == 3) scheme.onPrimaryContainer else scheme.onSurface
+    else (if (level == 0) scheme.surfaceContainerLow else androidx.compose.ui.graphics.lerp(scheme.surfaceContainerHigh, scheme.primaryContainer, level / 4f)) to if (level >= 3) scheme.onPrimaryContainer else scheme.onSurface
 }
 
 private fun ColorScheme.amoled() = copy(

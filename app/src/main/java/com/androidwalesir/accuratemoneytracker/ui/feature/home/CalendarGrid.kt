@@ -1,5 +1,6 @@
 package com.androidwalesir.accuratemoneytracker.ui.feature.home
 
+import com.androidwalesir.accuratemoneytracker.ui.theme.heatColors
 import com.androidwalesir.accuratemoneytracker.ui.theme.LocalDesign
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -19,7 +20,6 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
@@ -124,12 +124,7 @@ private fun DayCell(
     val expense = total?.expenseMinor ?: 0
     val level = CalendarMath.heatLevel(expense, max)
     val design = LocalDesign.current
-    val bg = when {
-        design != null -> when (level) { 0 -> design.cell; 1 -> design.heat1; 2, 3 -> design.heat2; else -> design.heat3 }
-        level == 0 -> scheme.surfaceContainerLow
-        else -> lerp(scheme.surfaceContainerHigh, scheme.primaryContainer, level / 4f)
-    }
-    val textColor = if (design != null && level >= 4) design.onHeat3 else if (level >= 3) scheme.onPrimaryContainer else scheme.onSurface
+    val (bg, textColor) = heatColors(scheme, design)[level]
     val shape = RoundedCornerShape(12.dp)
     val dateText = DateTimeFormatter.ofLocalizedDate(FormatStyle.FULL).withLocale(f.locale).format(date)
     val spoken = buildString {

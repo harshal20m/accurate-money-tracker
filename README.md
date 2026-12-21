@@ -15,6 +15,12 @@ A calendar-first expense tracker for Android with an AI assistant that runs **on
 <td align="center"><img src="docs/screenshots/accounts.png" width="200" alt="Net worth with bank, cash and credit card"><br><b>All accounts together</b></td>
 <td align="center"><img src="docs/screenshots/dark.png" width="200" alt="The calendar in the dark theme"><br><b>Light and dark</b></td>
 </tr>
+<tr>
+<td align="center"><img src="docs/screenshots/design-aurora.png" width="200" alt="The calendar on northern lights over a forest"><br><b>Aurora</b></td>
+<td align="center"><img src="docs/screenshots/design-city.png" width="200" alt="The calendar on a city skyline at dusk"><br><b>City lights</b></td>
+<td align="center"><img src="docs/screenshots/design-blockprint.png" width="200" alt="The calendar on Indian hand-block flowers"><br><b>Block print</b></td>
+<td align="center"><img src="docs/screenshots/design-waves.png" width="200" alt="The calendar on Japanese waves with a red sun"><br><b>Great waves</b></td>
+</tr>
 </table>
 
 <sub>The entries in the pictures are made up.</sub>
@@ -25,6 +31,8 @@ A calendar-first expense tracker for Android with an AI assistant that runs **on
 - **Split bills with friends:** "dinner 1200 split with Raj and Amit". Only your share counts as spending, and you see who owes you
 - **Reminders behind a bell:** money to get back, bills to pay and budgets running low, each cleared with one tap
 - **Clear data:** delete old months, weeks or days for good, with your balances and open loans kept right
+- **Eight designs:** a wallpaper with matching colours for the whole app, and three home screen widgets that wear it too
+- **English, हिन्दी and मराठी.** [Add or ask for your language](docs/TRANSLATING.md)
 - **Import** of bank statements (CSV, Excel, PDF)
 - **Chat history** you can search, and a choice of who answers: a model on the phone, your own online key, or simple rules
 - **Private:** your data stays on the phone, with app lock and encrypted backups. See [PRIVACY.md](PRIVACY.md)

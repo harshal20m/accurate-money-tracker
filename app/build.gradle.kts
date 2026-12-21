@@ -101,6 +101,10 @@ android {
     androidResources {
         generateLocaleConfig = true
     }
+    lint {
+        // A translation may be incomplete: what it lacks is shown in English (docs/TRANSLATING.md, LanguagesTest).
+        disable += "MissingTranslation"
+    }
     testOptions {
         unitTests.isIncludeAndroidResources = true
         execution = "ANDROIDX_TEST_ORCHESTRATOR"
