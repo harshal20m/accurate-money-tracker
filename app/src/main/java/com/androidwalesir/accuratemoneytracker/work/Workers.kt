@@ -75,12 +75,13 @@ class FxRatesWorker @AssistedInject constructor(
     @Assisted context: Context,
     @Assisted params: WorkerParameters,
     private val fx: FxRepository,
+    private val filler: com.androidwalesir.accuratemoneytracker.data.repo.FxFiller,
 ) : CoroutineWorker(context, params) {
     override suspend fun doWork(): Result = try {
-        fx.refresh(); Result.success()
+        fx.refresh(); filler.fill(); Result.success()
     } catch (e: IOException) {
         android.util.Log.w("FxRatesWorker", "Reference rate refresh failed", e)
-        if (runAttemptCount < 3) Result.retry() else Result.failure()
+        if (runAttemptCount < 6) Result.retry() else Result.failure()
     }
 }
 
@@ -157,6 +158,15 @@ class WorkScheduler @Inject constructor(@ApplicationContext private val context:
             PeriodicWorkRequestBuilder<UpdateWorker>(1, TimeUnit.DAYS).setInitialDelay(1, TimeUnit.DAYS).setConstraints(network).build(),
         )
         if (stale) wm.enqueueUniqueWork("updates-now", ExistingWorkPolicy.KEEP, OneTimeWorkRequestBuilder<UpdateWorker>().setConstraints(network).build())
+    }
+
+    /** Entries wait for a rate and there was no internet. */
+    fun convertWhenOnline() {
+        val network = Constraints.Builder().setRequiredNetworkType(NetworkType.CONNECTED).build()
+        wm.enqueueUniqueWork(
+            "fx-now", ExistingWorkPolicy.KEEP,
+            OneTimeWorkRequestBuilder<FxRatesWorker>().setConstraints(network).setBackoffCriteria(BackoffPolicy.EXPONENTIAL, 1, TimeUnit.MINUTES).build(),
+        )
     }
 
     fun setFxEnabled(on: Boolean) {

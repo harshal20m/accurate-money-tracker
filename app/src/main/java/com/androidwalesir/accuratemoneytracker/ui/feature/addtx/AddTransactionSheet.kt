@@ -470,10 +470,7 @@ private fun MoreFields(vm: AddTxViewModel, form: AddTxForm, refs: AddTxRefs, cur
                 supportingText = {
                     val suggested = refs.fx?.rate(currency, base)
                     if (suggested != null && form.rateText.isBlank()) {
-                        val plain = suggested.setScale(4, java.math.RoundingMode.HALF_EVEN).stripTrailingZeros().toPlainString()
-                        TextButton(onClick = { vm.update { it.copy(rateText = plain) } }) {
-                            Text(stringResource(R.string.tx_rate_use_reference, plain, refs.fx.date.toString()))
-                        }
+                        Text(stringResource(R.string.tx_rate_auto, suggested.setScale(4, java.math.RoundingMode.HALF_EVEN).stripTrailingZeros().toPlainString()))
                     } else Text(stringResource(R.string.tx_rate_hint))
                 },
                 keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),

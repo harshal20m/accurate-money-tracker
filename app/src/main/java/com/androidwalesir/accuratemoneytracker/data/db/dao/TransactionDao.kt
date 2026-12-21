@@ -54,6 +54,14 @@ data class RuleDay(val id: Long, val day: Int)
 
 @Dao
 interface TransactionDao {
+    /** Income and expenses in another currency that have no value in the base currency yet. */
+    @Query("SELECT * FROM transactions WHERE isDeleted = 0 AND type != 'TRANSFER' AND baseAmountMinor IS NULL AND currency != :base")
+    fun observeUnconverted(base: String): Flow<List<TransactionEntity>>
+
+    /** Only if the entry is still as it was read, and never over a rate the user typed. */
+    @Query("UPDATE transactions SET fxRate = :rate, baseAmountMinor = :baseMinor WHERE id = :id AND baseAmountMinor IS NULL AND amountMinor = :amount AND currency = :currency AND localDate = :day")
+    suspend fun setConverted(id: Long, amount: Long, currency: String, day: Int, rate: String, baseMinor: Long)
+
 
     @Query(
         """

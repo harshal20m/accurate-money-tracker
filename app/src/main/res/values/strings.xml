@@ -394,10 +394,11 @@
     <string name="unit_years">years</string>
     <string name="field_account">Account</string>
     <string name="field_category">Category</string>
-    <string name="tx_rate_use_reference">Use reference rate %1$s (ECB, %2$s)</string>
+    <string name="cal_convert">Convert with official rates</string>
+    <string name="tx_rate_auto">Leave empty: the official rate of that day is used (now %1$s)</string>
     <string name="settings_section_rates">Exchange rates</string>
     <string name="settings_fx_online">Online reference rates</string>
-    <string name="settings_fx_online_hint">Shows your whole money in one currency under Accounts, and suggests a rate when you add an entry in another currency. Official ECB rates, once a day. None of your data is sent.</string>
+    <string name="settings_fx_online_hint">Converts entries in other currencies with the official rate of their day, so they count in the calendar, budgets and reports, and shows your whole money in one currency under Accounts. None of your data is sent.</string>
     <string name="settings_fx_updated">Latest rates (tap to refresh)</string>
     <string name="accounts_converted_total">≈ %1$s in total at reference rates (%2$s)</string>
     <string name="settings_fx_loading">Downloading…</string>

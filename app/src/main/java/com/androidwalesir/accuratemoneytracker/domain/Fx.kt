@@ -47,6 +47,18 @@ data class FxRates(val base: String, val date: LocalDate, val rates: Map<String,
             FxRates("EUR", LocalDate.parse(o.getValue("date").jsonPrimitive.content), rates).takeIf { o["base"]?.jsonPrimitive?.content == "EUR" && rates.isNotEmpty() }
         }.getOrNull()
 
+        /** Frankfurter's address for the days [from] to [to]. */
+        fun historyUrl(from: LocalDate, to: LocalDate) = "https://api.frankfurter.dev/v1/$from..$to"
+
+        /** Parses its answer: {"base":"EUR","rates":{"2026-12-17":{"INR":98.8},"2026-12-18":{...}}}. */
+        fun parseHistory(json: String): List<FxRates>? = runCatching {
+            val o = Json.parseToJsonElement(json).jsonObject
+            require(o["base"]?.jsonPrimitive?.content == "EUR")
+            o.getValue("rates").jsonObject.map { (day, r) ->
+                FxRates("EUR", LocalDate.parse(day), r.jsonObject.mapValues { BigDecimal(it.value.jsonPrimitive.content) }.filterValues { it.signum() > 0 })
+            }.sortedBy { it.date }
+        }.getOrNull()
+
         /** Parses the ECB daily reference-rate XML. Returns null when it doesn't look like that file. */
         fun parseEcb(xml: String): FxRates? {
             val date = timeRe.find(xml)?.groupValues?.get(1)?.let(LocalDate::parse) ?: return null

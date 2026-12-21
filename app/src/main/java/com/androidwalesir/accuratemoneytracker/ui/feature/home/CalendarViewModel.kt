@@ -34,6 +34,8 @@ data class CalendarSettings(
     val firstDayOfWeek: DayOfWeek = DayOfWeek.MONDAY,
     val baseCurrency: CurrencyCode? = null,
     val weekMode: Boolean = false,
+    /** Entries in other currencies are converted by themselves. */
+    val converts: Boolean = false,
 )
 
 /** Totals for a range, keyed by day, plus the range sums (base currency). */
@@ -64,8 +66,11 @@ class CalendarViewModel @Inject constructor(
             firstDayOfWeek = p.firstDayOfWeek ?: RegionDefaults.firstDayOfWeekFor(p.region.ifEmpty { "US" }),
             baseCurrency = p.baseCurrency,
             weekMode = w,
+            converts = p.fxOnlineEnabled,
         )
     }.stateIn(viewModelScope, SharingStarted.Eagerly, CalendarSettings())
+
+    fun convertCurrencies() = viewModelScope.launch { prefs.setFxOnline(true) }
 
     fun toggleWeekMode() = weekMode.update { !it }
 

@@ -1,5 +1,8 @@
 package com.androidwalesir.accuratemoneytracker
 
+import kotlinx.coroutines.flow.flowOf
+import kotlinx.coroutines.flow.flatMapLatest
+import kotlinx.coroutines.flow.filter
 import com.androidwalesir.accuratemoneytracker.ui.inAppLanguage
 import kotlinx.coroutines.flow.drop
 import kotlinx.coroutines.flow.first
@@ -19,6 +22,7 @@ import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
 import javax.inject.Inject
 
+@OptIn(kotlinx.coroutines.ExperimentalCoroutinesApi::class)
 @HiltAndroidApp
 class App : Application(), Configuration.Provider {
     @Inject lateinit var workerFactory: HiltWorkerFactory
@@ -26,6 +30,8 @@ class App : Application(), Configuration.Provider {
     @Inject lateinit var prefs: UserPrefsRepository
 
     @Inject lateinit var reminders: DailyReminderScheduler
+    @Inject lateinit var filler: com.androidwalesir.accuratemoneytracker.data.repo.FxFiller
+    @Inject lateinit var transactions: com.androidwalesir.accuratemoneytracker.data.db.dao.TransactionDao
 
     private val appScope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
 
@@ -48,6 +54,15 @@ class App : Application(), Configuration.Provider {
                 val age = System.currentTimeMillis() - prefs.prefs.first().updates.checkedAt
                 scheduler.setUpdateChecks(on, stale = age !in 0..UPDATE_CHECK_AGE_MS)
             }
+        }
+        // Entries in another currency get their value as soon as they appear, wherever they come from.
+        appScope.launch {
+            prefs.prefs.map { p -> p.baseCurrency?.code?.takeIf { p.fxOnlineEnabled } }.distinctUntilChanged()
+                .flatMapLatest { base -> if (base == null) flowOf(emptyList()) else transactions.observeUnconverted(base).map { l -> l.map { it.id } } }
+                .distinctUntilChanged().filter { it.isNotEmpty() }
+                .collect {
+                    try { if (filler.fill() > 0) scheduler.checkBudgetsSoon() } catch (_: java.io.IOException) { scheduler.convertWhenOnline() }
+                }
         }
         // The widgets wear the app's look and follow its region.
         appScope.launch {

@@ -287,7 +287,7 @@ The product spec is `theorder.md` and the approved Phase 0 plan is `PLAN.md`. Wo
 - Phase 3: a recurring rule never back-fills: saving schedules from the first occurrence on or after today. Monthly/yearly rules on the 29th–31st clamp to month end.
 - Phase 3: rollover carries exactly one period (leftover or overspend), never accumulates.
 - Phase 3: a budget alert fires once per threshold per period, and only the highest new threshold (crossing 50% and 80% at once sends 80%).
-- Phase 3: reference rates are display/suggestion only. They never write `baseAmountMinor`; auto-created foreign recurring entries stay unconverted.
+- Phase 3: reference rates are display/suggestion only. They never write `baseAmountMinor`; auto-created foreign recurring entries stay unconverted. **Replaced on 2026-12-21** (user's wish): while exchange rates are on, `FxFiller` writes `fxRate` and `baseAmountMinor` for every entry in another currency that has none, with the rate of the entry's own day (`FxRepository.history`). `App` watches `observeUnconverted`, so it covers all sources; offline, `convertWhenOnline` does it later. A typed rate is never changed. Off: the calendar's note offers it (`convert_all`).
 - Phase 3: recurring rules require a category, because `TransactionBuilder` rejects uncategorized income/expense.
 - Phase 3: ranges over 62 days are charted by month; the 6-month trend uses budget months (`monthStartDay`).
 - Phase 3: ECB's CDN (myracloud) answered the emulators with a 503 "Security Check" page, while desktop clients got 200. Rates fail soft (retry with backoff, "Not downloaded yet"). Verify on a real device before relying on it.

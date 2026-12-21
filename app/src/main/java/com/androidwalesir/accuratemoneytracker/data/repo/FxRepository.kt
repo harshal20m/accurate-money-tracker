@@ -1,5 +1,6 @@
 package com.androidwalesir.accuratemoneytracker.data.repo
 
+import java.time.LocalDate
 import com.androidwalesir.accuratemoneytracker.core.time.DayKey
 import com.androidwalesir.accuratemoneytracker.data.db.dao.RateDao
 import com.androidwalesir.accuratemoneytracker.data.db.entity.ExchangeRateEntity
@@ -39,9 +40,9 @@ class FxRepository @Inject constructor(
     /** Downloads and caches the newest ECB rates. Throws IOException when neither source has them. */
     suspend fun refresh(): FxRates = withContext(Dispatchers.IO) {
         val rates = try {
-            FxRates.parseFrankfurter(get(FxRates.FRANKFURTER_URL)) ?: throw IOException("Unexpected answer")
+            FxRates.parseFrankfurter(fetch(FxRates.FRANKFURTER_URL)) ?: throw IOException("Unexpected answer")
         } catch (e: IOException) {
-            val direct = runCatching { FxRates.parseEcb(get(FxRates.ECB_URL)) }.getOrNull()
+            val direct = runCatching { FxRates.parseEcb(fetch(FxRates.ECB_URL)) }.getOrNull()
             direct ?: throw e
         }
         val day = DayKey.of(rates.date)
@@ -49,6 +50,17 @@ class FxRepository @Inject constructor(
         dao.prune(ECB_BASE, DayKey.of(rates.date.minusDays(30)))
         rates
     }
+
+    /**
+     * The rates of past days, oldest first, starting with the last working day before [from]. Whole days for all
+     * currencies: the service doesn't learn which one is meant.
+     */
+    suspend fun history(from: LocalDate, to: LocalDate): List<FxRates> = withContext(Dispatchers.IO) {
+        FxRates.parseHistory(fetch(FxRates.historyUrl(from.minusDays(7), to))) ?: throw IOException("Unexpected answer")
+    }
+
+    /** Replaced in tests. */
+    internal var fetch: (String) -> String = ::get
 
     private fun get(url: String): String {
         val conn = (URL(url).openConnection() as HttpURLConnection).apply { connectTimeout = 15_000; readTimeout = 15_000 }

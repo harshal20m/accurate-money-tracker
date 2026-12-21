@@ -365,10 +365,11 @@
     <string name="unit_years">वर्षे</string>
     <string name="field_account">खाते</string>
     <string name="field_category">कॅटेगरी</string>
-    <string name="tx_rate_use_reference">संदर्भ दर %1$s वापरा (ECB, %2$s)</string>
+    <string name="cal_convert">अधिकृत दरांनी रूपांतर करा</string>
+    <string name="tx_rate_auto">रिकामे ठेवा: त्या दिवसाचा अधिकृत दर वापरला जाईल (आत्ता %1$s)</string>
     <string name="settings_section_rates">विनिमय दर</string>
     <string name="settings_fx_online">ऑनलाइन संदर्भ दर</string>
-    <string name="settings_fx_online_hint">खात्यांमध्ये तुमचे सर्व पैसे एकाच चलनात दाखवते, आणि इतर चलनातील नोंद जोडताना दर सुचवते. ECB चे अधिकृत दर, दिवसातून एकदा. तुमचा कोणताही डेटा पाठवला जात नाही.</string>
+    <string name="settings_fx_online_hint">इतर चलनातील नोंदी त्या दिवसाच्या अधिकृत दराने रूपांतरित करते, म्हणजे त्या कॅलेंडर, बजेट आणि रिपोर्टमध्ये मोजल्या जातात, आणि खात्यांमध्ये तुमचे सर्व पैसे एकाच चलनात दाखवते. तुमचा कोणताही डेटा पाठवला जात नाही.</string>
     <string name="settings_fx_updated">ताजे दर (पुन्हा आणण्यासाठी टॅप करा)</string>
     <string name="accounts_converted_total">संदर्भ दरांनुसार एकूण ≈ %1$s (%2$s)</string>
     <string name="settings_fx_loading">डाउनलोड होत आहे…</string>

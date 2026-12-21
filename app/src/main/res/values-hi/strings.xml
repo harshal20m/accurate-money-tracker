@@ -365,10 +365,11 @@
     <string name="unit_years">साल</string>
     <string name="field_account">खाता</string>
     <string name="field_category">कैटेगरी</string>
-    <string name="tx_rate_use_reference">संदर्भ दर %1$s लगाएँ (ECB, %2$s)</string>
+    <string name="cal_convert">आधिकारिक दरों से बदलें</string>
+    <string name="tx_rate_auto">खाली छोड़ें: उस दिन की आधिकारिक दर लगेगी (अभी %1$s)</string>
     <string name="settings_section_rates">विनिमय दरें</string>
     <string name="settings_fx_online">ऑनलाइन संदर्भ दरें</string>
-    <string name="settings_fx_online_hint">खातों में आपका सारा पैसा एक ही मुद्रा में दिखाता है, और दूसरी मुद्रा की एंट्री जोड़ते समय दर सुझाता है। ECB की आधिकारिक दरें, दिन में एक बार। आपका कोई डेटा नहीं भेजा जाता।</string>
+    <string name="settings_fx_online_hint">दूसरी मुद्रा की एंट्री को उस दिन की आधिकारिक दर से बदलता है, ताकि वे कैलेंडर, बजट और रिपोर्ट में गिनी जाएँ, और खातों में आपका सारा पैसा एक ही मुद्रा में दिखाता है। आपका कोई डेटा नहीं भेजा जाता।</string>
     <string name="settings_fx_updated">ताज़ा दरें (दोबारा लाने के लिए टैप करें)</string>
     <string name="accounts_converted_total">संदर्भ दरों से कुल ≈ %1$s (%2$s)</string>
     <string name="settings_fx_loading">डाउनलोड हो रहा है…</string>

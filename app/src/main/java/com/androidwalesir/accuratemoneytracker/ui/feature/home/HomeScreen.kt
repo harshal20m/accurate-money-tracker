@@ -288,7 +288,7 @@ fun HomeScreen(
                 val budget by vm.budget.collectAsStateWithLifecycle()
                 val today = LocalDate.now()
                 val showsToday = !today.isBefore(headerFrom) && !today.isAfter(headerTo)
-                settings.baseCurrency?.let { Box(Modifier.tourTarget(TourTarget.TOTALS)) { SummaryHeader(header, it, budget?.takeIf { showsToday }) { kind -> totalsSheet = kind } } }
+                settings.baseCurrency?.let { Box(Modifier.tourTarget(TourTarget.TOTALS)) { SummaryHeader(header, it, budget?.takeIf { showsToday }, onConvert = if (settings.converts) null else ({ vm.convertCurrencies() })) { kind -> totalsSheet = kind } } }
                 CalendarModeRow(settings.weekMode, onCurrent, onSwitch = ::switchMode, onToday = ::goToToday)
                 WeekdayHeader(settings.firstDayOfWeek)
 
@@ -428,7 +428,7 @@ private fun SwipePill() {
 }
 
 @Composable
-private fun SummaryHeader(t: RangeTotals, base: CurrencyCode, budget: BudgetStatus?, onOpen: (TotalKind) -> Unit) {
+private fun SummaryHeader(t: RangeTotals, base: CurrencyCode, budget: BudgetStatus?, onConvert: (() -> Unit)?, onOpen: (TotalKind) -> Unit) {
     Surface(shape = RoundedCornerShape(28.dp), color = MaterialTheme.colorScheme.surfaceContainerLow, border = LocalDesign.current?.let { BorderStroke(1.dp, it.line) }, modifier = Modifier.fillMaxWidth()) {
         Column(Modifier.padding(bottom = 12.dp)) {
             if (budget != null) BudgetRing(budget, base)
@@ -447,6 +447,9 @@ private fun SummaryHeader(t: RangeTotals, base: CurrencyCode, budget: BudgetStat
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                     modifier = Modifier.padding(start = 16.dp, end = 16.dp, top = 8.dp),
                 )
+                onConvert?.let {
+                    androidx.compose.material3.TextButton(onClick = it, modifier = Modifier.padding(start = 4.dp).testTag("convert_all")) { Text("💱  " + stringResource(R.string.cal_convert)) }
+                }
             }
         }
     }
