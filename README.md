@@ -32,6 +32,7 @@ A calendar-first expense tracker for Android with an AI assistant that runs **on
 - **Reminders behind a bell:** money to get back, bills to pay and budgets running low, each cleared with one tap
 - **Clear data:** delete old months, weeks or days for good, with your balances and open loans kept right
 - **Eight designs:** a wallpaper with matching colours for the whole app, and three home screen widgets that wear it too
+- **Several currencies:** entries are converted with the official rate of their day, if you turn exchange rates on
 - **English, हिन्दी and मराठी.** [Add or ask for your language](docs/TRANSLATING.md)
 - **Import** of bank statements (CSV, Excel, PDF)
 - **Chat history** you can search, and a choice of who answers: a model on the phone, your own online key, or simple rules
