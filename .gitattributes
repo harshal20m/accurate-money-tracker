@@ -1,0 +1,4 @@
+# Bash needs Unix line endings, also on Windows.
+*.sh text eol=lf
+*.db binary
+*.bin binary
