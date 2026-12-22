@@ -33,8 +33,8 @@ export const Backdrop: React.FC<{ from: string; to: string; glow?: string; glow2
 };
 
 /** A phone with a real screen of the app. Height 1300 by default; [tilt] turns it in 3D. */
-export const Phone: React.FC<{ src: string; height?: number; style?: React.CSSProperties; rotateY?: number; rotateX?: number; rotateZ?: number; children?: React.ReactNode }> = ({
-  src, height = 1300, style, rotateY = 0, rotateX = 0, rotateZ = 0, children,
+export const Phone: React.FC<{ src: string; height?: number; style?: React.CSSProperties; rotateY?: number; rotateX?: number; rotateZ?: number; zoom?: number; focus?: string; children?: React.ReactNode }> = ({
+  src, height = 1300, style, rotateY = 0, rotateX = 0, rotateZ = 0, zoom = 1, focus = '50% 50%', children,
 }) => {
   const width = (height * 1080) / 2400;
   const frame = 16;
@@ -45,7 +45,8 @@ export const Phone: React.FC<{ src: string; height?: number; style?: React.CSSPr
         boxShadow: '0 60px 120px rgba(0,0,0,0.45), 0 0 0 2px rgba(255,255,255,0.08) inset',
       }} />
       <div style={{ position: 'absolute', left: frame, top: frame, width, height, borderRadius: 64, overflow: 'hidden', background: '#000' }}>
-        <Img src={src} style={{ width: '100%', height: '100%', objectFit: 'cover' }} />
+        {/* [zoom] enlarges the screen around [focus], to show one part of it up close. */}
+        <Img src={src} style={{ width: '100%', height: '100%', objectFit: 'cover', transform: `scale(${zoom})`, transformOrigin: focus }} />
         {children}
         <div style={{ position: 'absolute', top: 22, left: '50%', width: 26, height: 26, marginLeft: -13, borderRadius: 13, background: '#050505' }} />
         <div style={{ position: 'absolute', inset: 0, background: 'linear-gradient(115deg, rgba(255,255,255,0.10), rgba(255,255,255,0) 35%)' }} />

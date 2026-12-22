@@ -78,8 +78,8 @@ const Tell: React.FC = () => {
         ✨ {typed}<span style={{ opacity: frame % 16 < 8 ? 1 : 0 }}>|</span>
       </div>
       <div style={{ position: 'absolute', left: 540 - 300, top: 640 + (1 - tilt) * 400, opacity: tilt }}>
-        <Phone src={screen('tell_ask')} height={1270} rotateY={-10 + 6 * Math.sin(frame / 30)} rotateX={4}>
-          <Img src={screen('tell_entries')} style={{ position: 'absolute', inset: 0, width: '100%', height: '100%', objectFit: 'cover', opacity: show }} />
+        <Phone src={screen('tell_entries')} height={1270} rotateY={-10 + 6 * Math.sin(frame / 30)} rotateX={4} zoom={1.35 - 0.35 * show} focus="50% 30%">
+          <div style={{ position: 'absolute', inset: 0, background: '#0B1E2D', opacity: 0.8 * (1 - show) }} />
         </Phone>
       </div>
       <Pill text="3 entries ✓" delay={78} style={{ left: 600, top: 760 }} bg="#B9A6FF" color="#1A1240" />
@@ -98,7 +98,7 @@ const Ask: React.FC = () => {
       <Headline words={['Ask', 'your', 'money', 'anything']} accent={[2]} top={150} size={104} />
       <Pill text="“Where did my money go?”" delay={6} style={{ left: 110, top: 430 }} bg="#fff" color="#0B2B33" />
       <div style={{ position: 'absolute', left: 540 - 300, top: 600, transform: `scale(${0.85 + 0.15 * s})`, opacity: s }}>
-        <Phone src={screen('tell_ask')} height={1270} rotateY={8 - 6 * Math.sin(frame / 30)} rotateX={4}>
+        <Phone src={screen('tell_ask')} height={1270} rotateY={8 - 6 * Math.sin(frame / 30)} rotateX={4} zoom={2.1} focus="50% 49%">
           <Img src={screen('charts')} style={{ position: 'absolute', inset: 0, width: '100%', height: '100%', objectFit: 'cover', opacity: swap }} />
         </Phone>
       </div>
@@ -166,12 +166,12 @@ const Languages: React.FC = () => {
   const frame = useCurrentFrame();
   const words = ['Hello', 'नमस्ते', 'नमस्कार'];
   const which = Math.min(2, Math.floor(frame / 20));
-  const p = ease(frame % 20, 0, 8);
+  const p = useSpring(which * 20, 12, 180);
   const s = useSpring(0, 14, 100);
   return (
     <AbsoluteFill>
       <Backdrop from="#0F2C2A" to="#2D1B0E" glow="#FFB259" />
-      <div style={{ position: 'absolute', top: 170, left: 0, right: 0, textAlign: 'center', fontFamily: FONT, fontWeight: 800, fontSize: 150, color: '#fff', opacity: p, transform: `translateY(${(1 - p) * 40}px)` }}>
+      <div style={{ position: 'absolute', top: 170, left: 0, right: 0, textAlign: 'center', fontFamily: FONT, fontWeight: 800, fontSize: 150, color: '#fff', transform: `scale(${0.8 + 0.2 * Math.min(1, p)})` }}>
         {words[which]}
       </div>
       <Sub text="English · हिन्दी · मराठी" top={420} size={56} color={MINT} delay={4} />
