@@ -34,6 +34,7 @@ def deepen(path, factor):
 # Each line starts at its time, or just after the line before it ends: never two at once.
 # The real times go back into lines.json, so the scenes (and the music) follow the voice.
 GAP, TAIL = 0.25, 1.8
+lines = cfg['lines']
 voiced, t = [], 0.0
 for i, line in enumerate(lines):
     p = samples / f'line{i:02d}.wav'
