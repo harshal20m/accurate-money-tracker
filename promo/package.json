@@ -1,0 +1,17 @@
+{
+  "name": "amt-promo",
+  "private": true,
+  "description": "The 30-second ad for Accurate Money Tracker. Made in a cloud session, not on the owner's laptop: npm ci, then npm run render.",
+  "scripts": {
+    "render": "remotion render src/index.ts Ad out/ad.mp4 --codec h264 --crf 18 --audio-codec aac",
+    "stills": "node stills.mjs"
+  },
+  "dependencies": {
+    "remotion": "4.0.551",
+    "@remotion/cli": "4.0.551",
+    "@remotion/google-fonts": "4.0.551",
+    "react": "19.2.0",
+    "react-dom": "19.2.0"
+  },
+  "devDependencies": { "typescript": "5.9.3", "@types/react": "19.2.2" }
+}

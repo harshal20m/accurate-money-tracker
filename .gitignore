@@ -27,3 +27,7 @@ signing.properties
 /app/github/
 # Signed releases and AI models kept on this PC (tools/build-release.sh).
 /release/
+
+# The video ad: its tools and pictures stay on this PC
+promo/node_modules/
+promo/out/
