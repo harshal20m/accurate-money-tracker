@@ -13,7 +13,15 @@ RATE = 44100
 LENGTH = 37.0
 T = [l['at'] for l in json.load(open(sys.argv[2], encoding='utf-8'))['lines']] if len(sys.argv) > 2 else None
 if T: LENGTH = json.load(open(sys.argv[2], encoding='utf-8'))['seconds']
-LOGO, CAL, DARK, LIGHT, END = (T[1] - 0.2, T[2] - 0.2, T[5] - 0.1, T[6] - 0.1, T[9] - 0.2) if T else (6.2, 8.4, 17.2, 21.0, 32.6)
+# Which lines the music turns at: the ad's by default, or a "music" map in the json (an index past the end = none).
+M = (json.load(open(sys.argv[2], encoding='utf-8')).get('music') if T else None) or {'logo': 1, 'cal': 2, 'dark': 5, 'light': 6, 'end': 9}
+at = lambda k, d: (T[M[k]] - d) if T and M[k] < len(T) else None
+if T:
+    END = at('end', 0.2)
+    LOGO, CAL = at('logo', 0.2) or 0.0, at('cal', 0.2)
+    DARK, LIGHT = at('dark', 0.1) or END, at('light', 0.1) or END
+else:
+    LOGO, CAL, DARK, LIGHT, END = 6.2, 8.4, 17.2, 21.0, 32.6
 BEAT = 60 / 96
 N = int(RATE * LENGTH)
 L = [0.0] * N

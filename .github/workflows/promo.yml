@@ -1,6 +1,6 @@
 # Renders the video ad on GitHub's servers (the owner's laptop must stay free of installs).
 # Runs when something in promo/ changes on this branch, or by hand. The result goes to the branch promo-render.
-name: Render the ad
+name: Render the videos
 on:
   push:
     branches: [promo]
@@ -15,7 +15,7 @@ concurrency:
 jobs:
   render:
     runs-on: ubuntu-latest
-    timeout-minutes: 60
+    timeout-minutes: 90
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -27,19 +27,21 @@ jobs:
       - name: Voice-over (Kokoro, open source)
         working-directory: promo
         run: |
+          # promo/render.txt names the video: Ad (src/lines.json) or Tour (src/tour.json).
+          V=$(tr -d ' \r\n' < render.txt); echo "V=$V" >> $GITHUB_ENV
+          if [ "$V" = Tour ]; then J=src/tour.json; S=_tour; else J=src/lines.json; S=; fi
           # Everything goes into voice-log.txt; without a voice the video still renders (silent), so the log gets published.
           {
             set -x
             sudo apt-get install -y -q espeak-ng
             pip install "torch==2.7.1" --index-url https://download.pytorch.org/whl/cpu
             pip install "kokoro==0.9.4" soundfile "transformers>=4.48,<5"
-            pip list 2>/dev/null | grep -iE "torch|kokoro|misaki|spacy|numpy|transformers"
-            python tts.py src/lines.json public/vo.wav out/voices
+            python tts.py $J public/vo$S.wav out/voices
           } > voice-log.txt 2>&1 || echo "VOICE FAILED" >> voice-log.txt
-          grep -v Warning voice-log.txt | tail -60
+          grep -v Warning voice-log.txt | tail -40
           mkdir -p out/voices
-          python music.py public/music.wav src/lines.json
-          test -s public/vo.wav || ffmpeg -v error -f lavfi -i anullsrc=r=24000:cl=mono -t 37 public/vo.wav
+          python music.py public/music$S.wav $J
+          test -s public/vo$S.wav || ffmpeg -v error -f lavfi -i anullsrc=r=24000:cl=mono -t 120 public/vo$S.wav
       - name: Install
         working-directory: promo
         run: npm install --no-audit --no-fund
@@ -48,20 +50,25 @@ jobs:
         run: npx tsc --noEmit -p . 2>&1 | tee out-types.txt || true
       - name: Render
         working-directory: promo
-        run: npm run render 2>&1 | tee render-log.txt
+        run: npx remotion render src/index.ts $V out/video.mp4 --codec h264 --crf 18 --audio-codec aac 2>&1 | tee render-log.txt
       - name: Pictures for review
         working-directory: promo
         run: |
           mkdir -p sheet
-          for f in 40 100 150 200 260 320 380 430 480 560 620 680 740 800 860 930; do
-            npx remotion still src/index.ts Ad "sheet/f$(printf %03d $f).png" --frame=$f --scale=0.25 2>&1 | tail -1
+          N=$(ffprobe -v error -count_packets -select_streams v:0 -show_entries stream=nb_read_packets -of csv=p=0 out/video.mp4)
+          for i in $(seq 0 15); do
+            f=$(( (N - 2) * i / 15 ))
+            npx remotion still src/index.ts $V "sheet/f$(printf %04d $f).png" --frame=$f --scale=0.25 2>&1 | tail -1
           done
           ffmpeg -v error -y -pattern_type glob -i 'sheet/f*.png' -vf tile=8x2:padding=6:color=white sheet.png
-          ffprobe -v error -show_entries format=duration,size -of compact out/ad.mp4 | tee probe.txt
+          ffprobe -v error -show_entries format=duration,size -of compact out/video.mp4 | tee probe.txt
       - name: Publish to promo-render
         working-directory: promo
         run: |
-          mkdir -p /tmp/r/voices && cp out/ad.mp4 sheet.png probe.txt render-log.txt out-types.txt voice-log.txt /tmp/r/ && for f in out/voices/voice_*.wav; do [ -e "$f" ] || continue; ffmpeg -v error -i "$f" -b:a 96k "/tmp/r/voices/$(basename "$f" .wav).mp3"; done
+          mkdir -p /tmp/r/voices
+          cp out/video.mp4 "/tmp/r/$(echo $V | tr A-Z a-z).mp4"
+          cp sheet.png probe.txt render-log.txt out-types.txt voice-log.txt /tmp/r/
+          for f in out/voices/voice_*.wav; do [ -e "$f" ] || continue; ffmpeg -v error -i "$f" -b:a 96k "/tmp/r/voices/$(basename "$f" .wav).mp3"; done
           cd /tmp/r && git init -q -b promo-render && git add -A
           git -c user.name=HarshalMali -c user.email=114692074+harshal20m@users.noreply.github.com commit -q -m "Rendered from ${GITHUB_SHA::7}"
           git push -q -f "https://x-access-token:${{ secrets.GITHUB_TOKEN }}@github.com/${GITHUB_REPOSITORY}.git" promo-render

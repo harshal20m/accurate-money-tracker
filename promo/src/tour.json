@@ -1,0 +1,25 @@
+{
+  "voice": "am_fenrir",
+  "speed": 1.05,
+  "deepen": 0.96,
+  "seconds": 90,
+  "music": { "logo": 0, "cal": 1, "dark": 99, "light": 99, "end": 15 },
+  "lines": [
+    { "at": 0.4, "speed": 1.0, "text": "A quick tour of Accurate Money Tracker.", "say": ["Here's a quick tour of Accurate Money Tracker."] },
+    { "at": 3, "text": "Your home is a calendar.", "say": ["Your home is a calendar.", "Every day shows what you spent, darker days cost more,", "and your budget sits right on top."] },
+    { "at": 9, "text": "Tap a day to see its entries.", "say": ["Tap a day to see each entry,", "and tap one to change it."] },
+    { "at": 13, "text": "Add one yourself.", "say": ["To add one yourself, tap Add,", "type the amount, pick a category, and save."] },
+    { "at": 18, "text": "Or just tell it.", "say": ["Faster: just tell it.", "Two fifty geyser repair, two hundred pani puri and sixty sandwich", "become three entries to check."] },
+    { "at": 25, "text": "Rather talk? Tap the mic.", "say": ["Rather talk?", "Tap the microphone and say it."] },
+    { "at": 28, "text": "Ask anything about your money.", "say": ["Ask where your money went, or if you can afford something.", "It answers from your own numbers."] },
+    { "at": 34, "text": "Budgets that warn you.", "say": ["Set a budget, and each bar shows what's left.", "It warns you before you overspend."] },
+    { "at": 39, "text": "See where it goes.", "say": ["Insights shows where it all goes, by category."] },
+    { "at": 43, "text": "Save up for something.", "say": ["Saving up for something?", "Make a goal, add money as you go,", "and see what it takes each month."] },
+    { "at": 49, "text": "Know who owes you.", "say": ["Lent money to a friend?", "Lending shows who owes you, and settles up in one tap."] },
+    { "at": 54, "text": "It sets things up too.", "say": ["Tell AI sets things up too: goals, budgets, bills and accounts.", "It always asks first, and you can undo anything."] },
+    { "at": 61, "text": "All your accounts.", "say": ["Accounts shows every balance, and your net worth."] },
+    { "at": 64, "text": "Make it yours.", "say": ["Make it yours, with eight designs, a dark mode,", "and English, Hindi or Marathi."] },
+    { "at": 70, "text": "Private by design.", "say": ["Everything stays on your phone.", "No account, no ads, no tracking."] },
+    { "at": 75, "speed": 0.95, "text": "Accurate Money Tracker. Every rupee, in its place.", "say": ["Accurate Money Tracker.", "Every rupee, in its place."] }
+  ]
+}
