@@ -22,12 +22,27 @@ def speak(text, voice, speed):
     return np.concatenate([np.asarray(a) for _, _, a in pipe(text, voice=voice, speed=speed)])
 
 
+def phrase_pause(p):
+    """A breath after a phrase: longer after '...' or a question, short after a comma."""
+    return 0.5 if p.endswith('...') else 0.42 if p.endswith('?') else 0.18 if p.endswith(',') else 0.34
+
+
+def say(line, voice, base):
+    """A line as a person reads it: phrase by phrase, each with its own breath after it."""
+    parts, sp = line.get('say', [line['text']]), base * line.get('speed', 1.0)
+    out = []
+    for k, p in enumerate(parts):
+        out.append(speak(p.replace('...', ','), voice, sp))
+        if k < len(parts) - 1: out.append(np.zeros(int(phrase_pause(p) * RATE), dtype=np.float32))
+    return np.concatenate(out)
+
+
 def deepen(path, factor):
     """Lower the pitch, keep the speed: play slower (lower), then speed up again without changing pitch."""
     tmp = path.with_suffix('.d.wav')
     subprocess.run(['ffmpeg', '-v', 'error', '-y', '-i', str(path), '-af',
                     f'asetrate={int(RATE * factor)},aresample={RATE},atempo={1 / factor:.4f},'
-                    'equalizer=f=120:t=q:w=1:g=3,equalizer=f=3500:t=q:w=1:g=2,acompressor=threshold=-18dB:ratio=3:attack=5:release=80', str(tmp)], check=True)
+                    'equalizer=f=110:t=q:w=1:g=2,equalizer=f=3200:t=q:w=1:g=1.5,acompressor=threshold=-20dB:ratio=2:attack=10:release=120,aecho=0.85:0.6:28|47:0.10|0.06', str(tmp)], check=True)
     tmp.replace(path)
 
 
@@ -38,13 +53,14 @@ lines = cfg['lines']
 voiced, t = [], 0.0
 for i, line in enumerate(lines):
     p = samples / f'line{i:02d}.wav'
-    sf.write(p, speak(line['text'], cfg['voice'], cfg['speed']), RATE)
+    sf.write(p, say(line, cfg['voice'], cfg['speed']), RATE)
     deepen(p, cfg['deepen'])
     a, _ = sf.read(p, dtype='float32')
     at = round(max(line['at'], t + GAP), 2)
     print(f"{line['at']:5.1f}s -> {at:5.2f}s  +{len(a) / RATE:4.2f}s  {line['text']}")
     line['at'] = at
     t = at + len(a) / RATE
+    line['end'] = round(t, 2)
     voiced.append((at, a))
 cfg['seconds'] = round(max(cfg['seconds'], t + TAIL), 2)
 print('length', cfg['seconds'], 's')
@@ -58,8 +74,8 @@ total /= max(1e-6, float(np.abs(total).max())) / 0.9
 sf.write(out, total, RATE)
 print('wrote', out)
 
-# The same opening in other deep voices, to choose from.
-for v in ('am_onyx', 'am_fenrir', 'am_michael', 'bm_george', 'bm_lewis'):
-    p = samples / f'voice_{v}.wav'
-    sf.write(p, speak(lines[0]['text'] + ' ' + lines[2]['text'], v, cfg['speed']), RATE)
-    deepen(p, cfg['deepen'])
+# The opening in a few takes of the chosen voice, to compare.
+for name, voice, deep in (('fenrir', 'am_fenrir', cfg['deepen']), ('fenrir_natural', 'am_fenrir', 1.0), ('fenrir_onyx', 'am_fenrir,am_onyx', cfg['deepen'])):
+    p = samples / f'voice_{name}.wav'
+    sf.write(p, np.concatenate([say(lines[0], voice, cfg['speed']), np.zeros(int(0.5 * RATE), dtype=np.float32), say(lines[2], voice, cfg['speed'])]), RATE)
+    if deep != 1.0: deepen(p, deep)

@@ -387,7 +387,7 @@ const End: React.FC<{ length: number }> = ({ length }) => {
 };
 scene(at(10) - 6, F(SECONDS), End);
 
-const speaking = (frame: number) => lines.lines.some((l) => frame >= F(l.at) - 6 && frame <= F(l.at) + F(l.text.split(' ').length * 0.42) + 6);
+const speaking = (frame: number) => lines.lines.some((l) => frame >= F(l.at) - 6 && frame <= ((l as { end?: number }).end !== undefined ? F((l as { end?: number }).end!) : F(l.at) + F(l.text.split(' ').length * 0.42)) + 6);
 
 export const Ad: React.FC = () => (
   <AbsoluteFill style={{ background: '#F4F6F9' }}>

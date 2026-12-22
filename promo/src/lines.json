@@ -1,19 +1,19 @@
 {
-  "voice": "am_onyx",
+  "voice": "am_fenrir",
   "speed": 1.0,
-  "deepen": 0.93,
+  "deepen": 0.96,
   "seconds": 37,
   "lines": [
-    { "at": 0.5, "text": "Money has always been tracked the same way." },
-    { "at": 3.5, "text": "Lists. Spreadsheets. Guesswork." },
-    { "at": 6.4, "text": "Meet Accurate Money Tracker." },
-    { "at": 8.6, "text": "A calendar that understands your money." },
-    { "at": 11.6, "text": "Just tell it what you spent." },
-    { "at": 15.1, "text": "Ask where it went." },
-    { "at": 17.3, "text": "Budgets that warn you, before it's too late." },
-    { "at": 21.1, "text": "Make it yours. Eight designs. Three languages." },
-    { "at": 25.1, "text": "Split the bill, and know who owes you." },
-    { "at": 28.5, "text": "The AI lives on your phone. Your data never leaves it." },
-    { "at": 32.8, "text": "Accurate Money Tracker. Every rupee, in its place." }
+    { "at": 0.5, "speed": 0.95, "text": "Money has always been tracked the same way.", "say": ["For years, money has been tracked...", "the same way."] },
+    { "at": 3.5, "speed": 0.9, "text": "Lists. Spreadsheets. Guesswork.", "say": ["Lists.", "Spreadsheets.", "Guesswork."] },
+    { "at": 6.4, "speed": 0.95, "text": "Meet Accurate Money Tracker.", "say": ["So, meet...", "Accurate Money Tracker."] },
+    { "at": 8.6, "speed": 1.02, "text": "A calendar that understands your money.", "say": ["A calendar that actually understands your money."] },
+    { "at": 11.6, "speed": 1.05, "text": "Just tell it what you spent.", "say": ["Just tell it what you spent.", "That's it."] },
+    { "at": 15.1, "speed": 1.02, "text": "Ask where it went.", "say": ["Wondering where it all went?", "Just ask."] },
+    { "at": 17.3, "speed": 0.95, "text": "Budgets that warn you, before it's too late.", "say": ["Budgets that warn you...", "before it's too late."] },
+    { "at": 21.1, "speed": 1.0, "text": "Make it yours. Eight designs. Three languages.", "say": ["Make it yours.", "Eight designs.", "Three languages."] },
+    { "at": 25.1, "speed": 1.03, "text": "Split the bill, and know who owes you.", "say": ["Split the bill,", "and always know who owes you."] },
+    { "at": 28.5, "speed": 0.97, "text": "The AI lives on your phone. Your data never leaves it.", "say": ["The AI lives right on your phone.", "Your data?", "Never leaves it."] },
+    { "at": 32.8, "speed": 0.9, "text": "Accurate Money Tracker. Every rupee, in its place.", "say": ["Accurate Money Tracker.", "Every rupee...", "in its place."] }
   ]
 }
