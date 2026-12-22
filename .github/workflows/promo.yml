@@ -27,10 +27,18 @@ jobs:
       - name: Voice-over (Kokoro, open source)
         working-directory: promo
         run: |
-          sudo apt-get install -y -q espeak-ng
-          pip install -q "torch==2.5.1" --index-url https://download.pytorch.org/whl/cpu
-          pip install -q "kokoro==0.9.4" soundfile "numpy<2.3"
-          python tts.py src/lines.json public/vo.wav out/voices 2>&1 | grep -v Warning | tee voice-log.txt; test "${PIPESTATUS[0]}" = 0
+          # Everything goes into voice-log.txt; without a voice the video still renders (silent), so the log gets published.
+          {
+            set -x
+            sudo apt-get install -y -q espeak-ng
+            pip install "torch==2.5.1" --index-url https://download.pytorch.org/whl/cpu
+            pip install "kokoro==0.9.4" soundfile
+            pip list 2>/dev/null | grep -iE "torch|kokoro|misaki|spacy|numpy|transformers"
+            python tts.py src/lines.json public/vo.wav out/voices
+          } > voice-log.txt 2>&1 || echo "VOICE FAILED" >> voice-log.txt
+          grep -v Warning voice-log.txt | tail -60
+          mkdir -p out/voices
+          test -s public/vo.wav || ffmpeg -v error -f lavfi -i anullsrc=r=24000:cl=mono -t 37 public/vo.wav
       - name: Install
         working-directory: promo
         run: npm install --no-audit --no-fund
@@ -52,7 +60,7 @@ jobs:
       - name: Publish to promo-render
         working-directory: promo
         run: |
-          mkdir -p /tmp/r/voices && cp out/ad.mp4 sheet.png probe.txt render-log.txt out-types.txt voice-log.txt /tmp/r/ && for f in out/voices/voice_*.wav; do ffmpeg -v error -i "$f" -b:a 96k "/tmp/r/voices/$(basename "$f" .wav).mp3"; done
+          mkdir -p /tmp/r/voices && cp out/ad.mp4 sheet.png probe.txt render-log.txt out-types.txt voice-log.txt /tmp/r/ && for f in out/voices/voice_*.wav; do [ -e "$f" ] || continue; ffmpeg -v error -i "$f" -b:a 96k "/tmp/r/voices/$(basename "$f" .wav).mp3"; done
           cd /tmp/r && git init -q -b promo-render && git add -A
           git -c user.name=HarshalMali -c user.email=114692074+harshal20m@users.noreply.github.com commit -q -m "Rendered from ${GITHUB_SHA::7}"
           git push -q -f "https://x-access-token:${{ secrets.GITHUB_TOKEN }}@github.com/${GITHUB_REPOSITORY}.git" promo-render
