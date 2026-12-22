@@ -380,8 +380,8 @@ const End: React.FC<{ length: number }> = ({ length }) => {
         <Img src={staticFile(`icons/${icon}.svg`)} style={{ width: 380, height: 380 }} />
       </div>
       <Words text="Accurate Money Tracker" at={6} accent={[0]} top={1020} size={84} weight={800} per={4} />
-      <Words text="Every rupee, in its place." at={F(1.6)} top={1180} size={52} weight={300} color={MUTED} />
-      <div style={{ position: 'absolute', left: 0, right: 0, top: 1520, textAlign: 'center', fontFamily: UI_FONT, fontSize: 34, color: INK, fontWeight: 700, letterSpacing: 1, opacity: ease(f, 70, 84) }}>FREE · GITHUB.COM/HARSHAL20M</div>
+      <Words text="Every rupee, in its place." at={F(1.6)} top={1250} size={52} weight={300} color={MUTED} />
+      <div style={{ position: 'absolute', left: 0, right: 0, top: 1560, textAlign: 'center', fontFamily: UI_FONT, fontSize: 34, color: INK, fontWeight: 700, letterSpacing: 1, opacity: ease(f, 70, 84) }}>FREE · GITHUB.COM/HARSHAL20M</div>
     </Shot>
   );
 };

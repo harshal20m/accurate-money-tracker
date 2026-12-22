@@ -31,8 +31,8 @@ jobs:
           {
             set -x
             sudo apt-get install -y -q espeak-ng
-            pip install "torch==2.5.1" --index-url https://download.pytorch.org/whl/cpu
-            pip install "kokoro==0.9.4" soundfile
+            pip install "torch==2.7.1" --index-url https://download.pytorch.org/whl/cpu
+            pip install "kokoro==0.9.4" soundfile "transformers>=4.48,<5"
             pip list 2>/dev/null | grep -iE "torch|kokoro|misaki|spacy|numpy|transformers"
             python tts.py src/lines.json public/vo.wav out/voices
           } > voice-log.txt 2>&1 || echo "VOICE FAILED" >> voice-log.txt
