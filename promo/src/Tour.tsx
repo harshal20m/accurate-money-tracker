@@ -34,16 +34,16 @@ const CHAPTERS: Record<number, Chapter> = {
     taps: [{ t: 0.28, src: 'light_add', x: 570, y: 930 }, { t: 0.55, src: 'light_add', x: 160, y: 1690 }, { t: 0.63, src: 'light_add', x: 414, y: 1690 }, { t: 0.71, src: 'light_add', x: 414, y: 1996 }, { t: 0.88, src: 'light_add', x: 540, y: 2158 }],
     notes: [{ t: 0.12, text: 'Pick a category', until: 0.4 }, { t: 0.5, text: 'Type the amount' }] },
   4: { title: 'Tell AI', sub: 'Say it in words', keys: [
-    { t: 0, src: 'entries', cx: 540, cy: 420, w: 1080 }, { t: 0.45, src: 'entries', cx: 540, cy: 900, w: 1080 }, { t: 0.85, src: 'entries', cx: 760, cy: 1000, w: 760 }],
+    { t: 0, src: 'entries', cx: 540, cy: 800, w: 1080 }, { t: 0.45, src: 'entries', cx: 540, cy: 1000, w: 1080 }, { t: 0.85, src: 'entries', cx: 760, cy: 1000, w: 760 }],
     taps: [{ t: 0.9, src: 'entries', x: 970, y: 1090 }], notes: [{ t: 0.5, text: '3 entries, ready to check' }] },
   5: { title: 'Or speak', sub: 'Tap the microphone', keys: [
-    { t: 0, src: 'ask', cx: 540, cy: 1880, w: 1080 }, { t: 0.45, src: 'ask', cx: 820, cy: 1830, w: 560 }],
+    { t: 0, src: 'ask', cx: 540, cy: 1700, w: 1080 }, { t: 0.45, src: 'ask', cx: 820, cy: 1830, w: 560 }],
     taps: [{ t: 0.55, src: 'ask', x: 930, y: 1828 }] },
   6: { title: 'Ask anything', sub: 'Answers from your own numbers', keys: [
-    { t: 0, src: 'ask', cx: 540, cy: 960, w: 1080 }, { t: 0.5, src: 'ask', cx: 540, cy: 1420, w: 1080 }],
+    { t: 0, src: 'ask', cx: 540, cy: 1340, w: 1080 }, { t: 0.5, src: 'ask', cx: 540, cy: 1430, w: 880 }],
     notes: [{ t: 0.55, text: 'Can I afford it?' }] },
   7: { title: 'Budgets', sub: 'A warning before you overspend', keys: [
-    { t: 0, src: 'budgets', cx: 540, cy: 700, w: 1080 }, { t: 0.5, src: 'budgets', cx: 540, cy: 1460, w: 1080 }],
+    { t: 0, src: 'budgets', cx: 540, cy: 900, w: 1080 }, { t: 0.5, src: 'budgets', cx: 540, cy: 1460, w: 1080 }],
     notes: [{ t: 0.58, text: 'Over budget' }] },
   8: { title: 'Insights', sub: 'Where it all goes', keys: [
     { t: 0, src: 'charts', cx: 540, cy: 1100, w: 1000 }, { t: 0.55, src: 'charts', cx: 540, cy: 1700, w: 1080 }] },
@@ -54,7 +54,7 @@ const CHAPTERS: Record<number, Chapter> = {
     { t: 0, src: 'lending', cx: 540, cy: 720, w: 1080 }, { t: 0.55, src: 'lending', cx: 720, cy: 760, w: 720 }],
     taps: [{ t: 0.62, src: 'lending', x: 812, y: 660 }], notes: [{ t: 0.66, text: 'Settle up in one tap' }] },
   11: { title: 'It sets things up', sub: 'Goals, budgets, bills, accounts', keys: [
-    { t: 0, src: 'tellsetup', cx: 540, cy: 960, w: 1080 }, { t: 0.55, src: 'tellsetup', cx: 540, cy: 1380, w: 1080 }],
+    { t: 0, src: 'tellsetup', cx: 540, cy: 1340, w: 1080 }, { t: 0.55, src: 'tellsetup', cx: 540, cy: 1250, w: 900 }],
     notes: [{ t: 0.6, text: 'Always asks first · Undo' }] },
   12: { title: 'Accounts', sub: 'Every balance, your net worth', keys: [
     { t: 0, src: 'accounts', cx: 540, cy: 520, w: 980 }, { t: 0.5, src: 'accounts', cx: 540, cy: 1300, w: 1080 }] },
