@@ -12,7 +12,7 @@ import com.androidwalesir.accuratemoneytracker.data.db.entity.*
  * [Migrations] and a MigrationTestHelper test. Never use fallbackToDestructiveMigration.
  */
 @Database(
-    version = 8,
+    version = 9,
     exportSchema = true,
     entities = [
         AccountEntity::class, CategoryEntity::class, ProjectEntity::class, RecurringRuleEntity::class,
@@ -22,6 +22,7 @@ import com.androidwalesir.accuratemoneytracker.data.db.entity.*
         DetectedTransactionEntity::class,
         ImportBatchEntity::class, ImportTemplateEntity::class,
         ChatEntity::class, ChatTurnEntity::class,
+        GoalEntity::class, GoalDepositEntity::class,
     ],
 )
 abstract class AppDatabase : RoomDatabase() {
@@ -41,6 +42,7 @@ abstract class AppDatabase : RoomDatabase() {
     abstract fun clearDao(): com.androidwalesir.accuratemoneytracker.data.db.dao.ClearDao
     abstract fun chatDao(): com.androidwalesir.accuratemoneytracker.data.db.dao.ChatDao
     abstract fun importDao(): com.androidwalesir.accuratemoneytracker.data.db.dao.ImportDao
+    abstract fun goalDao(): com.androidwalesir.accuratemoneytracker.data.db.dao.GoalDao
 
     companion object {
         const val NAME = "money.db"

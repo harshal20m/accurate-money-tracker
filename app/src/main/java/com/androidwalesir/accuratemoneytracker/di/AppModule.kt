@@ -38,6 +38,7 @@ object  AppModule {
     @Provides fun projectDao(db: AppDatabase) = db.projectDao()
     @Provides fun lendDao(db: AppDatabase) = db.lendDao()
     @Provides fun habitDao(db: AppDatabase) = db.habitDao()
+    @Provides fun goalDao(db: AppDatabase) = db.goalDao()
     @Provides fun detectionDao(db: AppDatabase) = db.detectionDao()
     @Provides fun chatDao(db: AppDatabase) = db.chatDao()
     @Provides fun importDao(db: AppDatabase) = db.importDao()

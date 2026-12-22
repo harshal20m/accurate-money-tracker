@@ -134,7 +134,7 @@ private data class TopLevel(
 private val projectRoutes = listOf(ProjectsRoute::class, ProjectDetailRoute::class, ProjectEditRoute::class)
 private val moreRoutes = listOf(
     CategoriesRoute::class, CategoryEditRoute::class, SettingsRoute::class, RecurringRoute::class, RecurringEditRoute::class,
-    LendingRoute::class, LoanEditRoute::class, LoanDetailRoute::class, HabitsRoute::class, HabitEditRoute::class,
+    LendingRoute::class, LoanEditRoute::class, LoanDetailRoute::class, HabitsRoute::class, HabitEditRoute::class, GoalsRoute::class,
     ReviewRoute::class, DetectionSettingsRoute::class, ImportRoute::class, AiSettingsRoute::class, AiPlaygroundRoute::class,
     AnimationSettingsRoute::class, DesignRoute::class, ReminderSettingsRoute::class, AboutRoute::class, ClearDataRoute::class,
 )
@@ -375,6 +375,7 @@ fun MainScaffold(prefs: UserPrefs, launch: LaunchEvent? = null) {
                             onProjects = { if (projectsTab) goTop(ProjectsRoute) else nav.navigate(ProjectsRoute) },
                             onLending = { nav.navigate(LendingRoute) },
                             onHabits = { nav.navigate(HabitsRoute) },
+                            onGoals = { nav.navigate(GoalsRoute) },
                             onReview = { nav.navigate(ReviewRoute) },
                             onImport = { nav.navigate(ImportRoute) },
                             reviewCount = reviewCount,
@@ -447,6 +448,7 @@ fun MainScaffold(prefs: UserPrefs, launch: LaunchEvent? = null) {
                         LoanEditScreen(onBack = { back() }, onSaved = { id -> back(); nav.navigate(LoanDetailRoute(id)) })
                     }
                     composable<LoanDetailRoute> { LoanDetailScreen(onBack = { back() }, onOpenTx = openTx) }
+                    composable<GoalsRoute> { com.androidwalesir.accuratemoneytracker.ui.feature.goals.GoalsScreen(onBack = { back() }) }
                     composable<HabitsRoute> {
                         HabitsScreen(onBack = { back() }, onEdit = { id -> requestNotifications(); nav.navigate(HabitEditRoute(id)) })
                     }

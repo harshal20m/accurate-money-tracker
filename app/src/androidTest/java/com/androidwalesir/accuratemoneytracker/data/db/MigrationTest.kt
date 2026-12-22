@@ -95,5 +95,20 @@ class MigrationTest {
         }
     }
 
+    /** v8 → v9: the goal tables arrive empty, the rest stays; deleting a goal takes its deposits along. */
+    @Test fun migrate8To9AddsGoals() {
+        helper.createDatabase(NAME, 8).use { db ->
+            db.execSQL("INSERT INTO people (id, name) VALUES (1, 'Raj')")
+        }
+        helper.runMigrationsAndValidate(NAME, 9, true, Migrations.MIGRATION_8_9).use { db ->
+            db.query("SELECT COUNT(*) FROM people").use { c -> check(c.moveToFirst() && c.getInt(0) == 1) }
+            db.execSQL("PRAGMA foreign_keys = ON")
+            db.execSQL("INSERT INTO goals (id, name, icon, color, targetMinor, currency, deadline, createdAt) VALUES (1, 'Phone', '📱', 0, 3000000, 'INR', NULL, 0)")
+            db.execSQL("INSERT INTO goal_deposits (goalId, amountMinor, localDate, createdAt) VALUES (1, 500000, 20261223, 0)")
+            db.execSQL("DELETE FROM goals")
+            db.query("SELECT COUNT(*) FROM goal_deposits").use { c -> check(c.moveToFirst() && c.getInt(0) == 0) }
+        }
+    }
+
     private companion object { const val NAME = "migration-test" }
 }
