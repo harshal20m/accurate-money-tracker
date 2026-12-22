@@ -98,7 +98,9 @@ const Ask: React.FC = () => {
       <Headline words={['Ask', 'your', 'money', 'anything']} accent={[2]} top={150} size={104} />
       <Pill text="“Where did my money go?”" delay={6} style={{ left: 110, top: 430 }} bg="#fff" color="#0B2B33" />
       <div style={{ position: 'absolute', left: 540 - 300, top: 600, transform: `scale(${0.85 + 0.15 * s})`, opacity: s }}>
-        <Phone src={screen('tell_ask')} height={1270} rotateY={8 - 6 * Math.sin(frame / 30)} rotateX={4} zoom={2.1} focus="50% 49%">
+        <Phone src={screen('tell_ask')} height={1270} rotateY={8 - 6 * Math.sin(frame / 30)} rotateX={4}>
+          {/* The emulator has no AI model, so the app shows a box about it at the top: faded out, the chat stays. */}
+          <div style={{ position: 'absolute', left: 0, right: 0, top: '7%', height: '41%', background: 'linear-gradient(#0E2433 80%, rgba(14,36,51,0))' }} />
           <Img src={screen('charts')} style={{ position: 'absolute', inset: 0, width: '100%', height: '100%', objectFit: 'cover', opacity: swap }} />
         </Phone>
       </div>
