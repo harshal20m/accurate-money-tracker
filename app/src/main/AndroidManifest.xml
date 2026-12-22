@@ -8,6 +8,11 @@
     <!-- Sets the optional daily reminder again after a restart. -->
     <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" />
 
+    <!-- Lets the app find the phone's speech typing for the microphone in Tell AI (Android 11+). -->
+    <queries>
+        <intent><action android:name="android.speech.action.RECOGNIZE_SPEECH" /></intent>
+    </queries>
+
     <application
         android:name=".App"
         android:allowBackup="true"

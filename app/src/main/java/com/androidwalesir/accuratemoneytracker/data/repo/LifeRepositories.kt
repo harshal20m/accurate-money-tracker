@@ -220,6 +220,7 @@ class HabitRepository @Inject constructor(
         return dao.upsert(habit).let { if (habit.id != 0L) habit.id else it }
     }
     suspend fun delete(id: Long) = dao.delete(id)
+    suspend fun active() = dao.active()
 
     /** Sets (or clears, with null) a manual check-in for the period starting on [periodStart]. */
     suspend fun checkIn(habitId: Long, periodStart: LocalDate, result: HabitResult?) {

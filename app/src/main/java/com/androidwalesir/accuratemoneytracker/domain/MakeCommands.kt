@@ -15,7 +15,9 @@ import java.time.temporal.TemporalAdjusters
  * [read] recognises clear wordings. For the rest a model says which [Kind] is meant, and [readAs] fills it in.
  */
 object MakeCommands {
-    enum class Kind { LEND, BORROW, SETTLE, BUDGET, REPEAT, HABIT, CATEGORY, PROJECT }
+    enum class Kind { LEND, BORROW, SETTLE, BUDGET, REPEAT, HABIT, CATEGORY, PROJECT, ACCOUNT, REMOVE }
+    /** What [Remove] takes away. */
+    enum class Thing { LOAN, HABIT, BUDGET }
     enum class Need { AMOUNT, PERSON, NAME }
 
     sealed interface Make
@@ -30,6 +32,10 @@ object MakeCommands {
     data class Habit(val name: String?, val rule: HabitRuleType, val amount: BigDecimal? = null, val topic: String? = null, val weekly: Boolean = false) : Make
     data class Category(val names: List<String>, val income: Boolean, val under: String? = null) : Make
     data class Project(val name: String?, val trip: Boolean, val budget: BigDecimal? = null) : Make
+    /** A new account; [amount] is what's in it now. */
+    data class Account(val name: String?, val amount: BigDecimal?, val type: com.androidwalesir.accuratemoneytracker.data.db.entity.AccountType) : Make
+    /** Taking a loan (by person), a habit (by name) or a budget (by category, null = the overall one) away. */
+    data class Remove(val thing: Thing, val name: String?, val weekly: Boolean = false) : Make
     /** More than one loan in a message: they are done one at a time, instead of guessing who gets what. */
     data object OneAtATime : Make
 
@@ -42,6 +48,8 @@ object MakeCommands {
         is Habit -> if (m.name == null) Need.NAME else if (m.rule == HabitRuleType.MAX_PER_PERIOD && m.amount == null) Need.AMOUNT else null
         is Category -> Need.NAME.takeIf { m.names.isEmpty() }
         is Project -> Need.NAME.takeIf { m.name == null }
+        is Account -> Need.NAME.takeIf { m.name == null }
+        is Remove -> when (m.thing) { Thing.LOAN -> Need.PERSON; Thing.HABIT -> Need.NAME; Thing.BUDGET -> null }.takeIf { m.name == null }
         OneAtATime -> null
     }
 
@@ -64,6 +72,7 @@ object MakeCommands {
                 when (m) {
                     is Loan -> m.copy(person = who, amount = m.amount ?: amount)
                     is Settle -> m.copy(person = who, amount = m.amount ?: amount)
+                    is Remove -> m.copy(name = who)
                     else -> null
                 }
             }
@@ -72,6 +81,8 @@ object MakeCommands {
                 is Category -> short?.let { m.copy(names = names(it)) }?.takeIf { it.names.isNotEmpty() }
                 is Repeat -> short?.let { title(thing(it)) }?.let { m.copy(name = it, amount = m.amount ?: amount) }
                 is Project -> short?.let { title(it.replace(NUMBER, " ")) }?.let { m.copy(name = it) }
+                is Account -> short?.let { title(it.replace(NUMBER, " ").replace(ACCOUNT_FRAME, " ")) }?.let { m.copy(name = it, amount = m.amount ?: amount) }
+                is Remove -> short?.let { title(it.replace(REMOVE_FRAME, " ")) }?.let { m.copy(name = it) }
                 else -> null
             }
             null -> null
@@ -99,6 +110,8 @@ object MakeCommands {
                 title(s.replace(PROJECT_FRAME, " ").replace(Regex("(?i)\\b(with|and|of|for|to)?\\s*(a )?budget\\b.*"), " ").replace(NUMBER, " ").replace(Regex("(?i)^\\s*(to|for|called|named|in)\\b"), " ")),
                 Regex("\\b(trips?|tour|vacation|holiday)\\b").containsMatchIn(t), amounts(t).singleOrNull(),
             )
+            Kind.ACCOUNT -> account(s, t)
+            Kind.REMOVE -> remove(s, t)
         }
     }
 
@@ -129,7 +142,9 @@ object MakeCommands {
     }
 
     private fun kind(t: String): Kind? = when {
+        REMOVE.containsMatchIn(t) -> Kind.REMOVE
         NOT_MAKE.containsMatchIn(t) -> null
+        ACCOUNT.containsMatchIn(t) -> Kind.ACCOUNT
         HABIT.containsMatchIn(t) -> Kind.HABIT
         CATEGORY.containsMatchIn(t) && t.none(Char::isDigit) -> Kind.CATEGORY
         PROJECT.containsMatchIn(t) -> Kind.PROJECT
@@ -140,6 +155,45 @@ object MakeCommands {
         LENT.containsMatchIn(t) -> Kind.LEND
         REPEAT.containsMatchIn(t) || OFTEN.containsMatchIn(t) && t.any(Char::isDigit) && !DONE.containsMatchIn(t) && !DAILY_REMINDER.containsMatchIn(t) -> Kind.REPEAT
         else -> null
+    }
+
+    // ---- accounts ----
+
+    private fun account(s: String, t: String): Account {
+        val type = when {
+            Regex("\\bcredit ?card\\b").containsMatchIn(t) -> com.androidwalesir.accuratemoneytracker.data.db.entity.AccountType.CREDIT_CARD
+            Regex("\\b(wallet|paytm|phonepe|gpay)\\b").containsMatchIn(t) -> com.androidwalesir.accuratemoneytracker.data.db.entity.AccountType.WALLET
+            Regex("\\b(cash|nakad|naqad)\\b").containsMatchIn(t) -> com.androidwalesir.accuratemoneytracker.data.db.entity.AccountType.CASH
+            else -> com.androidwalesir.accuratemoneytracker.data.db.entity.AccountType.BANK
+        }
+        // "add account HDFC", "add HDFC account", "new account called Savings"
+        val named = Regex("(?i)\\b(?:account|wallet)\\s+(?:called|named)?\\s*([\\p{L}][\\p{L}&' ]{1,30}?)(?=\\s+(?:with|having|balance|of|and|that)\\b|\\s*\\d|$)").find(s)?.groupValues?.get(1)
+        val before = s.substringBefore(Regex("(?i)\\b(?:account|wallet)\\b").find(s)?.value ?: "\u0000")
+        val name = title((named ?: before).replace(NUMBER, " ").replace(ACCOUNT_FRAME, " "))
+            ?: if (type == com.androidwalesir.accuratemoneytracker.data.db.entity.AccountType.CASH) "Cash" else null
+        val amount = Regex("(?i)\\b(?:with|having|balance(?:\\s+of)?|of|has)\\s+(.*)").find(t)?.let { amounts(it.groupValues[1]).firstOrNull() } ?: amounts(t).singleOrNull()
+        return Account(name, amount, type)
+    }
+
+    // ---- taking away ----
+
+    private fun remove(s: String, t: String): Remove {
+        val thing = when {
+            Regex("\\bhab+it+s?\\b|\\b(aadat|adat|challenge)\\b").containsMatchIn(t) -> Thing.HABIT
+            Regex("\\b(budgets?|limit)\\b").containsMatchIn(t) -> Thing.BUDGET
+            else -> Thing.LOAN
+        }
+        return when (thing) {
+            // "Amit's loan", "Raj wala udhaar", "the loan with Raj", "loan of Raj"
+            Thing.LOAN -> Remove(
+                thing,
+                Regex("(?i)\\b(\\p{L}{2,20})(?:'s|\\s+(?:wala|wali|wale|ka|ki|ke))\\s+(?:loans?|udhaa?r)").find(s)?.groupValues?.get(1)?.let(::person)
+                    ?: personIn(s.replace(REMOVE_WORDS, " "))
+                    ?: Regex("(?i)\\b(?:loans?|udhaa?r)\\s+(?:of\\s+)?(\\p{L}{2,20})").find(s.replace(REMOVE_WORDS, " "))?.groupValues?.get(1)?.let(::person),
+            )
+            Thing.HABIT -> Remove(thing, title(s.replace(REMOVE_FRAME, " ")))
+            Thing.BUDGET -> Remove(thing, word(t.replace(REMOVE_WORDS, " ").replace(BUDGET_WORDS, " ")), WEEKLY.containsMatchIn(t))
+        }
     }
 
     // ---- loans ----
@@ -284,6 +338,13 @@ object MakeCommands {
     /** Taking away or asking to see isn't setting something up. */
     private val NOT_MAKE = Regex("^(delete|remove|erase|cancel|undo|stop the|turn off|edit|change (?!.*\\bbudget\\b)|move)\\b")
 
+    /** "delete the loan with Raj", "remove my gym habit", "delete food budget", "Raj wala udhaar hatao". */
+    private val REMOVE = Regex("^(?:delete|remove|erase|cancel|drop|hata\\w*|mita\\w*)\\b.*\\b(?:loans?|udhaa?r|hab+it+s?|aadat|budgets?|limit)\\b|\\b(?:loans?|udhaa?r|hab+it+s?|aadat|budgets?)\\b.*\\b(?:delete|remove|hata\\w*|mita\\w*)(?: (?:karo|kar do|do|it))?$")
+    private val REMOVE_WORDS = Regex("(?i)\\b(?:delete|remove|erase|cancel|drop|hata\\w*|mita\\w*|karo|kar do|wala|wali|wale|the|my|this|that|loans?|udhaa?r)\\b")
+    private val REMOVE_FRAME = Regex("(?i)\\b(?:delete|remove|erase|cancel|drop|hata\\w*|mita\\w*|karo|kar do|do|wala|wali|the|my|this|that|habits?|aadat|adat|challenge|called|named|it)\\b")
+    /** "add account HDFC", "create a cash wallet", "new credit card account": no amount before the word account. */
+    private val ACCOUNT = Regex("^(?!.*\\b(?:expenses?|entry|entries|spent|paid|transfer|income|salary|to|from|in)\\b)(?:$MAKE\\s+(?:a |an |my |new |another )*(?:[\\p{L}&']+\\s+){0,3}(?:account|wallet)\\b|$MAKE\\s+(?:a |an |my |new )*(?:bank|savings|credit card)\\s+account\\b)")
+    private val ACCOUNT_FRAME = Regex("(?i)\\b(?:$MAKE|a|an|my|new|another|account|wallet|called|named|bank|with|balance|having|rs|rupees|inr)\\b")
     private val HABIT = Regex("\\bhab+it+s?\\b|\\b(challenge|aadat|adat)\\b|^$MAKE\\b.*\\bno[- ]spend\\b")
     private val HABIT_FRAME = Regex("(?i)^\\s*help me(?:\\s+to)?\\b|\\b(?:daily|every ?day)\\s*$|\\b(?:$MAKE\\s+)?(?:a\\s+|an\\s+|my\\s+|one\\s+|the\\s+)?(?:new\\s+|daily\\s+|weekly\\s+)?(?:hab+it+s?|challenge|aadat|adat)\\b(?:\\s+(?:of|to|for|called|named|that|like|where i))?|^\\s*$MAKE\\b(?:\\s+(?:a|an|my|new))*")
     private val HABIT_NOISE = Regex("\\b(no|not|avoid|stop|quit|without|don'?t|never|skip|spend\\w*|buy\\w*|order\\w*|eat\\w*|max(imum)?|limit|under|less|below|within|only|most|than|more|upto|every|each|per|day|days|daily|week|weekly|month|on|for|rs|rupees|this|money|anything|kharch\\w*|band|using|going|having)\\b")

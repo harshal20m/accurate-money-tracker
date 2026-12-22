@@ -1265,9 +1265,11 @@
         <item>The GitHub edition also looks on GitHub once a day for a new version, without sending anything about you. You can switch that off in About.</item>
         <item>With your own AI key, the text you write to Tell AI goes to the service you chose. Your figures go along only if you switch that on as well. Bank messages and the names of people you lent to are never sent.</item>
         <item>The downloaded AI works without internet. What you write to it stays on the phone.</item>
+        <item>The microphone in Tell AI uses your phone\'s own speech typing. The app gets only the words. On many phones Google\'s speech service hears your voice, under Google\'s terms, unless its offline language pack is installed.</item>
         <item>Your chats with the AI are kept on the phone so you can read them again. You can delete them or switch that off in Tell AI, under Your chats.</item>
         <item>If this edition can read bank messages, it does so only after you allow it, and only on the phone. A message\'s text is deleted a day after you have dealt with it.</item>
         <item>Backups are encrypted with your password. Nobody can open them without it, and it can\'t be recovered.</item>
+        <item>If the app crashes, a short report is saved on the phone: where in its code it broke, none of your entries. It is sent only if you choose to send it.</item>
         <item>To delete everything, remove the app or clear its data in Android\'s settings. Backups and copies of the AI you saved elsewhere stay until you delete them. If Android asks whether to keep the app\'s data, say no.</item>
     </string-array>
     <string-array name="licence_text">
@@ -1565,4 +1567,26 @@
     <string name="ai_summary_down">Spending is down %1$d%% on the previous period.</string>
     <string name="ai_summary_top">Most went to %1$s.</string>
     <string name="ai_summary_failed">The AI assistant couldn\'t write a summary; showing the standard one.</string>
+    <string name="crash_title">The app closed unexpectedly</string>
+    <string name="crash_text">A short report is saved on this phone. It only says where in the app\'s code it went wrong, none of your entries. Send it, so it can be fixed?</string>
+    <string name="crash_send">Send report</string>
+    <string name="crash_not_now">Not now</string>
+    <string name="crash_subject">Accurate Money Tracker crash report</string>
+    <string name="smart_voice">Speak instead of typing</string>
+    <string name="smart_voice_prompt">Say what you spent, like: chai 20, auto 80</string>
+    <string name="chat_open_loan">That loan is still open, so it moved real money. Settle it first, or delete it on its page under More → Lending.</string>
+    <string name="chat_no_habit">I couldn\'t find a habit by that name. Your habits are under More → Habits.</string>
+    <string name="chat_no_budget">There\'s no budget like that. Your budgets are under Insights → Budgets.</string>
+    <string name="make_account">Add the account %1$s?</string>
+    <string name="make_account_with">Add the account %1$s with %2$s in it?</string>
+    <string name="made_account">Added the account %1$s.</string>
+    <string name="make_remove_loans">Take the settled loans with %1$s off the list? What was paid stays paid.</string>
+    <string name="made_remove_loans">Took the loans with %1$s off the list.</string>
+    <string name="make_remove_habit">Remove the habit %1$s?</string>
+    <string name="made_remove_habit">Removed the habit %1$s.</string>
+    <string name="make_remove_budget">Remove the %1$s budget of %2$s?</string>
+    <string name="made_remove_budget">Removed the %1$s budget of %2$s.</string>
+    <string name="ask_account">What should the account be called?</string>
+    <string name="ask_remove_loan">The loan with whom?</string>
+    <string name="ask_remove_habit">Which habit?</string>
 </resources>

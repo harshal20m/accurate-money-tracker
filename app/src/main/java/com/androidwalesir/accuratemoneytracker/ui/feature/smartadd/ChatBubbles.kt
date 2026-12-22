@@ -173,6 +173,8 @@ private fun replyText(r: Reply, names: Map<Long, String>): String {
                 is MakeCommands.Habit -> if (r.need == MakeCommands.Need.AMOUNT) R.string.ask_how_much else R.string.ask_habit
                 is MakeCommands.Category -> R.string.ask_category
                 is MakeCommands.Project -> R.string.ask_project
+                is MakeCommands.Account -> R.string.ask_account
+                is MakeCommands.Remove -> if (m.thing == MakeCommands.Thing.LOAN) R.string.ask_remove_loan else R.string.ask_remove_habit
                 MakeCommands.OneAtATime -> R.string.chat_one_loan
             },
         )
@@ -200,6 +202,9 @@ private fun replyText(r: Reply, names: Map<Long, String>): String {
                 NoteKind.TOO_MUCH -> R.string.chat_too_much
                 NoteKind.NO_ACCOUNT -> R.string.chat_no_account
                 NoteKind.EXISTS -> R.string.chat_exists
+                NoteKind.OPEN_LOAN -> R.string.chat_open_loan
+                NoteKind.NO_HABIT -> R.string.chat_no_habit
+                NoteKind.NO_BUDGET -> R.string.chat_no_budget
             },
         )
         is Reply.Confirm -> changeText(r.change, names, done = false)
@@ -432,6 +437,20 @@ private fun changeText(c: PendingChange, names: Map<Long, String>, done: Boolean
             val p = c.project
             val what = "${p.icon} ${p.name}" + p.budgetMinor?.let { " (" + f.format(Money(it, CurrencyCode(p.budgetCurrency!!))) + ")" }.orEmpty()
             stringResource(if (done) R.string.made_project else R.string.make_project, what)
+        }
+        is NewThing.Account -> {
+            val a = c.account
+            val what = "${a.icon} ${a.name}"
+            if (done) stringResource(R.string.made_account, what)
+            else if (a.openingBalanceMinor != 0L) stringResource(R.string.make_account_with, what, f.format(Money(a.openingBalanceMinor, CurrencyCode(a.currency))))
+            else stringResource(R.string.make_account, what)
+        }
+        is NewThing.RemoveLoans -> stringResource(if (done) R.string.made_remove_loans else R.string.make_remove_loans, c.person)
+        is NewThing.RemoveHabit -> stringResource(if (done) R.string.made_remove_habit else R.string.make_remove_habit, c.habit.name)
+        is NewThing.RemoveBudget -> {
+            val what = (c.category?.let { label(it) } ?: stringResource(R.string.chat_budget_overall)) +
+                if (c.budget.period == com.androidwalesir.accuratemoneytracker.data.db.entity.BudgetPeriod.WEEKLY) " (" + stringResource(R.string.freq_week) + ")" else ""
+            stringResource(if (done) R.string.made_remove_budget else R.string.make_remove_budget, what, f.format(c.money))
         }
         is PendingChange.SetReminder -> when {
             !c.on -> stringResource(if (done) R.string.chat_remind_off_done else R.string.chat_remind_off_ask)

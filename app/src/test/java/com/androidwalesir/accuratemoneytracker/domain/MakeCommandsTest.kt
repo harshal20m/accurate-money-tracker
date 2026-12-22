@@ -1,6 +1,10 @@
 package com.androidwalesir.accuratemoneytracker.domain
 
+import com.androidwalesir.accuratemoneytracker.data.db.entity.AccountType
 import com.androidwalesir.accuratemoneytracker.data.db.entity.Frequency
+import com.androidwalesir.accuratemoneytracker.domain.MakeCommands.Account
+import com.androidwalesir.accuratemoneytracker.domain.MakeCommands.Remove
+import com.androidwalesir.accuratemoneytracker.domain.MakeCommands.Thing
 import com.androidwalesir.accuratemoneytracker.data.db.entity.HabitRuleType
 import com.androidwalesir.accuratemoneytracker.domain.MakeCommands.Budget
 import com.androidwalesir.accuratemoneytracker.domain.MakeCommands.Category
@@ -162,12 +166,36 @@ class MakeCommandsTest {
         "create a project" to Project(null, false),
     )
 
+    @Test fun accounts() = check(
+        "add account HDFC with 5000" to Account("HDFC", n("5000"), AccountType.BANK),
+        "add HDFC account" to Account("HDFC", null, AccountType.BANK),
+        "create a new account called Savings" to Account("Savings", null, AccountType.BANK),
+        "add a cash wallet" to Account("Cash", null, AccountType.WALLET),
+        "add cash account with 2000" to Account("Cash", n("2000"), AccountType.CASH),
+        "new credit card account ICICI" to Account("ICICI", null, AccountType.CREDIT_CARD),
+        "add a new bank account" to Account(null, null, AccountType.BANK),
+    )
+
+    @Test fun takingAway() = check(
+        "delete the loan with Raj" to Remove(Thing.LOAN, "Raj"),
+        "remove Amit's loan" to Remove(Thing.LOAN, "Amit"),
+        "Raj wala udhaar hatao" to Remove(Thing.LOAN, "Raj"),
+        "delete my gym habit" to Remove(Thing.HABIT, "Gym"),
+        "remove habit no swiggy" to Remove(Thing.HABIT, "No swiggy"),
+        "delete food budget" to Remove(Thing.BUDGET, "food"),
+        "remove the weekly shopping budget" to Remove(Thing.BUDGET, "shopping", weekly = true),
+        "delete budget" to Remove(Thing.BUDGET, null),
+        "delete loan" to Remove(Thing.LOAN, null),
+    )
+
     @Test fun otherMessagesAreLeftAlone() = check(
         "coffee 120" to null, "dinner 1200 split with Raj and Amit" to null, "who owes me money" to null, "who owes me?" to null,
         "how much did i lend to raj" to null, "gave 200 to the driver" to null, "delete the last one" to null, "paid rent 15000" to null,
         "paid monthly rent 15000" to null, "hello" to null, "bought a gift for my brother 500" to null, "show my loans" to null,
         "got salary 50000" to null, "paid 500 to Raj for lunch" to null, "spent 200 on daily needs" to null, "set reminder daily at 9" to null,
         "can i afford a 5000 phone" to null, "went on a trip 500" to null, "paid home loan emi 12000" to null,
+        "add expense 500 to hdfc account" to null, "add 500 to hdfc account" to null, "transfer 2000 from hdfc to cash" to null,
+        "delete the last coffee" to null, "show my habits" to null, "how much budget is left" to null,
     )
 
     @Test fun missingPartsAreFilledIn() {
@@ -183,6 +211,8 @@ class MakeCommandsTest {
         assertEquals(norm(Habit("No swiggy", HabitRuleType.NO_SPEND_CATEGORY, topic = "swiggy")), norm(ask("make a habit", "no swiggy")))
         assertEquals(norm(Category(listOf("Pets"), false)), norm(ask("create new category", "pets")))
         assertEquals(norm(Repeat("Netflix", n("199"), false, Frequency.MONTHLY, today)), norm(ask("make a recurring expense", "netflix 199")))
+        assertEquals(norm(Remove(Thing.LOAN, "Raj")), norm(ask("delete loan", "raj")))
+        assertEquals(norm(Account("Kotak", null, AccountType.BANK)), norm(ask("add a new bank account", "Kotak")))
         // Something else entirely.
         assertNull(ask("create a budget", "how are you"))
         assertNull(ask("add loan", "who owes me?"))

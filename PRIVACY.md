@@ -11,6 +11,11 @@ Everything you enter (entries, accounts, categories, budgets, loans, projects, h
 private storage on your phone. So are your conversations in Tell AI, so you can read them again; under *Your chats* there
 you can delete them or switch that off. They are part of your encrypted backups.
 
+If the app crashes, it saves a short report in its private storage: the app's version, the phone's model and Android
+version, and where in the app's code it broke. Error messages are left out, so none of your entries are in it. On the
+next start the app asks whether to send it; if you say yes, Android's share sheet opens and you choose how and to
+whom. Nothing is sent by itself.
+
 ## When the app goes online
 
 Only for features you use or turn on, and the check for new versions, which you can switch off:
@@ -21,6 +26,7 @@ Only for features you use or turn on, and the check for new versions, which you 
 | Check for a new version (GitHub edition only, once a day; switch it off in Settings → About) | GitHub | A normal request for the public release page, nothing about you |
 | Exchange rates (off by default) | [Frankfurter](https://frankfurter.dev), which passes on the European Central Bank's rates; the bank itself if that fails | A normal download request. For older entries in another currency also the span of days, never the currency or an amount |
 | Your own AI key (off by default) | The service you choose: OpenRouter, Google, OpenAI, Anthropic or your own server | What that job needs: the text you write, category and account names, descriptions and a few sample rows when importing a statement, or monthly totals for a summary. In Tell AI your figures go along only with a second switch, also off by default |
+| The microphone in Tell AI (only when you tap it) | Your phone's own speech typing; on many phones that is Google's speech service, unless its offline language pack is installed | Your voice, to turn it into words. The app itself gets only the words |
 | Google Drive backup (Play edition only, off by default) | Your own Google Drive | A backup encrypted with your password |
 
 As with every connection, these services see your IP address and handle the request under their own privacy terms.

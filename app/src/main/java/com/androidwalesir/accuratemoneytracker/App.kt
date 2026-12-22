@@ -39,6 +39,8 @@ class App : Application(), Configuration.Provider {
         get() = Configuration.Builder().setWorkerFactory(workerFactory).build()
 
     override fun onCreate() {
+        // First, so even a crash while the app starts leaves a report.
+        com.androidwalesir.accuratemoneytracker.core.crash.CrashReports.install(this)
         super.onCreate()
         Notifications.createChannels(inAppLanguage())
         scheduler.onAppStart()

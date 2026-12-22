@@ -56,6 +56,7 @@ import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
 import org.junit.After
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
@@ -173,8 +174,9 @@ class Phase4RepositoryTest {
         val recurring = RecurringRepository(db.recurringDao(), txRepo, clock)
         val habits = HabitRepository(db.habitDao(), stats, db.transactionDao(), prefs, clock)
         val cats = CategoryRepository(db, db.categoryDao())
-        val commands = ChatCommandRunner(txRepo, BudgetRepository(db.budgetDao(), stats, prefs, clock), prefs, clock)
-        val maker = MakeRunner(lending, recurring, habits, cats, projects, txRepo, commands, clock)
+        val budgetRepo = BudgetRepository(db.budgetDao(), stats, prefs, clock)
+        val commands = ChatCommandRunner(txRepo, budgetRepo, prefs, clock)
+        val maker = MakeRunner(lending, recurring, habits, cats, projects, com.androidwalesir.accuratemoneytracker.data.repo.AccountRepository(db.accountDao(), clock), txRepo, commands, budgetRepo, clock)
         db.categoryDao().insert(CategoryEntity(name = "other_expense", nameResKey = "other_expense", icon = "📦", color = 0, type = CategoryType.EXPENSE))
         suspend fun ask(text: String): Reply {
             val all = cats.observeAll().first()
@@ -221,6 +223,33 @@ class Phase4RepositoryTest {
         commands.apply(budget)
         assertEquals(BudgetPeriod.WEEKLY, commands.budget(budget.category, weekly = true)!!.period)
         assertEquals(MakeCommands.Need.AMOUNT, (ask("create a budget") as Reply.Ask).need)
+
+        // A new account, with what's in it.
+        val undoAccount = make("add account Kotak with 5000")
+        assertEquals(500_000L, db.accountDao().observeWithBalances().first().single { it.account.name == "Kotak" }.balanceMinor)
+        assertEquals(NoteKind.EXISTS, (ask("add account kotak") as Reply.Note).kind)
+        undoAccount(); assertTrue(db.accountDao().observeWithBalances().first().none { it.account.name == "Kotak" })
+
+        // Taking things away, and Undo brings them back.
+        val undoNoBudget = make("delete weekly food budget")
+        assertNull(commands.budget(budget.category, weekly = true))
+        undoNoBudget(); assertEquals(200_000L, commands.budget(budget.category, weekly = true)!!.amountMinor)
+        assertEquals(NoteKind.NO_BUDGET, (ask("delete budget") as Reply.Note).kind)
+
+        make("habit no smoking")
+        val undoNoHabit = make("delete habit no smoking")
+        assertTrue(habits.active().none { it.name == "No smoking" })
+        undoNoHabit(); assertTrue(habits.active().any { it.name == "No smoking" })
+        assertEquals(NoteKind.NO_HABIT, (ask("delete habit yoga") as Reply.Note).kind)
+
+        make("lent 500 to raj")
+        val afterLoan = balance()
+        assertEquals("an open loan moved money: not here", NoteKind.OPEN_LOAN, (ask("delete the loan with raj") as Reply.Note).kind)
+        make("raj paid me back")
+        fun rajListed() = runBlocking { lending.observeLoans().first().any { !it.loan.isRemoved && it.personName == "Raj" } }
+        val undoNoLoan = make("delete the loan with raj")
+        assertFalse(rajListed()); assertEquals("what was paid stays paid", afterLoan + 50_000, balance())
+        undoNoLoan(); assertTrue(rajListed())
     }
 
     @Test fun anAccountShowsAllItsMonthsAPageAtATime() = runBlocking {

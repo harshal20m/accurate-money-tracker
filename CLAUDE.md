@@ -273,6 +273,12 @@ The product spec is `theorder.md` and the approved Phase 0 plan is `PLAN.md`. Wo
   - Comparisons use the same number of days of the period before. Like the calendar totals, loans and transfers don't count.
 - Test tags: `tour`, `tour_next`, `tour_skip`, `setting_tour`, `ai_key_help`, `ai_download_card`, `ai_mobile_data`, `chat_new`, `chat_tip`, `ai_cloud_data`, `onboarding_model_<id>`, `chat_idea`, `ai_unlock_card`, `unlock_<model id>`. An emulator with 2 GB RAM shows the "not enough memory" text instead of the download button.
 
+## Crash reports, voice, more in Tell AI
+- Crash reports (`core/crash/CrashReports.kt`, installed first in `App.onCreate`): a crash writes `files/crashes/crash-*.txt` (5 kept) with version, phone, Android and the stack's classes and lines, **never exception messages** (they can hold amounts or names; `CrashReportsTest`). `ui/CrashPrompt.kt` asks on the next start and opens the share sheet; nothing is sent by itself. Tags `crash_send`, `crash_dismiss`. Emulator: `adb shell am crash <pkg>`.
+- Voice input (`smartadd/Voice.kt`): 🎤 in Tell AI's field uses the phone's speech typing (`RecognizerIntent`, `<queries>` in the manifest, prefer offline); the words are appended to the text for the user to check. Hidden where no recognizer exists. Tag `smart_voice`. On many phones Google hears the voice: said in `privacy_text` and PRIVACY.md.
+- Tell AI also adds accounts and takes away loans, habits and budgets (`MakeCommands.Account`/`Remove`, `NewThing.Account|RemoveLoans|RemoveHabit|RemoveBudget`), each confirmed and undoable. Habits are archived (ticks kept), budgets deleted and restored, and only settled loans are taken off the list (`setRemoved`); an open loan gets `NoteKind.OPEN_LOAN`, because it moved real money. Cases in `MakeCommandsTest` (`accounts`, `takingAway`) and `Phase4RepositoryTest`.
+- `tools/device.sh` opens the real package unless `P=com.androidwalesir.accuratemoneytracker.debug` is set: the emulator has both installed.
+
 ## Decisions log
 - Phase 1: all Phase 1–4 tables are created in Room v1. Phase 5 and 6 tables will arrive through migrations.
 - Phase 1: the account list-detail pane is deferred to Phase 2, when account detail has content (transactions).

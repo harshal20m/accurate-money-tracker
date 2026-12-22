@@ -237,7 +237,7 @@ sealed interface Reply {
 }
 
 /** Short fixed answers about commands. */
-enum class NoteKind { NOT_FOUND, KEPT, UNDONE, NOTHING_TO_UNDO, NOT_HERE, NO_CATEGORY, TRANSFER, FAILED, NO_ANSWER, NEEDS_AI, TOO_MANY, CHANGE_WHAT, ONE_LOAN, NO_LOAN, TOO_MUCH, NO_ACCOUNT, EXISTS }
+enum class NoteKind { NOT_FOUND, KEPT, UNDONE, NOTHING_TO_UNDO, NOT_HERE, NO_CATEGORY, TRANSFER, FAILED, NO_ANSWER, NEEDS_AI, TOO_MANY, CHANGE_WHAT, ONE_LOAN, NO_LOAN, TOO_MUCH, NO_ACCOUNT, EXISTS, OPEN_LOAN, NO_HABIT, NO_BUDGET }
 
 /** A little push towards today's entries, at most once per visit. */
 sealed interface Nudge {
@@ -1265,6 +1265,7 @@ fun SmartAddScreen(onBack: () -> Unit, onAiSettings: () -> Unit, onReminder: () 
                     placeholder = { Text(stringResource(if (fixing) R.string.smart_fix_hint else if (s.chat.isNotEmpty()) R.string.smart_hint_chat else R.string.smart_hint)) },
                     minLines = if (!docked) 2 else if (s.chat.isEmpty()) 3 else 1,
                     maxLines = 6,
+                    trailingIcon = { if (!s.working) VoiceButton { vm.setText(appendHeard(s.text, it)) } },
                     modifier = Modifier.fillMaxWidth().testTag("smart_input"),
                 )
                 Row(verticalAlignment = Alignment.CenterVertically) {

@@ -4,6 +4,7 @@ import com.androidwalesir.accuratemoneytracker.core.money.CurrencyCode
 import com.androidwalesir.accuratemoneytracker.core.money.Money
 import com.androidwalesir.accuratemoneytracker.core.time.DayKey
 import com.androidwalesir.accuratemoneytracker.data.db.entity.AccountEntity
+import com.androidwalesir.accuratemoneytracker.data.db.entity.AccountType
 import com.androidwalesir.accuratemoneytracker.data.db.entity.CategoryEntity
 import com.androidwalesir.accuratemoneytracker.data.db.entity.CategoryType
 import com.androidwalesir.accuratemoneytracker.data.db.entity.HabitEntity
@@ -40,6 +41,12 @@ sealed interface NewThing : PendingChange {
     data class Habit(val habit: HabitEntity, val category: CategoryEntity?) : NewThing
     data class Categories(val items: List<CategoryEntity>, val under: CategoryEntity?) : NewThing
     data class Project(val project: ProjectEntity) : NewThing
+    data class Account(val account: AccountEntity) : NewThing
+    /** Settled loans with [person] taken off the list, like the swipe in Lending. */
+    data class RemoveLoans(val person: String, val ids: List<Long>) : NewThing
+    /** Archived, not deleted: its ticks stay, so Undo brings it back as it was. */
+    data class RemoveHabit(val habit: HabitEntity) : NewThing
+    data class RemoveBudget(val budget: com.androidwalesir.accuratemoneytracker.data.db.entity.BudgetEntity, val category: CategoryEntity?, val money: Money) : NewThing
 }
 
 /** Turns what the user wants to set up ([MakeCommands]) into something to confirm, and saves it. Every save returns its undo. */
@@ -49,8 +56,10 @@ class MakeRunner @Inject constructor(
     private val habits: HabitRepository,
     private val categories: CategoryRepository,
     private val projects: ProjectRepository,
+    private val accounts: com.androidwalesir.accuratemoneytracker.data.repo.AccountRepository,
     private val transactions: TransactionRepository,
     private val commands: ChatCommandRunner,
+    private val budgets: com.androidwalesir.accuratemoneytracker.data.repo.BudgetRepository,
     private val clock: Clock,
 ) {
     /** What the app knows; [topic] finds the category a word names. */
@@ -131,6 +140,35 @@ class MakeRunner @Inject constructor(
                     ?.let { c -> c.parentId?.let { p -> k.categories.firstOrNull { it.id == p } } ?: c }
                 Reply.Confirm(NewThing.Categories(fresh.map { n -> CategoryEntity(parentId = under?.id, name = n, icon = iconFor(n, k), color = under?.color ?: colorFor(n), type = type) }, under))
             }
+            is MakeCommands.Account -> {
+                if (k.accounts.any { it.name.equals(m.name, true) }) return Reply.Note(NoteKind.EXISTS)
+                val money = m.amount?.let { commands.money(it, k.base) ?: return Reply.Note(NoteKind.FAILED) }
+                val icon = when (m.type) { AccountType.CASH -> "💵"; AccountType.CREDIT_CARD -> "💳"; AccountType.WALLET -> "👛"; else -> "🏦" }
+                // A card's balance is what's owed: a number given for it is left out, the user sets it on the account.
+                val opening = if (m.type == AccountType.CREDIT_CARD) 0L else money?.minor ?: 0L
+                Reply.Confirm(NewThing.Account(AccountEntity(name = m.name!!, type = m.type, currency = k.base.code, openingBalanceMinor = opening, color = colorFor(m.name), icon = icon, createdAt = 0, updatedAt = 0)))
+            }
+            is MakeCommands.Remove -> when (m.thing) {
+                MakeCommands.Thing.LOAN -> {
+                    val rows = lending.observeLoans().first().filter { !it.loan.isRemoved }
+                    val theirs = rows.filter { it.personName.equals(m.name, true) }.ifEmpty { rows.filter { it.personName.substringBefore(' ').equals(m.name!!.substringBefore(' '), true) } }
+                    if (theirs.isEmpty()) return Reply.Note(NoteKind.NO_LOAN)
+                    // Open loans moved real money: taking them away here would change balances behind the user's back.
+                    if (theirs.any { it.settledMinor < it.loan.amountMinor }) return Reply.Note(NoteKind.OPEN_LOAN)
+                    Reply.Confirm(NewThing.RemoveLoans(theirs.first().personName, theirs.map { it.loan.id }))
+                }
+                MakeCommands.Thing.HABIT -> {
+                    val all = habits.active()
+                    val habit = all.firstOrNull { it.name.equals(m.name, true) } ?: all.filter { it.name.contains(m.name!!, true) || m.name.contains(it.name, true) }.singleOrNull()
+                        ?: return Reply.Note(NoteKind.NO_HABIT)
+                    Reply.Confirm(NewThing.RemoveHabit(habit))
+                }
+                MakeCommands.Thing.BUDGET -> {
+                    val category = m.name?.let { expense(it) ?: return Reply.Note(NoteKind.NO_CATEGORY) }
+                    val budget = commands.budget(category, m.weekly) ?: return Reply.Note(NoteKind.NO_BUDGET)
+                    Reply.Confirm(NewThing.RemoveBudget(budget, category, Money(budget.amountMinor, k.base)))
+                }
+            }
             is MakeCommands.Project -> Reply.Confirm(
                 NewThing.Project(
                     ProjectEntity(
@@ -171,6 +209,16 @@ class MakeRunner @Inject constructor(
                 suspend { ids.forEach { categories.delete(it) } }
             }
             is NewThing.Project -> projects.save(c.project).let { id -> suspend { projects.delete(id); Unit } }
+            is NewThing.Account -> accounts.save(c.account).let { id -> suspend { accounts.delete(id); Unit } }
+            is NewThing.RemoveLoans -> { lending.setRemoved(c.ids, true); suspend { lending.setRemoved(c.ids, false) } }
+            is NewThing.RemoveHabit -> {
+                val now = habits.get(c.habit.id) ?: return null
+                habits.save(now.copy(isArchived = true)); suspend { habits.save(now); Unit }
+            }
+            is NewThing.RemoveBudget -> {
+                val now = commands.budget(c.category, c.budget.period == com.androidwalesir.accuratemoneytracker.data.db.entity.BudgetPeriod.WEEKLY) ?: return null
+                budgets.delete(now.id); suspend { budgets.save(now); Unit }
+            }
         }
     }
 

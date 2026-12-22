@@ -9,5 +9,5 @@ import com.androidwalesir.accuratemoneytracker.ui.navigation.MainScaffold
 
 @Composable
 fun AppRoot(prefs: UserPrefs, launch: LaunchEvent? = null) {
-    if (!prefs.onboardingDone) { Wallpaper(prefs.design, calm = true); OnboardingScreen() } else MainScaffold(prefs, launch)
+    if (!prefs.onboardingDone) { Wallpaper(prefs.design, calm = true); OnboardingScreen() } else { MainScaffold(prefs, launch); CrashPrompt() }
 }
