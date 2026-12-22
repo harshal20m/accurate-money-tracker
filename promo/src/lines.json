@@ -1,0 +1,19 @@
+{
+  "voice": "am_onyx",
+  "speed": 0.92,
+  "deepen": 0.93,
+  "seconds": 37,
+  "lines": [
+    { "at": 0.5, "text": "Money has always been tracked the same way." },
+    { "at": 3.5, "text": "Lists. Spreadsheets. Guesswork." },
+    { "at": 6.4, "text": "Meet Accurate Money Tracker." },
+    { "at": 8.6, "text": "A calendar that understands your money." },
+    { "at": 11.6, "text": "Just tell it what you spent." },
+    { "at": 15.1, "text": "Ask where it went." },
+    { "at": 17.3, "text": "Budgets that warn you, before it's too late." },
+    { "at": 21.1, "text": "Make it yours. Eight designs. Three languages." },
+    { "at": 25.1, "text": "Split the bill, and know who owes you." },
+    { "at": 28.5, "text": "The AI lives on your phone. Your data never leaves it." },
+    { "at": 32.8, "text": "Accurate Money Tracker. Every rupee, in its place." }
+  ]
+}

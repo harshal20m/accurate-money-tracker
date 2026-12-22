@@ -1,266 +1,313 @@
 import React from 'react';
 import { AbsoluteFill, Audio, Img, Sequence, interpolate, staticFile, useCurrentFrame } from 'remotion';
-import { Backdrop, BEAT, ease, FONT, GOLD, Headline, MINT, Phone, Pill, screen, Sub, useSpring } from './parts';
+import lines from './lines.json';
+import { Cutout, DarkStudio, ease, FONT, GRAD, INK, inOut, Pastel, Phone, screen, Shot, TEAL, Touch, useSpring, Words } from './parts';
 
-// 30 s at 30 fps = 900 frames. A beat is 15 frames; every scene starts on a beat (see music.py).
-const SCENES = {
-  hook: [0, 90], calendar: [90, 180], tell: [180, 300], ask: [300, 390], budgets: [390, 480], lending: [480, 570],
-  designs: [570, 660], languages: [660, 735], widgets: [735, 795], privacy: [795, 840], end: [840, 900],
-} as const;
+export const SECONDS = lines.seconds;
+const F = (s: number) => Math.round(s * 30);
+const at = (i: number) => F(lines.lines[i].at);
 
-const DESIGNS = ['AURORA', 'CITY_LIGHTS', 'BLOCK_PRINT', 'GREAT_WAVES', 'BOTANICAL', 'MOUNTAIN_DAWN', 'POP_SHAPES', 'MIDNIGHT_GOLD'];
-const ICONS = ['none', 'aurora', 'city_lights', 'block_print', 'great_waves', 'botanical', 'mountain_dawn', 'pop_shapes', 'midnight_gold'];
+// Each scene starts a few frames before its line and overlaps the next one a little (they blur into each other).
+const SCENES: [number, number, React.FC<{ length: number }>][] = [];
+const scene = (from: number, to: number, c: React.FC<{ length: number }>) => SCENES.push([from, to, c]);
 
-// ---- 0–3 s: the question everyone knows
-const Hook: React.FC = () => {
-  const frame = useCurrentFrame();
-  const coins = Array.from({ length: 16 }, (_, i) => i);
-  const icon = useSpring(58, 10, 140);
+// ---- 1. "Money has always been tracked the same way. Lists. Spreadsheets. Guesswork."
+const OldWay: React.FC<{ length: number }> = ({ length }) => {
+  const f = useCurrentFrame();
+  const rows = ['Groceries', 'Rent', 'Auto', 'Chai', 'Electricity', 'Swiggy', 'Petrol', 'Movie', 'Medicines', 'Phone bill', 'Gift', 'Momos'];
+  const blur = 3 + 10 * ease(f, 120, length);
   return (
-    <AbsoluteFill>
-      <Backdrop from="#0B1E2D" to="#062A27" />
-      {coins.map((i) => {
-        const x = (i * 137) % 1000 + 40;
-        const start = (i * 7) % 40;
-        const y = interpolate(frame - start, [0, 70], [-200, 2100], { extrapolateLeft: 'clamp', extrapolateRight: 'clamp' });
-        const spin = (frame - start) * 9 + i * 40;
-        return (
-          <div key={i} style={{
-            position: 'absolute', left: x, top: y, width: 90, height: 90, borderRadius: 45, transform: `rotateY(${spin}deg) scale(${0.6 + (i % 4) * 0.15})`,
-            background: `radial-gradient(circle at 35% 30%, #FFE58C, ${GOLD} 55%, #D98E12)`, boxShadow: '0 10px 30px rgba(0,0,0,0.35)',
-            display: 'flex', alignItems: 'center', justifyContent: 'center', fontFamily: FONT, fontWeight: 800, fontSize: 48, color: '#7A3E00', opacity: frame > 56 ? 0.25 : 1,
-          }}>₹</div>
-        );
-      })}
-      <Headline words={['Where', 'did', 'my', 'money', 'go?']} accent={[3]} accentColor={GOLD} top={560} size={150} stagger={6} />
-      <div style={{ position: 'absolute', left: 540 - 170, top: 1180, width: 340, height: 340, transform: `scale(${icon}) rotate(${(1 - icon) * -30}deg)`, filter: 'drop-shadow(0 40px 60px rgba(0,0,0,0.5))' }}>
+    <Shot length={length} push={0.1}>
+      <Pastel />
+      <AbsoluteFill style={{ perspective: 1800 }}>
+        <div style={{ position: 'absolute', left: -200, top: -300, width: 1500, transformStyle: 'preserve-3d', transform: `rotateX(52deg) rotateZ(-24deg) translateY(${-420 * (f / length)}px)`, filter: `blur(${blur}px)` }}>
+          {Array.from({ length: 30 }, (_, i) => (
+            <div key={i} style={{ display: 'flex', gap: 24, marginBottom: 22 }}>
+              {[0, 1].map((c) => (
+                <div key={c} style={{ flex: 1, background: 'rgba(255,255,255,0.75)', borderRadius: 18, padding: '22px 30px', display: 'flex', justifyContent: 'space-between', fontFamily: 'Consolas, monospace', fontSize: 34, color: '#7A8599' }}>
+                  <span>{rows[(i * 2 + c) % rows.length]} ........</span><span>₹ {((i * 37 + c * 91) % 900) + 40}</span>
+                </div>
+              ))}
+            </div>
+          ))}
+        </div>
+      </AbsoluteFill>
+      <AbsoluteFill style={{ background: 'radial-gradient(circle at 50% 45%, rgba(238,242,248,0.9) 20%, rgba(238,242,248,0) 65%)' }} />
+      <Words text={lines.lines[0].text} at={10} top={760} size={74} weight={300} out={at(1) - 12} />
+      <Words text={lines.lines[1].text} at={at(1)} accent={[2]} top={790} size={80} weight={300} per={18} />
+    </Shot>
+  );
+};
+scene(0, at(2) + 6, OldWay);
+
+// ---- 2. "Meet Accurate Money Tracker."
+const Meet: React.FC<{ length: number }> = ({ length }) => {
+  const f = useCurrentFrame();
+  const s = useSpring(4, 13, 110);
+  const ring = ease(f, 6, 50);
+  return (
+    <Shot length={length} push={0.04}>
+      <Pastel warm={false} />
+      <div style={{ position: 'absolute', left: 540 - 400, top: 700 - 400, width: 800, height: 800, borderRadius: 400, border: '2px solid rgba(14,140,126,0.35)', transform: `scale(${0.4 + ring})`, opacity: 1 - ring }} />
+      <div style={{ position: 'absolute', left: 540 - 170, top: 700 - 170, width: 340, height: 340, transform: `scale(${s})`, filter: `drop-shadow(0 40px 60px rgba(30,60,120,0.35)) blur(${(1 - s) * 10}px)` }}>
         <Img src={staticFile('icons/none.svg')} style={{ width: 340, height: 340 }} />
       </div>
-    </AbsoluteFill>
+      <Words text="Accurate Money Tracker" at={14} accent={[0]} top={980} size={86} weight={500} per={5} />
+    </Shot>
   );
 };
+scene(at(2) - 6, at(3) + 6, Meet);
 
-// ---- 3–6 s: the calendar
-const Calendar: React.FC = () => {
-  const frame = useCurrentFrame();
-  const rise = useSpring(0, 15, 90);
-  const day = ease(frame, 48, 66);
+// ---- 3. "A calendar that understands your money." The camera glides over a tilted wall of calendars.
+const Wall: React.FC<{ length: number }> = ({ length }) => {
+  const f = useCurrentFrame();
+  const tiles = ['light_cal', 'cal_AURORA', 'light_day', 'cal_CITY_LIGHTS', 'cal_BLOCK_PRINT', 'light_cal', 'cal_GREAT_WAVES', 'cal_BOTANICAL', 'light_day', 'cal_MIDNIGHT_GOLD', 'light_cal', 'cal_POP_SHAPES', 'cal_MOUNTAIN_DAWN', 'light_cal', 'cal_AURORA', 'light_day'];
+  const glide = inOut(f, 0, length);
   return (
-    <AbsoluteFill>
-      <Backdrop from="#0E1B3D" to="#0B3B3A" />
-      <Headline words={['Every', 'day', 'at', 'a', 'glance']} accent={[1]} top={150} size={104} />
-      <Sub text="Your spending on a calendar" top={400} />
-      <div style={{ position: 'absolute', left: 540 - 308, top: 520 + (1 - rise) * 900 }}>
-        <Phone src={screen('cal_AURORA')} rotateY={(1 - rise) * 35 + 8 * Math.sin(frame / 25)} rotateX={6}>
-          <Img src={screen('day')} style={{ position: 'absolute', inset: 0, width: '100%', height: '100%', objectFit: 'cover', opacity: day }} />
-        </Phone>
-      </div>
-      <Pill text="📅 Tap a day" delay={50} style={{ left: 640, top: 1620 }} />
-    </AbsoluteFill>
+    <Shot length={length} push={0.08}>
+      <Pastel />
+      <AbsoluteFill style={{ perspective: 2000 }}>
+        <div style={{ position: 'absolute', left: -560, top: 80, transformStyle: 'preserve-3d', transform: `rotateX(42deg) rotateZ(-26deg) translate(${-160 + 380 * glide}px, ${-260 + 260 * glide}px)`, display: 'grid', gridTemplateColumns: 'repeat(4, 420px)', gap: 50 }}>
+          {tiles.map((t, i) => {
+            const row = Math.floor(i / 4);
+            return <Phone key={i} src={screen(t)} height={880} style={{ filter: `blur(${Math.abs(row - 1.5) * 3}px)` }} />;
+          })}
+        </div>
+      </AbsoluteFill>
+      <AbsoluteFill style={{ background: 'linear-gradient(#EEF2F8 18%, rgba(238,242,248,0) 34%)' }} />
+      <Words text={lines.lines[3].text} at={6} accent={[5]} top={170} size={70} weight={300} />
+    </Shot>
   );
 };
+scene(at(3) - 6, at(4) + 6, Wall);
 
-// ---- 6–10 s: just say it
-const Tell: React.FC = () => {
-  const frame = useCurrentFrame();
+// ---- 4. "Just tell it what you spent." Typed in words, three entries float out.
+const Entry: React.FC<{ icon: string; name: string; cat: string; amount: string; delay: number; x: number; y: number; tilt: number }> = ({ icon, name, cat, amount, delay, x, y, tilt }) => {
+  const s = useSpring(delay, 14, 120);
+  const f = useCurrentFrame();
+  return (
+    <div style={{
+      position: 'absolute', left: x, top: y + (1 - s) * 120 + 8 * Math.sin((f + delay * 7) / 18), width: 600, padding: '26px 30px', borderRadius: 34, background: 'rgba(255,255,255,0.92)',
+      boxShadow: '0 30px 70px rgba(30,50,100,0.22)', display: 'flex', alignItems: 'center', gap: 24, fontFamily: FONT, opacity: s, transform: `perspective(1400px) rotateY(${tilt * (1 - s * 0.6)}deg) scale(${0.85 + 0.15 * s})`, filter: `blur(${(1 - s) * 8}px)`,
+    }}>
+      <div style={{ width: 84, height: 84, borderRadius: 26, background: '#E6F4F1', display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: 46 }}>{icon}</div>
+      <div style={{ flex: 1 }}>
+        <div style={{ fontSize: 40, fontWeight: 600, color: INK }}>{name}</div>
+        <div style={{ fontSize: 30, color: '#6B7890' }}>{cat}</div>
+      </div>
+      <div style={{ fontSize: 42, fontWeight: 600, color: '#C2412D' }}>−{amount}</div>
+    </div>
+  );
+};
+const Tell: React.FC<{ length: number }> = ({ length }) => {
+  const f = useCurrentFrame();
   const text = 'chai 20, auto 80, momos 120';
-  const typed = text.slice(0, Math.max(0, Math.floor((frame - 12) / 1.6)));
-  const show = ease(frame, 64, 80);
-  const tilt = useSpring(0, 16, 100);
+  const typed = text.slice(0, Math.max(0, Math.floor((f - 14) / 1.3)));
+  const phone = useSpring(0, 20, 70);
   return (
-    <AbsoluteFill>
-      <Backdrop from="#1A1240" to="#0B2E3A" glow="#8B6BFF" glow2={MINT} />
-      <Headline words={['Just', 'say', 'what', 'you', 'spent']} accent={[1]} accentColor="#B9A6FF" top={150} size={104} />
+    <Shot length={length} push={0.05}>
+      <Pastel warm={false} />
+      <div style={{ position: 'absolute', left: 470, top: 640 + (1 - phone) * 300, transform: `perspective(2200px) rotateY(${-24 + 8 * (f / length)}deg) rotateX(6deg)`, filter: 'blur(2px)', opacity: 0.9 }}>
+        <Phone src={screen('light_tell')} height={1160} />
+      </div>
+      <div style={{ position: 'absolute', left: 70, right: 70, top: 470, padding: '30px 120px 30px 40px', borderRadius: 44, background: 'rgba(255,255,255,0.9)', boxShadow: '0 24px 60px rgba(30,50,100,0.18)', fontFamily: FONT, fontSize: 46, color: INK, opacity: ease(f, 4, 14) }}>
+        ✨ {typed}<span style={{ opacity: f % 16 < 8 && f < 58 ? 1 : 0, color: TEAL }}>|</span>
+        <div style={{ position: 'absolute', right: 24, top: 18, width: 84, height: 84, borderRadius: 42, background: GRAD, color: '#fff', display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: 40 }}>➤</div>
+      </div>
+      <Touch from={[700, 900]} to={[948, 532]} move={[44, 58]} at={60} />
+      <Entry icon="☕" name="Chai" cat="Coffee" amount="₹20" delay={64} x={80} y={700} tilt={-30} />
+      <Entry icon="🛺" name="Auto" cat="Taxi & ride-hailing" amount="₹80" delay={70} x={130} y={900} tilt={-24} />
+      <Entry icon="🥟" name="Momos" cat="Restaurants" amount="₹120" delay={76} x={80} y={1100} tilt={-30} />
+      <Words text={lines.lines[4].text} at={4} accent={[1]} top={210} size={72} weight={300} />
+    </Shot>
+  );
+};
+scene(at(4) - 6, at(5) + 6, Tell);
+
+// ---- 5. "Ask where it went." The answer builds itself.
+const Ask: React.FC<{ length: number }> = ({ length }) => {
+  const f = useCurrentFrame();
+  const parts = [{ v: 57, c: '#FFB547', n: 'Bills', a: '₹18,547' }, { v: 24, c: '#B46BE8', n: 'Shopping', a: '₹7,726' }, { v: 14, c: '#F06A6A', n: 'Food & drink', a: '₹4,693' }, { v: 5, c: '#35C0A8', n: 'Other', a: '₹1,453' }];
+  const grow = inOut(f, 16, 50);
+  let start = 0;
+  const R = 230, C = 2 * Math.PI * R;
+  return (
+    <Shot length={length} push={0.06}>
+      <Pastel />
+      <div style={{ position: 'absolute', right: 80, top: 420, padding: '26px 38px', borderRadius: '40px 40px 10px 40px', background: GRAD, color: '#fff', fontFamily: FONT, fontSize: 44, opacity: ease(f, 2, 12), transform: `translateY(${(1 - ease(f, 2, 12)) * 30}px)` }}>Where did my money go?</div>
+      <div style={{ position: 'absolute', left: 540 - 300, top: 640, width: 600, height: 600, transform: `perspective(1600px) rotateX(${18 - 12 * grow}deg) rotateZ(${-20 + 20 * grow}deg)` }}>
+        <svg viewBox="0 0 600 600" width={600} height={600} style={{ filter: 'drop-shadow(0 30px 40px rgba(30,50,100,0.25))' }}>
+          {parts.map((p) => {
+            const len = (C * p.v * grow) / 100;
+            const el = <circle key={p.n} cx={300} cy={300} r={R} fill="none" stroke={p.c} strokeWidth={70} strokeDasharray={`${Math.max(0, len - 6)} ${C}`} strokeDashoffset={-start * C / 100} transform="rotate(-90 300 300)" strokeLinecap="butt" />;
+            start += p.v * grow;
+            return el;
+          })}
+        </svg>
+        <div style={{ position: 'absolute', inset: 0, display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', fontFamily: FONT, color: INK }}>
+          <div style={{ fontSize: 34, color: '#6B7890' }}>Spent this month</div>
+          <div style={{ fontSize: 66, fontWeight: 600 }}>₹{Math.round(32419 * grow).toLocaleString('en-IN')}</div>
+        </div>
+      </div>
+      {parts.map((p, i) => <Legend key={p.n} {...p} delay={40 + i * 5} y={1320 + i * 118} />)}
+      <Words text={lines.lines[5].text} at={4} accent={[3]} top={210} size={80} weight={300} />
+    </Shot>
+  );
+};
+const Legend: React.FC<{ n: string; a: string; c: string; v: number; delay: number; y: number }> = ({ n, a, c, v, delay, y }) => {
+  const s = useSpring(delay, 15, 140);
+  return (
+    <div style={{ position: 'absolute', left: 170, right: 170, top: y, display: 'flex', alignItems: 'center', gap: 22, padding: '18px 30px', borderRadius: 28, background: 'rgba(255,255,255,0.85)', fontFamily: FONT, fontSize: 36, color: INK, opacity: s, transform: `translateX(${(1 - s) * 80}px)` }}>
+      <div style={{ width: 22, height: 22, borderRadius: 11, background: c }} /><div style={{ flex: 1 }}>{n}</div><div style={{ color: '#6B7890' }}>{v}%</div><div style={{ fontWeight: 600 }}>{a}</div>
+    </div>
+  );
+};
+scene(at(5) - 6, at(6) + 6, Ask);
+
+// ---- 6. "Budgets that warn you, before it's too late." A dark studio, a phone turning in the light.
+const Warn: React.FC<{ length: number }> = ({ length }) => {
+  const f = useCurrentFrame();
+  const t = f / length;
+  const alert = useSpring(56, 14, 130);
+  return (
+    <Shot length={length} push={0.05}>
+      <DarkStudio />
+      <div style={{ position: 'absolute', left: 540 - 300, top: 560, transform: `perspective(1800px) rotateX(${26 - 14 * t}deg) rotateY(${-30 + 22 * t}deg) rotateZ(${12 - 8 * t}deg)` }}>
+        <Phone src={screen('budgets')} height={1240} dark />
+      </div>
       <div style={{
-        position: 'absolute', top: 430, left: 90, right: 90, padding: '30px 40px', borderRadius: 40, background: 'rgba(255,255,255,0.12)', border: '2px solid rgba(255,255,255,0.25)',
-        fontFamily: FONT, fontSize: 52, color: '#fff', backdropFilter: 'blur(10px)', opacity: ease(frame, 0, 10),
+        position: 'absolute', left: 110, right: 110, top: 1500, padding: '30px 36px', borderRadius: 36, background: 'rgba(255,255,255,0.12)', border: '1.5px solid rgba(255,255,255,0.3)', backdropFilter: 'blur(18px)',
+        fontFamily: FONT, color: '#fff', display: 'flex', gap: 24, alignItems: 'center', opacity: alert, transform: `translateY(${(1 - alert) * 80}px)`,
       }}>
-        ✨ {typed}<span style={{ opacity: frame % 16 < 8 ? 1 : 0 }}>|</span>
+        <div style={{ fontSize: 54 }}>🔔</div>
+        <div><div style={{ fontSize: 38, fontWeight: 600 }}>Shopping: 154% used</div><div style={{ fontSize: 30, opacity: 0.75 }}>₹2,726 over your budget</div></div>
       </div>
-      <div style={{ position: 'absolute', left: 540 - 300, top: 640 + (1 - tilt) * 400, opacity: tilt }}>
-        <Phone src={screen('tell_entries')} height={1270} rotateY={-10 + 6 * Math.sin(frame / 30)} rotateX={4} zoom={1.35 - 0.35 * show} focus="50% 30%">
-          <div style={{ position: 'absolute', inset: 0, background: '#0B1E2D', opacity: 0.8 * (1 - show) }} />
+      <Words text={lines.lines[6].text} at={6} accent={[2]} top={190} size={70} weight={300} color="#fff" />
+    </Shot>
+  );
+};
+scene(at(6) - 6, at(7) + 6, Warn);
+
+// ---- 7. "Make it yours. Eight designs. Three languages." One tap, and the app changes its whole look.
+const Yours: React.FC<{ length: number }> = ({ length }) => {
+  const f = useCurrentFrame();
+  const looks = ['light_cal', 'cal_AURORA', 'cal_CITY_LIGHTS', 'cal_BLOCK_PRINT', 'cal_GREAT_WAVES', 'cal_BOTANICAL', 'cal_MOUNTAIN_DAWN', 'cal_POP_SHAPES', 'cal_MIDNIGHT_GOLD', 'cal_hi'];
+  const step = f < 26 ? 0 : Math.min(looks.length - 1, 1 + Math.floor((f - 26) / 8));
+  const flip = f >= 26 ? ((f - 26) % 8) / 8 : 1;
+  const langs = [['English', 0], ['हिन्दी', 1], ['मराठी', 2]] as const;
+  return (
+    <Shot length={length} push={0.05}>
+      <Pastel warm={false} />
+      <div style={{ position: 'absolute', left: 540 - 285, top: 520, transform: `perspective(2000px) rotateY(${12 * Math.sin(f / 30)}deg) rotateX(4deg) scale(${1 - 0.02 * Math.sin(flip * Math.PI)})` }}>
+        <Phone src={screen(looks[step])} height={1180} />
+      </div>
+      <Touch from={[820, 1500]} to={[540, 1250]} move={[8, 22]} at={24} />
+      {langs.map(([w, i]) => {
+        const s = ease(f, 84 + i * 6, 98 + i * 6);
+        const pos = [[70, 900], [760, 1040], [90, 1460]][i];
+        return <div key={w} style={{ position: 'absolute', left: pos[0], top: pos[1] + 6 * Math.sin((f + i * 20) / 16), padding: '22px 36px', borderRadius: 999, background: 'rgba(255,255,255,0.92)', boxShadow: '0 20px 50px rgba(30,50,100,0.2)', fontFamily: FONT, fontSize: 44, fontWeight: 600, color: INK, opacity: s, transform: `scale(${0.7 + 0.3 * s})`, filter: `blur(${(1 - s) * 8}px)` }}>{w}</div>;
+      })}
+      <Words text="Make it yours." at={4} accent={[2]} top={190} size={80} weight={300} />
+      <Words text="Eight designs. Three languages." at={44} top={310} size={52} weight={400} color="#4A5870" />
+    </Shot>
+  );
+};
+scene(at(7) - 6, at(8) + 6, Yours);
+
+// ---- 8. "Split the bill, and know who owes you."
+const Person: React.FC<{ letter: string; name: string; text: string; color: string; delay: number; x: number; y: number; settled?: number }> = ({ letter, name, text, color, delay, x, y, settled = 0 }) => {
+  const s = useSpring(delay, 14, 120);
+  const f = useCurrentFrame();
+  return (
+    <div style={{ position: 'absolute', left: x, top: y + 6 * Math.sin((f + delay * 5) / 17), width: 620, padding: '24px 28px', borderRadius: 34, background: 'rgba(255,255,255,0.93)', boxShadow: '0 28px 60px rgba(30,50,100,0.2)', display: 'flex', alignItems: 'center', gap: 24, fontFamily: FONT, opacity: s, transform: `translateY(${(1 - s) * 90}px) scale(${0.9 + 0.1 * s})`, filter: `blur(${(1 - s) * 8}px)` }}>
+      <div style={{ width: 90, height: 90, borderRadius: 45, background: color, color: '#fff', fontSize: 44, fontWeight: 600, display: 'flex', alignItems: 'center', justifyContent: 'center' }}>{letter}</div>
+      <div style={{ flex: 1 }}><div style={{ fontSize: 40, fontWeight: 600, color: INK }}>{name}</div><div style={{ fontSize: 32, color: settled > 0.5 ? TEAL : '#2E8B57' }}>{settled > 0.5 ? '✓ Settled' : text}</div></div>
+    </div>
+  );
+};
+const Split: React.FC<{ length: number }> = ({ length }) => {
+  const f = useCurrentFrame();
+  const bill = useSpring(6, 15, 120);
+  const done = f > 78 ? 1 : 0;
+  return (
+    <Shot length={length} push={0.05}>
+      <Pastel />
+      <div style={{ position: 'absolute', left: 500, top: 520, transform: 'perspective(2000px) rotateY(-26deg)', filter: 'blur(5px)', opacity: 0.55 }}>
+        <Phone src={screen('light_lending')} height={1100} />
+      </div>
+      <div style={{ position: 'absolute', left: 80, top: 470, width: 620, padding: '30px 34px', borderRadius: 36, background: GRAD, color: '#fff', fontFamily: FONT, opacity: bill, transform: `translateY(${(1 - bill) * 60}px)` }}>
+        <div style={{ fontSize: 34, opacity: 0.85 }}>Dinner · split with 3</div><div style={{ fontSize: 56, fontWeight: 600 }}>₹1,200 → ₹300 each</div>
+      </div>
+      <Person letter="R" name="Raj" text="owes you ₹300" color="#C2185B" delay={22} x={140} y={760} />
+      <Person letter="A" name="Amit" text="owes you ₹300" color="#2E7D32" delay={28} x={240} y={960} />
+      <Person letter="N" name="Neha" text="owes you ₹300" color="#3949AB" delay={34} x={140} y={1160} settled={done} />
+      <div style={{ position: 'absolute', left: 560, top: 1365, padding: '22px 40px', borderRadius: 999, background: done ? TEAL : '#fff', color: done ? '#fff' : TEAL, border: `3px solid ${TEAL}`, fontFamily: FONT, fontSize: 40, fontWeight: 600, opacity: ease(f, 44, 54) }}>{done ? 'Paid back ✓' : 'Settle up'}</div>
+      <Touch from={[900, 1700]} to={[700, 1405]} move={[56, 72]} at={74} />
+      <Words text={lines.lines[8].text} at={4} accent={[6]} top={200} size={66} weight={300} />
+    </Shot>
+  );
+};
+scene(at(8) - 6, at(9) + 6, Split);
+
+// ---- 9. "The AI lives on your phone. Your data never leaves it."
+const Private: React.FC<{ length: number }> = ({ length }) => {
+  const f = useCurrentFrame();
+  const s = useSpring(4, 16, 90);
+  return (
+    <Shot length={length} push={0.06}>
+      <Pastel warm={false} />
+      {[0, 1, 2].map((i) => {
+        const r = ((f + i * 30) % 90) / 90;
+        return <div key={i} style={{ position: 'absolute', left: 540 - 380, top: 1060 - 380, width: 760, height: 760, borderRadius: 380, border: '2px solid rgba(14,140,126,0.4)', transform: `scale(${0.5 + r})`, opacity: 1 - r }} />;
+      })}
+      <div style={{ position: 'absolute', left: 540 - 250, top: 560 + (1 - s) * 200, opacity: s, transform: 'perspective(1800px) rotateX(8deg)' }}>
+        <Phone src={screen('light_tell')} height={1000}>
+          <div style={{ position: 'absolute', inset: 0, background: 'rgba(238,242,248,0.55)', backdropFilter: 'blur(6px)' }} />
+          <div style={{ position: 'absolute', left: 0, right: 0, top: 380, textAlign: 'center', fontSize: 170 }}>🔒</div>
         </Phone>
       </div>
-      <Pill text="3 entries ✓" delay={78} style={{ left: 600, top: 760 }} bg="#B9A6FF" color="#1A1240" />
-    </AbsoluteFill>
+      <div style={{ position: 'absolute', left: 0, right: 0, top: 1660, textAlign: 'center', fontFamily: FONT, fontSize: 38, color: '#4A5870', opacity: ease(f, 70, 84) }}>No account · No ads · No tracking</div>
+      <Words text="The AI lives on your phone." at={4} accent={[4]} top={200} size={72} weight={300} />
+      <Words text="Your data never leaves it." at={F(1.9)} accent={[3]} top={300} size={60} weight={300} color="#4A5870" />
+    </Shot>
   );
 };
+scene(at(9) - 6, at(10) + 6, Private);
 
-// ---- 10–13 s: ask your money
-const Ask: React.FC = () => {
-  const frame = useCurrentFrame();
-  const swap = ease(frame, 46, 60);
-  const s = useSpring(0, 15, 110);
+// ---- 10. "Accurate Money Tracker. Every rupee, in its place."
+const End: React.FC<{ length: number }> = ({ length }) => {
+  const f = useCurrentFrame();
+  const icons = ['none', 'aurora', 'city_lights', 'block_print', 'great_waves', 'botanical', 'mountain_dawn', 'pop_shapes', 'midnight_gold', 'none'];
+  const icon = icons[Math.min(icons.length - 1, Math.floor(f / 4))];
+  const s = useSpring(0, 12, 120);
   return (
-    <AbsoluteFill>
-      <Backdrop from="#0B2B33" to="#1B1446" />
-      <Headline words={['Ask', 'your', 'money', 'anything']} accent={[2]} top={150} size={104} />
-      <Pill text="“Where did my money go?”" delay={6} style={{ left: 110, top: 430 }} bg="#fff" color="#0B2B33" />
-      <div style={{ position: 'absolute', left: 540 - 300, top: 600, transform: `scale(${0.85 + 0.15 * s})`, opacity: s }}>
-        <Phone src={screen('tell_ask')} height={1270} rotateY={8 - 6 * Math.sin(frame / 30)} rotateX={4}>
-          {/* The emulator has no AI model, so the app shows a box about it at the top: faded out, the chat stays. */}
-          <div style={{ position: 'absolute', left: 0, right: 0, top: '7%', height: '41%', background: 'linear-gradient(#0E2433 80%, rgba(14,36,51,0))' }} />
-          <Img src={screen('charts')} style={{ position: 'absolute', inset: 0, width: '100%', height: '100%', objectFit: 'cover', opacity: swap }} />
-        </Phone>
+    <Shot length={length + 20} push={0.03}>
+      <Pastel warm={false} />
+      <div style={{ position: 'absolute', left: 540 - 190, top: 520, width: 380, height: 380, transform: `scale(${s})`, filter: 'drop-shadow(0 40px 70px rgba(30,60,120,0.35))' }}>
+        <Img src={staticFile(`icons/${icon}.svg`)} style={{ width: 380, height: 380 }} />
       </div>
-    </AbsoluteFill>
+      <Words text="Accurate Money Tracker" at={6} accent={[0]} top={980} size={86} weight={500} per={4} />
+      <Words text="Every rupee, in its place." at={F(1.6)} top={1140} size={56} weight={300} color="#4A5870" />
+      <div style={{ position: 'absolute', left: 0, right: 0, top: 1500, textAlign: 'center', fontFamily: FONT, fontSize: 38, color: TEAL, fontWeight: 600, opacity: ease(f, 70, 84) }}>Free · github.com/harshal20m</div>
+    </Shot>
   );
 };
+scene(at(10) - 6, F(SECONDS), End);
 
-// ---- 13–16 s: budgets
-const Budgets: React.FC = () => {
-  const frame = useCurrentFrame();
-  const s = useSpring(0, 14, 100);
-  return (
-    <AbsoluteFill>
-      <Backdrop from="#2B0F2E" to="#0D2A3B" glow="#FF7A66" />
-      <Headline words={['Budgets', 'that', 'warn', 'you']} accent={[2]} accentColor="#FF9F8A" top={150} size={104} />
-      <div style={{ position: 'absolute', left: 540 - 300, top: 520 + (1 - s) * 700 }}>
-        <Phone src={screen('budgets')} height={1270} rotateY={-6 + 4 * Math.sin(frame / 28)} rotateZ={-2} />
-      </div>
-      <Pill text="🔔 Shopping: 154% used" delay={40} style={{ left: 120, top: 1600 }} bg="#FF7A66" color="#fff" />
-    </AbsoluteFill>
-  );
-};
-
-// ---- 16–19 s: lending and splitting
-const Lending: React.FC = () => {
-  const frame = useCurrentFrame();
-  const s = useSpring(0, 14, 100);
-  return (
-    <AbsoluteFill>
-      <Backdrop from="#0B2D27" to="#132044" glow={GOLD} />
-      <Headline words={['Know', 'who', 'owes', 'you']} accent={[2]} accentColor={GOLD} top={150} size={104} />
-      <Sub text="Split bills with friends, settle up in one tap" top={400} />
-      <div style={{ position: 'absolute', left: 540 - 300, top: 560 + (1 - s) * 700 }}>
-        <Phone src={screen('lending')} height={1270} rotateY={6 - 4 * Math.sin(frame / 28)} rotateZ={2} />
-      </div>
-      <Pill text="🤝 Settle up" delay={36} style={{ left: 620, top: 1640 }} bg={GOLD} color="#3A2600" />
-    </AbsoluteFill>
-  );
-};
-
-// ---- 19–22 s: eight designs on a turning ring
-const Designs: React.FC = () => {
-  const frame = useCurrentFrame();
-  const turn = frame * 2.2;
-  return (
-    <AbsoluteFill>
-      <Backdrop from="#120F2A" to="#2A1145" glow="#FF9FB2" />
-      <Headline words={['8', 'designs.', 'Your', 'style.']} accent={[0, 1]} accentColor="#FFB3C3" top={150} size={110} />
-      <div style={{ position: 'absolute', left: 540, top: 1150, transformStyle: 'preserve-3d', transform: 'perspective(2400px) rotateX(-6deg)' }}>
-        {DESIGNS.map((d, i) => {
-          const a = i * 45 + turn;
-          return (
-            <div key={d} style={{ position: 'absolute', left: -190, top: -420, transformStyle: 'preserve-3d', transform: `rotateY(${a}deg) translateZ(560px)`, backfaceVisibility: 'hidden' }}>
-              <Phone src={screen(`cal_${d}`)} height={820} />
-            </div>
-          );
-        })}
-      </div>
-    </AbsoluteFill>
-  );
-};
-
-// ---- 22–24.5 s: languages
-const Languages: React.FC = () => {
-  const frame = useCurrentFrame();
-  const words = ['Hello', 'नमस्ते', 'नमस्कार'];
-  const which = Math.min(2, Math.floor(frame / 20));
-  const p = useSpring(which * 20, 12, 180);
-  const s = useSpring(0, 14, 100);
-  return (
-    <AbsoluteFill>
-      <Backdrop from="#0F2C2A" to="#2D1B0E" glow="#FFB259" />
-      <div style={{ position: 'absolute', top: 170, left: 0, right: 0, textAlign: 'center', fontFamily: FONT, fontWeight: 800, fontSize: 150, color: '#fff', transform: `scale(${0.8 + 0.2 * Math.min(1, p)})` }}>
-        {words[which]}
-      </div>
-      <Sub text="English · हिन्दी · मराठी" top={420} size={56} color={MINT} delay={4} />
-      <div style={{ position: 'absolute', left: 540 - 300, top: 560 + (1 - s) * 700 }}>
-        <Phone src={screen('cal_hi')} height={1270} rotateY={-8 + 4 * Math.sin(frame / 25)} />
-      </div>
-    </AbsoluteFill>
-  );
-};
-
-// ---- 24.5–26.5 s: widgets
-const Widgets: React.FC = () => {
-  const items = [
-    { src: 'widget_today_preview', left: 90, top: 560, w: 400, delay: 0 },
-    { src: 'widget_budget_preview', left: 530, top: 600, w: 470, delay: 6 },
-    { src: 'widget_heatmap_preview', left: 230, top: 1040, w: 620, delay: 12 },
-  ];
-  return (
-    <AbsoluteFill>
-      <Backdrop from="#3A1F4F" to="#C25B7A" glow="#FFC2D1" />
-      <Headline words={['Right', 'on', 'your', 'home', 'screen']} accent={[3, 4]} accentColor="#FFE58C" top={170} size={100} />
-      {items.map((it) => <Pop key={it.src} {...it} />)}
-    </AbsoluteFill>
-  );
-};
-const Pop: React.FC<{ src: string; left: number; top: number; w: number; delay: number }> = ({ src, left, top, w, delay }) => {
-  const s = useSpring(delay, 10, 160);
-  return <Img src={screen(src)} style={{ position: 'absolute', left, top, width: w, transform: `scale(${s})`, filter: 'drop-shadow(0 30px 50px rgba(0,0,0,0.35))' }} />;
-};
-
-// ---- 26.5–28 s: privacy
-const Privacy: React.FC = () => {
-  const s = useSpring(0, 10, 150);
-  return (
-    <AbsoluteFill>
-      <Backdrop from="#06141F" to="#0A2E2A" />
-      <div style={{ position: 'absolute', left: 540 - 130, top: 430, width: 260, height: 260, borderRadius: 80, background: 'rgba(94,234,212,0.15)', border: `3px solid ${MINT}`, display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: 140, transform: `scale(${s})` }}>🔒</div>
-      <Headline words={['AI', 'on', 'your', 'phone.']} accent={[0]} top={800} size={110} stagger={3} />
-      <Headline words={['Your', 'data', 'stays', 'there.']} accent={[3]} top={1060} size={110} delay={10} stagger={3} />
-      <Sub text="No account · No ads · No tracking" top={1420} delay={18} size={50} />
-    </AbsoluteFill>
-  );
-};
-
-// ---- 28–30 s: the end card; the icon runs through every design
-const End: React.FC = () => {
-  const frame = useCurrentFrame();
-  const s = useSpring(0, 11, 130);
-  const icon = ICONS[Math.min(ICONS.length - 1, Math.floor(frame / 4)) % ICONS.length];
-  return (
-    <AbsoluteFill>
-      <Backdrop from="#062A27" to="#0B1E2D" />
-      <div style={{ position: 'absolute', left: 540 - 200, top: 420, width: 400, height: 400, transform: `scale(${s})`, filter: 'drop-shadow(0 40px 70px rgba(0,0,0,0.5))' }}>
-        <Img src={staticFile(`icons/${frame < 36 ? icon : 'none'}.svg`)} style={{ width: 400, height: 400 }} />
-      </div>
-      <Headline words={['Accurate', 'Money', 'Tracker']} accent={[0]} top={900} size={112} stagger={3} />
-      <Sub text="Free · Calendar-first · AI on your phone" top={1170} delay={8} size={46} />
-      <Pill text="Get it on GitHub → harshal20m" delay={16} style={{ left: 155, top: 1380 }} />
-    </AbsoluteFill>
-  );
-};
-
-const PARTS: Record<keyof typeof SCENES, React.FC> = {
-  hook: Hook, calendar: Calendar, tell: Tell, ask: Ask, budgets: Budgets, lending: Lending, designs: Designs, languages: Languages, widgets: Widgets, privacy: Privacy, end: End,
-};
-
-/** Each scene slides in from below over the one before, on the beat. */
-const Enter: React.FC<{ children: React.ReactNode; first: boolean }> = ({ children, first }) => {
-  const frame = useCurrentFrame();
-  const p = first ? 1 : ease(frame, 0, 8);
-  return <AbsoluteFill style={{ transform: `translateY(${(1 - p) * 120}px) scale(${1.06 - 0.06 * p})`, opacity: p }}>{children}</AbsoluteFill>;
-};
+/** Music a little quieter while the voice speaks. */
+const speaking = (frame: number) => lines.lines.some((l) => frame >= F(l.at) - 6 && frame <= F(l.at) + F(l.text.split(' ').length * 0.42) + 6);
 
 export const Ad: React.FC = () => (
-  <AbsoluteFill style={{ background: '#000' }}>
-    <Audio src={staticFile('beat.wav')} />
-    {(Object.keys(SCENES) as (keyof typeof SCENES)[]).map((k, i) => {
-      const [from, to] = SCENES[k];
-      const Part = PARTS[k];
-      // A few frames longer, so the next scene can come in over it.
-      return (
-        <Sequence key={k} from={from} durationInFrames={to - from + (k === 'end' ? 0 : 8)} name={k}>
-          <Enter first={i === 0}><Part /></Enter>
-        </Sequence>
-      );
-    })}
+  <AbsoluteFill style={{ background: '#EEF2F8' }}>
+    <Audio src={staticFile('music.wav')} volume={(f) => interpolate(speaking(f) ? 1 : 0, [0, 1], [0.6, 0.28])} />
+    <Audio src={staticFile('vo.wav')} volume={1} />
+    {SCENES.map(([from, to, Part], i) => (
+      <Sequence key={i} from={from} durationInFrames={to - from}>
+        <Part length={to - from} />
+      </Sequence>
+    ))}
   </AbsoluteFill>
 );
 
-export { BEAT };
+export const FRAMES = F(SECONDS);
+export { Cutout };

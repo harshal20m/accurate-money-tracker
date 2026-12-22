@@ -11,13 +11,22 @@ permissions:
 jobs:
   render:
     runs-on: ubuntu-latest
-    timeout-minutes: 40
+    timeout-minutes: 60
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
         with: { node-version: 22 }
       - name: Fonts and tools
         run: sudo apt-get update -q && sudo apt-get install -y -q fonts-noto-core fonts-noto-color-emoji ffmpeg
+      - uses: actions/setup-python@v5
+        with: { python-version: '3.11' }
+      - name: Voice-over (Kokoro, open source)
+        working-directory: promo
+        run: |
+          sudo apt-get install -y -q espeak-ng
+          pip install -q torch --index-url https://download.pytorch.org/whl/cpu
+          pip install -q "kokoro>=0.9.4" soundfile numpy
+          python tts.py src/lines.json public/vo.wav out/voices 2>&1 | grep -v Warning | tee voice-log.txt
       - name: Install
         working-directory: promo
         run: npm install --no-audit --no-fund
@@ -31,7 +40,7 @@ jobs:
         working-directory: promo
         run: |
           mkdir -p sheet
-          for f in 20 75 135 170 230 290 340 380 430 520 615 700 765 815 870 899; do
+          for f in 60 150 220 300 380 420 470 500 560 610 680 730 800 840 920 1060; do
             npx remotion still src/index.ts Ad "sheet/f$(printf %03d $f).png" --frame=$f --scale=0.25 2>&1 | tail -1
           done
           ffmpeg -v error -y -pattern_type glob -i 'sheet/f*.png' -vf tile=8x2:padding=6:color=white sheet.png
@@ -39,7 +48,7 @@ jobs:
       - name: Publish to promo-render
         working-directory: promo
         run: |
-          mkdir /tmp/r && cp out/ad.mp4 sheet.png probe.txt render-log.txt out-types.txt /tmp/r/
+          mkdir -p /tmp/r/voices && cp out/ad.mp4 sheet.png probe.txt render-log.txt out-types.txt voice-log.txt /tmp/r/ && for f in out/voices/voice_*.wav; do ffmpeg -v error -i "$f" -b:a 96k "/tmp/r/voices/$(basename "$f" .wav).mp3"; done
           cd /tmp/r && git init -q -b promo-render && git add -A
           git -c user.name=HarshalMali -c user.email=114692074+harshal20m@users.noreply.github.com commit -q -m "Rendered from ${GITHUB_SHA::7}"
           git push -q -f "https://x-access-token:${{ secrets.GITHUB_TOKEN }}@github.com/${GITHUB_REPOSITORY}.git" promo-render
