@@ -57,6 +57,7 @@ Give a build for the phone its own version number, even without a GitHub release
 ## History
 | Version | Date | GitHub | Main news |
 |---|---|---|---|
+| 0.2.11 | 2026-12-23 | yes | Savings goals, voice input, crash reports, more in Tell AI |
 | 0.2.10 | 2026-12-21 | yes | New icon, new pop-ups, automatic conversion |
 | 0.2.9 | 2026-12-21 | yes | Eight designs, Hindi and Marathi, better widgets |
 | 0.2.8 | 2026-12-21 | yes | Clear data, 2x2 widget, payee in Tell AI |
