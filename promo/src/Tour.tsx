@@ -65,6 +65,23 @@ const CHAPTERS: Record<number, Chapter> = {
 
 const NUMBERED = Object.keys(CHAPTERS).map(Number);
 
+/**
+ * Every chapter opens on the whole screen, so you see where you are in the app, and then zooms in to what matters:
+ * the chapter's own moments move into the rest of its time.
+ */
+const FULL = 0.3;
+const later = (t: number) => FULL + t * (1 - FULL);
+const withOverview = (ch: Chapter): Chapter => ({
+  ...ch,
+  keys: [
+    { t: 0, src: ch.keys[0].src, cx: 540, cy: 1200, w: (2400 * W) / H },
+    { t: FULL * 0.62, src: ch.keys[0].src, cx: 540, cy: 1200, w: (2400 * W) / H },
+    ...ch.keys.map((k) => ({ ...k, t: later(k.t) })),
+  ],
+  taps: ch.taps?.map((p) => ({ ...p, t: later(p.t) })),
+  notes: ch.notes?.map((n) => ({ ...n, t: later(n.t), until: n.until === undefined ? undefined : later(n.until) })),
+});
+
 /** The camera between keys, and which screen is showing (with a short crossfade when it changes). */
 const camera = (keys: Key[], t: number) => {
   let i = 0;
@@ -77,7 +94,8 @@ const camera = (keys: Key[], t: number) => {
   return { cx: m(a.cx, b.cx), cy: m(a.cy, b.cy), w: m(a.w, b.w), src: k < 0.5 ? a.src : b.src, other: k < 0.5 ? b.src : a.src, fade: b.src !== a.src ? 1 - Math.abs(k - 0.5) * 2 : 0 };
 };
 
-const Lens: React.FC<{ ch: Chapter; length: number }> = ({ ch, length }) => {
+const Lens: React.FC<{ ch: Chapter; length: number }> = ({ ch: raw, length }) => {
+  const ch = withOverview(raw);
   const f = useCurrentFrame();
   const t = f / length;
   const cam = camera(ch.keys, t);
@@ -94,6 +112,8 @@ const Lens: React.FC<{ ch: Chapter; length: number }> = ({ ch, length }) => {
         boxShadow: '0 60px 140px rgba(16,24,40,0.18), 0 10px 30px rgba(16,24,40,0.08), 0 0 0 1.5px rgba(16,24,40,0.05)',
         transform: `translateY(${(1 - inn) * 140}px) rotateX(${(1 - inn) * 14 + 2}deg) rotateY(${sway}deg)`, opacity: Math.min(1, inn * 1.4),
       }}>
+        {/* A soft, blurred copy fills the sides while the whole screen shows. */}
+        <Img src={staticFile(`tour/${cam.src}.png`)} style={{ position: 'absolute', inset: -80, width: W + 160, height: H + 160, objectFit: 'cover', filter: 'blur(40px) saturate(1.1)', opacity: 0.75 }} />
         {srcs.map((s) => (
           <Img key={s} src={staticFile(`tour/${s}.png`)} style={{
             position: 'absolute', left, top, width: 1080 * scale, height: 2400 * scale, maxWidth: 'none',
