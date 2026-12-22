@@ -18,15 +18,30 @@ const Stage: React.FC<{ length: number; rx?: [number, number]; ry?: [number, num
   return <AbsoluteFill style={{ perspective: 2400 }}><AbsoluteFill style={{ transformStyle: 'preserve-3d', transform: `rotateX(${v(rx)}deg) rotateY(${v(ry)}deg) rotateZ(${v(rz)}deg)` }}>{children}</AbsoluteFill></AbsoluteFill>;
 };
 
-// ---- 1. "Money has always been tracked the same way. Lists. Spreadsheets. Guesswork."
+// ---- 1. "Lists. Spreadsheets. Guesswork." Three beats: each word lands big, the camera jolts with it.
+const BEATS = [9, 32, 58];
+const Beat: React.FC<{ word: string; at: number; next?: number; accent?: boolean }> = ({ word, at: a, next, accent }) => {
+  const f = useCurrentFrame();
+  const inn = ease(f, a, a + 7);
+  const out = next === undefined ? 0 : ease(f, next - 2, next + 6);
+  const shake = accent && f >= a && f < a + 10 ? Math.sin(f * 2.3) * (a + 10 - f) * 1.6 : 0;
+  return (
+    <div style={{
+      position: 'absolute', left: 0, right: 0, top: 830, textAlign: 'center', fontFamily: UI_FONT, fontSize: accent ? 150 : 112, fontWeight: accent ? 800 : 300, letterSpacing: -3,
+      color: accent ? '#0E8C7E' : INK, opacity: inn * (1 - out), transform: `translate(${shake}px, ${-90 * out}px) scale(${1.35 - 0.35 * inn - 0.15 * out})`, filter: `blur(${(1 - inn) * 16 + out * 10}px)`,
+    }}>{word}</div>
+  );
+};
 const OldWay: React.FC<{ length: number }> = ({ length }) => {
   const f = useCurrentFrame();
   const rows = ['Groceries', 'Rent', 'Auto', 'Chai', 'Electricity', 'Swiggy', 'Petrol', 'Movie', 'Medicines', 'Phone bill', 'Gift', 'Momos'];
+  // the camera jumps a little on every beat, like a cut
+  const jolt = BEATS.reduce((s, b, i) => s + ease(f, b, b + 8) * (i === 2 ? 1.6 : 1), 0);
   return (
-    <Shot length={length} push={0.1}>
+    <Shot length={length} push={0.12}>
       <Pastel />
       <AbsoluteFill style={{ perspective: 1800 }}>
-        <div style={{ position: 'absolute', left: -200, top: -300, width: 1500, transform: `rotateX(52deg) rotateZ(-24deg) translateY(${-420 * (f / length)}px)`, filter: `blur(${3 + 10 * ease(f, length * 0.5, length)}px)` }}>
+        <div style={{ position: 'absolute', left: -200, top: -300, width: 1500, transform: `rotateX(${52 - 4 * jolt}deg) rotateZ(${-24 + 5 * jolt}deg) translateY(${-160 * jolt}px) scale(${1 + 0.06 * jolt})`, filter: `blur(${2 + 3 * jolt}px)` }}>
           {Array.from({ length: 30 }, (_, i) => (
             <div key={i} style={{ display: 'flex', gap: 24, marginBottom: 22 }}>
               {[0, 1].map((c) => (
@@ -38,8 +53,10 @@ const OldWay: React.FC<{ length: number }> = ({ length }) => {
           ))}
         </div>
       </AbsoluteFill>
-      <AbsoluteFill style={{ background: 'radial-gradient(circle at 50% 45%, rgba(244,246,249,0.95) 22%, rgba(244,246,249,0) 66%)' }} />
-      <Words text={lines.lines[0].text} at={8} accent={[2]} top={800} size={78} weight={300} per={22} />
+      <AbsoluteFill style={{ background: 'radial-gradient(circle at 50% 47%, rgba(244,246,249,0.96) 24%, rgba(244,246,249,0) 64%)' }} />
+      <Beat word="Lists." at={BEATS[0]} next={BEATS[1]} />
+      <Beat word="Spreadsheets." at={BEATS[1]} next={BEATS[2]} />
+      <Beat word="Guesswork." at={BEATS[2]} accent />
     </Shot>
   );
 };
