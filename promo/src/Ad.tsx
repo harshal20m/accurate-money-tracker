@@ -19,7 +19,9 @@ const Stage: React.FC<{ length: number; rx?: [number, number]; ry?: [number, num
 };
 
 // ---- 1. "Lists. Spreadsheets. Guesswork." Three beats: each word lands big, the camera jolts with it.
-const BEATS = [9, 32, 58];
+// Each word lands when the voice says it (tts.py writes when each phrase starts).
+const PH = (lines.lines[0] as { phrases?: number[] }).phrases ?? [0, 0.8, 1.7];
+const BEATS = PH.map((s) => Math.round((lines.lines[0].at + s) * 30) + 2);
 const Beat: React.FC<{ word: string; at: number; next?: number; accent?: boolean }> = ({ word, at: a, next, accent }) => {
   const f = useCurrentFrame();
   const inn = ease(f, a, a + 7);

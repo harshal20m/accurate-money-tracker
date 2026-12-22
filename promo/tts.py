@@ -30,10 +30,14 @@ def phrase_pause(p):
 def say(line, voice, base):
     """A line as a person reads it: phrase by phrase, each with its own breath after it."""
     parts, sp = line.get('say', [line['text']]), base * line.get('speed', 1.0)
-    out = []
+    out, starts, n = [], [], 0
     for k, p in enumerate(parts):
+        starts.append(round(n / RATE, 2))
         out.append(speak(p.replace('...', ','), voice, sp))
-        if k < len(parts) - 1: out.append(np.zeros(int(phrase_pause(p) * RATE), dtype=np.float32))
+        n += len(out[-1])
+        if k < len(parts) - 1:
+            out.append(np.zeros(int(phrase_pause(p) * RATE), dtype=np.float32)); n += len(out[-1])
+    line['phrases'] = starts  # when each phrase starts, for the words on screen
     return np.concatenate(out)
 
 
