@@ -1,30 +1,36 @@
 import React from 'react';
 import { AbsoluteFill, Audio, Img, Sequence, interpolate, staticFile, useCurrentFrame } from 'remotion';
 import lines from './lines.json';
-import { Cutout, DarkStudio, ease, FONT, GRAD, INK, inOut, Pastel, Phone, screen, Shot, TEAL, Touch, useSpring, Words } from './parts';
+import { DarkStudio, ease, inOut, Pastel, screen, Shot, Touch, useSpring, Words } from './parts';
+import { ACCENT, Bar, Button, Chip, Count, In, INK, Label, LINE, MonthGrid, MUTED, Panel, Row, SOFT, Typed, UI_FONT } from './ui';
 
 export const SECONDS = lines.seconds;
 const F = (s: number) => Math.round(s * 30);
 const at = (i: number) => F(lines.lines[i].at);
-
-// Each scene starts a few frames before its line and overlaps the next one a little (they blur into each other).
 const SCENES: [number, number, React.FC<{ length: number }>][] = [];
 const scene = (from: number, to: number, c: React.FC<{ length: number }>) => SCENES.push([from, to, c]);
+
+/** The app panel on a slow 3D camera move: [from]/[to] are rotations in degrees over the scene. */
+const Stage: React.FC<{ length: number; rx?: [number, number]; ry?: [number, number]; rz?: [number, number]; children: React.ReactNode }> = ({ length, rx = [10, 4], ry = [-14, -4], rz = [0, 0], children }) => {
+  const f = useCurrentFrame();
+  const t = inOut(f, 0, length);
+  const v = (a: [number, number]) => a[0] + (a[1] - a[0]) * t;
+  return <AbsoluteFill style={{ perspective: 2400 }}><AbsoluteFill style={{ transformStyle: 'preserve-3d', transform: `rotateX(${v(rx)}deg) rotateY(${v(ry)}deg) rotateZ(${v(rz)}deg)` }}>{children}</AbsoluteFill></AbsoluteFill>;
+};
 
 // ---- 1. "Money has always been tracked the same way. Lists. Spreadsheets. Guesswork."
 const OldWay: React.FC<{ length: number }> = ({ length }) => {
   const f = useCurrentFrame();
   const rows = ['Groceries', 'Rent', 'Auto', 'Chai', 'Electricity', 'Swiggy', 'Petrol', 'Movie', 'Medicines', 'Phone bill', 'Gift', 'Momos'];
-  const blur = 3 + 10 * ease(f, 120, length);
   return (
     <Shot length={length} push={0.1}>
       <Pastel />
       <AbsoluteFill style={{ perspective: 1800 }}>
-        <div style={{ position: 'absolute', left: -200, top: -300, width: 1500, transformStyle: 'preserve-3d', transform: `rotateX(52deg) rotateZ(-24deg) translateY(${-420 * (f / length)}px)`, filter: `blur(${blur}px)` }}>
+        <div style={{ position: 'absolute', left: -200, top: -300, width: 1500, transform: `rotateX(52deg) rotateZ(-24deg) translateY(${-420 * (f / length)}px)`, filter: `blur(${3 + 10 * ease(f, 120, length)}px)` }}>
           {Array.from({ length: 30 }, (_, i) => (
             <div key={i} style={{ display: 'flex', gap: 24, marginBottom: 22 }}>
               {[0, 1].map((c) => (
-                <div key={c} style={{ flex: 1, background: 'rgba(255,255,255,0.75)', borderRadius: 18, padding: '22px 30px', display: 'flex', justifyContent: 'space-between', fontFamily: 'Consolas, monospace', fontSize: 34, color: '#7A8599' }}>
+                <div key={c} style={{ flex: 1, background: 'rgba(255,255,255,0.8)', borderRadius: 18, padding: '22px 30px', display: 'flex', justifyContent: 'space-between', fontFamily: 'Consolas, monospace', fontSize: 34, color: '#8A93A3' }}>
                   <span>{rows[(i * 2 + c) % rows.length]} ........</span><span>₹ {((i * 37 + c * 91) % 900) + 40}</span>
                 </div>
               ))}
@@ -32,9 +38,10 @@ const OldWay: React.FC<{ length: number }> = ({ length }) => {
           ))}
         </div>
       </AbsoluteFill>
-      <AbsoluteFill style={{ background: 'radial-gradient(circle at 50% 45%, rgba(238,242,248,0.9) 20%, rgba(238,242,248,0) 65%)' }} />
-      <Words text={lines.lines[0].text} at={10} top={760} size={74} weight={300} out={at(1) - 12} />
-      <Words text={lines.lines[1].text} at={at(1)} accent={[2]} top={790} size={80} weight={300} per={18} />
+      <AbsoluteFill style={{ background: 'radial-gradient(circle at 50% 45%, rgba(244,246,249,0.95) 22%, rgba(244,246,249,0) 66%)' }} />
+      <Words text="Money has always been" at={10} top={760} size={60} weight={300} out={at(1) - 12} />
+      <Words text="tracked the same way." at={22} top={840} size={84} weight={600} out={at(1) - 12} />
+      <Words text={lines.lines[1].text} at={at(1)} accent={[2]} top={800} size={78} weight={300} per={18} />
     </Shot>
   );
 };
@@ -48,227 +55,313 @@ const Meet: React.FC<{ length: number }> = ({ length }) => {
   return (
     <Shot length={length} push={0.04}>
       <Pastel warm={false} />
-      <div style={{ position: 'absolute', left: 540 - 400, top: 700 - 400, width: 800, height: 800, borderRadius: 400, border: '2px solid rgba(14,140,126,0.35)', transform: `scale(${0.4 + ring})`, opacity: 1 - ring }} />
-      <div style={{ position: 'absolute', left: 540 - 170, top: 700 - 170, width: 340, height: 340, transform: `scale(${s})`, filter: `drop-shadow(0 40px 60px rgba(30,60,120,0.35)) blur(${(1 - s) * 10}px)` }}>
+      <div style={{ position: 'absolute', left: 140, top: 300, width: 800, height: 800, borderRadius: 400, border: '2px solid rgba(14,140,126,0.35)', transform: `scale(${0.4 + ring})`, opacity: 1 - ring }} />
+      <div style={{ position: 'absolute', left: 370, top: 530, width: 340, height: 340, transform: `scale(${s})`, filter: `drop-shadow(0 40px 60px rgba(16,24,40,0.25)) blur(${(1 - s) * 10}px)` }}>
         <Img src={staticFile('icons/none.svg')} style={{ width: 340, height: 340 }} />
       </div>
-      <Words text="Accurate Money Tracker" at={14} accent={[0]} top={980} size={86} weight={500} per={5} />
+      <Words text="Meet" at={10} top={960} size={46} weight={400} color={MUTED} />
+      <Words text="Accurate Money Tracker" at={16} accent={[0]} top={1030} size={84} weight={700} per={5} />
     </Shot>
   );
 };
 scene(at(2) - 6, at(3) + 6, Meet);
 
-// ---- 3. "A calendar that understands your money." The camera glides over a tilted wall of calendars.
-const Wall: React.FC<{ length: number }> = ({ length }) => {
+// ---- 3. "A calendar that understands your money." The month fills day by day, a tap opens the day.
+const Calendar: React.FC<{ length: number }> = ({ length }) => {
   const f = useCurrentFrame();
-  const tiles = ['light_cal', 'cal_AURORA', 'light_day', 'cal_CITY_LIGHTS', 'cal_BLOCK_PRINT', 'light_cal', 'cal_GREAT_WAVES', 'cal_BOTANICAL', 'light_day', 'cal_MIDNIGHT_GOLD', 'light_cal', 'cal_POP_SHAPES', 'cal_MOUNTAIN_DAWN', 'light_cal', 'cal_AURORA', 'light_day'];
-  const glide = inOut(f, 0, length);
+  const fill = ease(f, 8, 62);
+  const sheet = ease(f, 74, 92);
   return (
-    <Shot length={length} push={0.08}>
+    <Shot length={length} push={0.05}>
       <Pastel />
-      <AbsoluteFill style={{ perspective: 2000 }}>
-        <div style={{ position: 'absolute', left: -560, top: 80, transformStyle: 'preserve-3d', transform: `rotateX(42deg) rotateZ(-26deg) translate(${-160 + 380 * glide}px, ${-260 + 260 * glide}px)`, display: 'grid', gridTemplateColumns: 'repeat(4, 420px)', gap: 50 }}>
-          {tiles.map((t, i) => {
-            const row = Math.floor(i / 4);
-            return <Phone key={i} src={screen(t)} height={880} style={{ filter: `blur(${Math.abs(row - 1.5) * 3}px)` }} />;
-          })}
-        </div>
-      </AbsoluteFill>
-      <AbsoluteFill style={{ background: 'linear-gradient(#EEF2F8 18%, rgba(238,242,248,0) 34%)' }} />
-      <Words text={lines.lines[3].text} at={6} accent={[5]} top={170} size={70} weight={300} />
+      <Stage length={length} rx={[16, 6]} ry={[-18, -6]} rz={[-3, 0]}>
+        <In at={0} y={160}>
+          <Panel w={900} h={1260} style={{ left: 90, top: 520 }}>
+            <div style={{ padding: 40 }}>
+              <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', height: 70 }}>
+                <Label size={48} color={INK} weight={800}>December 2026</Label><Label size={40}>🔔  ⚙</Label>
+              </div>
+              <div style={{ display: 'flex', gap: 16, marginTop: 20, height: 150 }}>
+                {[['Spent', 32419], ['Income', 75000], ['Net', 42581]].map(([n, v], i) => (
+                  <div key={n} style={{ flex: 1, borderRadius: 30, background: i === 0 ? INK : '#F3F5F8', color: i === 0 ? '#fff' : INK, padding: '22px 24px' }}>
+                    <Label size={26} color={i === 0 ? 'rgba(255,255,255,0.7)' : MUTED}>{n}</Label>
+                    <div style={{ fontSize: 40, fontWeight: 800, marginTop: 8 }}><Count to={v as number} start={8 + i * 6} end={60} /></div>
+                  </div>
+                ))}
+              </div>
+              <div style={{ marginTop: 40 }}><MonthGrid fill={fill} cell={106} selected={f >= 70 ? 19 : undefined} /></div>
+            </div>
+            <Touch from={[640, 1000]} to={[789, 666]} move={[56, 68]} at={70} />
+            <div style={{ position: 'absolute', left: 0, right: 0, top: 1260 - 560 * sheet, height: 600, background: '#fff', borderRadius: '44px 44px 0 0', boxShadow: '0 -20px 60px rgba(16,24,40,0.12)', padding: '28px 40px' }}>
+              <div style={{ width: 80, height: 8, borderRadius: 4, background: LINE, margin: '0 auto 24px' }} />
+              <Label size={36} color={INK} weight={800}>Saturday, 19 December</Label>
+              <Label size={26}>Spent ₹3,868</Label>
+              <Row icon="🛵" title="Swiggy" sub="My Bank" amount="₹506" />
+              <Row icon="🛍️" title="Amazon" sub="Credit Card" amount="₹2,870" />
+              <Row icon="🛒" title="Sabzi and milk" sub="Cash" amount="₹460" />
+            </div>
+          </Panel>
+        </In>
+      </Stage>
+      <AbsoluteFill style={{ background: 'linear-gradient(#F4F6F9 20%, rgba(244,246,249,0) 30%)' }} />
+      <Words text="A calendar that" at={6} top={190} size={56} weight={300} />
+      <Words text="understands your money." at={14} accent={[2]} top={262} size={76} weight={700} />
     </Shot>
   );
 };
-scene(at(3) - 6, at(4) + 6, Wall);
+scene(at(3) - 6, at(4) + 6, Calendar);
 
-// ---- 4. "Just tell it what you spent." Typed in words, three entries float out.
-const Entry: React.FC<{ icon: string; name: string; cat: string; amount: string; delay: number; x: number; y: number; tilt: number }> = ({ icon, name, cat, amount, delay, x, y, tilt }) => {
-  const s = useSpring(delay, 14, 120);
-  const f = useCurrentFrame();
-  return (
-    <div style={{
-      position: 'absolute', left: x, top: y + (1 - s) * 120 + 8 * Math.sin((f + delay * 7) / 18), width: 600, padding: '26px 30px', borderRadius: 34, background: 'rgba(255,255,255,0.92)',
-      boxShadow: '0 30px 70px rgba(30,50,100,0.22)', display: 'flex', alignItems: 'center', gap: 24, fontFamily: FONT, opacity: s, transform: `perspective(1400px) rotateY(${tilt * (1 - s * 0.6)}deg) scale(${0.85 + 0.15 * s})`, filter: `blur(${(1 - s) * 8}px)`,
-    }}>
-      <div style={{ width: 84, height: 84, borderRadius: 26, background: '#E6F4F1', display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: 46 }}>{icon}</div>
-      <div style={{ flex: 1 }}>
-        <div style={{ fontSize: 40, fontWeight: 600, color: INK }}>{name}</div>
-        <div style={{ fontSize: 30, color: '#6B7890' }}>{cat}</div>
-      </div>
-      <div style={{ fontSize: 42, fontWeight: 600, color: '#C2412D' }}>−{amount}</div>
+// ---- 4. "Just tell it what you spent." Words in, three entries out, saved with one tap.
+const Draft: React.FC<{ at: number; icon: string; name: string; cat: string; amount: string }> = ({ at: a, icon, name, cat, amount }) => (
+  <In at={a} y={50}>
+    <div style={{ border: `2px solid ${LINE}`, borderRadius: 32, padding: '6px 28px 20px', marginBottom: 18, background: '#fff' }}>
+      <Row icon={icon} title={name} sub={cat} amount={amount} />
+      <div style={{ display: 'flex', gap: 12 }}><Chip on>{cat.split(' ')[0]}</Chip><Chip>Cash</Chip><Chip>Today</Chip></div>
     </div>
-  );
-};
+  </In>
+);
 const Tell: React.FC<{ length: number }> = ({ length }) => {
   const f = useCurrentFrame();
-  const text = 'chai 20, auto 80, momos 120';
-  const typed = text.slice(0, Math.max(0, Math.floor((f - 14) / 1.3)));
-  const phone = useSpring(0, 20, 70);
+  const sent = f >= 56;
+  const saved = f >= 100;
   return (
     <Shot length={length} push={0.05}>
       <Pastel warm={false} />
-      <div style={{ position: 'absolute', left: 470, top: 640 + (1 - phone) * 300, transform: `perspective(2200px) rotateY(${-24 + 8 * (f / length)}deg) rotateX(6deg)`, filter: 'blur(2px)', opacity: 0.9 }}>
-        <Phone src={screen('light_tell')} height={1160} />
-      </div>
-      <div style={{ position: 'absolute', left: 70, right: 70, top: 470, padding: '30px 120px 30px 40px', borderRadius: 44, background: 'rgba(255,255,255,0.9)', boxShadow: '0 24px 60px rgba(30,50,100,0.18)', fontFamily: FONT, fontSize: 46, color: INK, opacity: ease(f, 4, 14) }}>
-        ✨ {typed}<span style={{ opacity: f % 16 < 8 && f < 58 ? 1 : 0, color: TEAL }}>|</span>
-        <div style={{ position: 'absolute', right: 24, top: 18, width: 84, height: 84, borderRadius: 42, background: GRAD, color: '#fff', display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: 40 }}>➤</div>
-      </div>
-      <Touch from={[700, 900]} to={[948, 532]} move={[44, 58]} at={60} />
-      <Entry icon="☕" name="Chai" cat="Coffee" amount="₹20" delay={64} x={80} y={700} tilt={-30} />
-      <Entry icon="🛺" name="Auto" cat="Taxi & ride-hailing" amount="₹80" delay={70} x={130} y={900} tilt={-24} />
-      <Entry icon="🥟" name="Momos" cat="Restaurants" amount="₹120" delay={76} x={80} y={1100} tilt={-30} />
-      <Words text={lines.lines[4].text} at={4} accent={[1]} top={210} size={72} weight={300} />
+      <Stage length={length} rx={[8, 4]} ry={[16, 6]}>
+        <In at={0} y={140}>
+          <Panel w={900} h={1260} style={{ left: 90, top: 520 }}>
+            <div style={{ padding: '36px 40px', display: 'flex', alignItems: 'center', gap: 18 }}>
+              <Label size={44} color={INK} weight={800}>✨ Tell AI</Label>
+            </div>
+            <div style={{ padding: '0 40px' }}>
+              {sent && <In at={56} y={30} style={{ display: 'flex', justifyContent: 'flex-end' }}><div style={{ background: INK, color: '#fff', borderRadius: '34px 34px 8px 34px', padding: '20px 30px', fontSize: 32, fontWeight: 600 }}>chai 20, auto 80, momos 120</div></In>}
+              {f >= 60 && f < 70 && <Label size={30} style={{ marginTop: 26 }}>Reading…</Label>}
+              <div style={{ marginTop: 26 }}>
+                {f >= 68 && <Label size={28} color={ACCENT} weight={700} style={{ marginBottom: 14 }}>3 entries found</Label>}
+                {f >= 68 && <Draft at={68} icon="☕" name="Chai" cat="Coffee" amount="₹20" />}
+                {f >= 74 && <Draft at={74} icon="🛺" name="Auto" cat="Taxi & ride-hailing" amount="₹80" />}
+                {f >= 80 && <Draft at={80} icon="🥟" name="Momos" cat="Restaurants" amount="₹120" />}
+              </div>
+            </div>
+            {!sent && (
+              <div style={{ position: 'absolute', left: 40, right: 40, bottom: 50, border: `3px solid ${INK}`, borderRadius: 40, padding: '28px 130px 28px 32px', fontSize: 34, fontWeight: 600, minHeight: 50 }}>
+                <Typed text="chai 20, auto 80, momos 120" start={8} speed={1.3} />
+                <div style={{ position: 'absolute', right: 14, top: 12, width: 80, height: 80, borderRadius: 40, background: ACCENT, color: '#fff', display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: 34 }}>➤</div>
+              </div>
+            )}
+            {f >= 88 && <In at={88} style={{ position: 'absolute', left: 40, right: 40, bottom: 50 }}><Button pressed={f >= 98 && f < 104} style={{ width: '100%', boxSizing: 'border-box', background: saved ? ACCENT : INK }}>{saved ? '✓ 3 entries added' : 'Save 3 entries'}</Button></In>}
+            <Touch from={[600, 1300]} to={[780, 1158]} move={[40, 52]} at={54} />
+            <Touch from={[700, 1300]} to={[450, 1170]} move={[90, 98]} at={98} />
+          </Panel>
+        </In>
+      </Stage>
+      <AbsoluteFill style={{ background: 'linear-gradient(#F4F6F9 20%, rgba(244,246,249,0) 30%)' }} />
+      <Words text="Just tell it" at={4} accent={[1]} top={180} size={88} weight={700} />
+      <Words text="what you spent." at={12} top={290} size={60} weight={300} />
     </Shot>
   );
 };
 scene(at(4) - 6, at(5) + 6, Tell);
 
-// ---- 5. "Ask where it went." The answer builds itself.
+// ---- 5. "Ask where it went." A question, and an answer that draws itself.
 const Ask: React.FC<{ length: number }> = ({ length }) => {
   const f = useCurrentFrame();
-  const parts = [{ v: 57, c: '#FFB547', n: 'Bills', a: '₹18,547' }, { v: 24, c: '#B46BE8', n: 'Shopping', a: '₹7,726' }, { v: 14, c: '#F06A6A', n: 'Food & drink', a: '₹4,693' }, { v: 5, c: '#35C0A8', n: 'Other', a: '₹1,453' }];
-  const grow = inOut(f, 16, 50);
+  const parts = [{ v: 57, o: 1, n: 'Bills', a: '₹18,547' }, { v: 24, o: 0.6, n: 'Shopping', a: '₹7,726' }, { v: 14, o: 0.35, n: 'Food & drink', a: '₹4,693' }, { v: 5, o: 0.15, n: 'Other', a: '₹1,453' }];
+  const grow = inOut(f, 18, 52);
+  const R = 150, C = 2 * Math.PI * R;
   let start = 0;
-  const R = 230, C = 2 * Math.PI * R;
   return (
     <Shot length={length} push={0.06}>
       <Pastel />
-      <div style={{ position: 'absolute', right: 80, top: 420, padding: '26px 38px', borderRadius: '40px 40px 10px 40px', background: GRAD, color: '#fff', fontFamily: FONT, fontSize: 44, opacity: ease(f, 2, 12), transform: `translateY(${(1 - ease(f, 2, 12)) * 30}px)` }}>Where did my money go?</div>
-      <div style={{ position: 'absolute', left: 540 - 300, top: 640, width: 600, height: 600, transform: `perspective(1600px) rotateX(${18 - 12 * grow}deg) rotateZ(${-20 + 20 * grow}deg)` }}>
-        <svg viewBox="0 0 600 600" width={600} height={600} style={{ filter: 'drop-shadow(0 30px 40px rgba(30,50,100,0.25))' }}>
-          {parts.map((p) => {
-            const len = (C * p.v * grow) / 100;
-            const el = <circle key={p.n} cx={300} cy={300} r={R} fill="none" stroke={p.c} strokeWidth={70} strokeDasharray={`${Math.max(0, len - 6)} ${C}`} strokeDashoffset={-start * C / 100} transform="rotate(-90 300 300)" strokeLinecap="butt" />;
-            start += p.v * grow;
-            return el;
-          })}
-        </svg>
-        <div style={{ position: 'absolute', inset: 0, display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', fontFamily: FONT, color: INK }}>
-          <div style={{ fontSize: 34, color: '#6B7890' }}>Spent this month</div>
-          <div style={{ fontSize: 66, fontWeight: 600 }}>₹{Math.round(32419 * grow).toLocaleString('en-IN')}</div>
-        </div>
-      </div>
-      {parts.map((p, i) => <Legend key={p.n} {...p} delay={40 + i * 5} y={1320 + i * 118} />)}
-      <Words text={lines.lines[5].text} at={4} accent={[3]} top={210} size={80} weight={300} />
+      <Stage length={length} rx={[6, 2]} ry={[-12, -2]}>
+        <Panel w={900} h={1260} style={{ left: 90, top: 520 }}>
+          <div style={{ padding: '36px 40px' }}>
+            <Label size={44} color={INK} weight={800}>✨ Tell AI</Label>
+            <In at={2} y={30} style={{ display: 'flex', justifyContent: 'flex-end', marginTop: 30 }}>
+              <div style={{ background: INK, color: '#fff', borderRadius: '34px 34px 8px 34px', padding: '20px 30px', fontSize: 32, fontWeight: 600 }}>Where did my money go?</div>
+            </In>
+            <In at={12} y={40} style={{ marginTop: 30 }}>
+              <div style={{ border: `2px solid ${LINE}`, borderRadius: '34px 34px 34px 8px', padding: 34 }}>
+                <div style={{ fontSize: 32, fontWeight: 600, lineHeight: 1.35 }}><Typed text="Most went to Bills: ₹18,547 this month." start={14} speed={0.9} caret={false} /></div>
+                <div style={{ display: 'flex', alignItems: 'center', gap: 34, marginTop: 30 }}>
+                  <svg viewBox="0 0 360 360" width={300} height={300}>
+                    {parts.map((p) => {
+                      const len = (C * p.v * grow) / 100;
+                      const el = <circle key={p.n} cx={180} cy={180} r={R} fill="none" stroke={ACCENT} strokeOpacity={p.o} strokeWidth={50} strokeDasharray={`${Math.max(0, len - 5)} ${C}`} strokeDashoffset={(-start * C) / 100} transform="rotate(-90 180 180)" />;
+                      start += p.v * grow;
+                      return el;
+                    })}
+                    <text x={180} y={175} textAnchor="middle" fontFamily={UI_FONT} fontSize={26} fill={MUTED}>Spent</text>
+                    <text x={180} y={212} textAnchor="middle" fontFamily={UI_FONT} fontSize={36} fontWeight={800} fill={INK}>₹{Math.round(32419 * grow).toLocaleString('en-IN')}</text>
+                  </svg>
+                  <div style={{ flex: 1 }}>
+                    {parts.map((p, i) => (
+                      <In key={p.n} at={30 + i * 5} y={20}>
+                        <div style={{ display: 'flex', alignItems: 'center', gap: 14, fontSize: 28, padding: '8px 0' }}>
+                          <div style={{ width: 18, height: 18, borderRadius: 9, background: ACCENT, opacity: p.o }} /><div style={{ flex: 1 }}>{p.n}</div><b>{p.v}%</b>
+                        </div>
+                      </In>
+                    ))}
+                  </div>
+                </div>
+              </div>
+            </In>
+          </div>
+        </Panel>
+      </Stage>
+      <AbsoluteFill style={{ background: 'linear-gradient(#F4F6F9 20%, rgba(244,246,249,0) 30%)' }} />
+      <Words text="Ask where it went." at={4} accent={[3]} top={220} size={84} weight={700} />
     </Shot>
-  );
-};
-const Legend: React.FC<{ n: string; a: string; c: string; v: number; delay: number; y: number }> = ({ n, a, c, v, delay, y }) => {
-  const s = useSpring(delay, 15, 140);
-  return (
-    <div style={{ position: 'absolute', left: 170, right: 170, top: y, display: 'flex', alignItems: 'center', gap: 22, padding: '18px 30px', borderRadius: 28, background: 'rgba(255,255,255,0.85)', fontFamily: FONT, fontSize: 36, color: INK, opacity: s, transform: `translateX(${(1 - s) * 80}px)` }}>
-      <div style={{ width: 22, height: 22, borderRadius: 11, background: c }} /><div style={{ flex: 1 }}>{n}</div><div style={{ color: '#6B7890' }}>{v}%</div><div style={{ fontWeight: 600 }}>{a}</div>
-    </div>
   );
 };
 scene(at(5) - 6, at(6) + 6, Ask);
 
-// ---- 6. "Budgets that warn you, before it's too late." A dark studio, a phone turning in the light.
+// ---- 6. "Budgets that warn you, before it's too late." Dark studio; bars grow, one runs over, a notification drops in.
 const Warn: React.FC<{ length: number }> = ({ length }) => {
   const f = useCurrentFrame();
-  const t = f / length;
-  const alert = useSpring(56, 14, 130);
+  const note = useSpring(64, 15, 140);
+  const items: [string, string, number, string][] = [['🛒', 'Groceries', 0.48, '₹2,901 of ₹6,000'], ['🍽️', 'Restaurants', 0.31, '₹949 of ₹3,000'], ['🛍️', 'Shopping', 1.54, '₹2,726 over']];
   return (
     <Shot length={length} push={0.05}>
       <DarkStudio />
-      <div style={{ position: 'absolute', left: 540 - 300, top: 560, transform: `perspective(1800px) rotateX(${26 - 14 * t}deg) rotateY(${-30 + 22 * t}deg) rotateZ(${12 - 8 * t}deg)` }}>
-        <Phone src={screen('budgets')} height={1240} dark />
+      <Stage length={length} rx={[24, 8]} ry={[-26, -6]} rz={[8, 2]}>
+        <In at={0} y={180}>
+          <Panel w={880} h={940} dark style={{ left: 100, top: 660 }}>
+            <div style={{ padding: 44 }}>
+              <Label size={46} color="#fff" weight={800}>Budgets</Label>
+              <Label size={28} color="rgba(255,255,255,0.6)">December 2026</Label>
+              {items.map(([icon, n, v, sub], i) => (
+                <div key={n} style={{ marginTop: 44 }}>
+                  <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: 34, fontWeight: 700, marginBottom: 14 }}><span>{icon}  {n}</span><span>{Math.round(v * 100 * ease(f, 12 + i * 8, 52 + i * 8))}%</span></div>
+                  <Bar to={v} start={12 + i * 8} end={52 + i * 8} dark />
+                  <div style={{ fontSize: 26, color: v > 1 ? '#fff' : 'rgba(255,255,255,0.55)', marginTop: 10, fontWeight: v > 1 ? 700 : 500 }}>{sub}</div>
+                </div>
+              ))}
+            </div>
+          </Panel>
+        </In>
+      </Stage>
+      <div style={{ position: 'absolute', left: 70, right: 70, top: 470 + (1 - note) * -180, opacity: note, padding: '26px 30px', borderRadius: 40, background: 'rgba(255,255,255,0.14)', border: '1.5px solid rgba(255,255,255,0.25)', backdropFilter: 'blur(20px)', display: 'flex', gap: 24, alignItems: 'center', fontFamily: UI_FONT, color: '#fff' }}>
+        <Img src={staticFile('icons/none.svg')} style={{ width: 84, height: 84, borderRadius: 22 }} />
+        <div><div style={{ fontSize: 32, fontWeight: 800 }}>Shopping budget: 154% used</div><div style={{ fontSize: 26, opacity: 0.75 }}>₹2,726 over for December · now</div></div>
       </div>
-      <div style={{
-        position: 'absolute', left: 110, right: 110, top: 1500, padding: '30px 36px', borderRadius: 36, background: 'rgba(255,255,255,0.12)', border: '1.5px solid rgba(255,255,255,0.3)', backdropFilter: 'blur(18px)',
-        fontFamily: FONT, color: '#fff', display: 'flex', gap: 24, alignItems: 'center', opacity: alert, transform: `translateY(${(1 - alert) * 80}px)`,
-      }}>
-        <div style={{ fontSize: 54 }}>🔔</div>
-        <div><div style={{ fontSize: 38, fontWeight: 600 }}>Shopping: 154% used</div><div style={{ fontSize: 30, opacity: 0.75 }}>₹2,726 over your budget</div></div>
-      </div>
-      <Words text={lines.lines[6].text} at={6} accent={[2]} top={190} size={70} weight={300} color="#fff" />
+      <Words text="Budgets that warn you," at={6} accent={[2]} top={170} size={66} weight={700} color="#fff" />
+      <Words text="before it's too late." at={18} top={260} size={56} weight={300} color="rgba(255,255,255,0.8)" />
     </Shot>
   );
 };
 scene(at(6) - 6, at(7) + 6, Warn);
 
-// ---- 7. "Make it yours. Eight designs. Three languages." One tap, and the app changes its whole look.
+// ---- 7. "Make it yours. Eight designs. Three languages." A tap changes the whole look, then the language.
+const DESIGNS = ['cal_AURORA', 'cal_CITY_LIGHTS', 'cal_BLOCK_PRINT', 'cal_GREAT_WAVES', 'cal_BOTANICAL', 'cal_MOUNTAIN_DAWN', 'cal_POP_SHAPES', 'cal_MIDNIGHT_GOLD'];
+const HEADS: Record<string, string[]> = {
+  en: ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'], hi: ['रवि', 'सोम', 'मंगल', 'बुध', 'गुरु', 'शुक्र', 'शनि'], mr: ['रवि', 'सोम', 'मंगळ', 'बुध', 'गुरु', 'शुक्र', 'शनि'],
+};
 const Yours: React.FC<{ length: number }> = ({ length }) => {
   const f = useCurrentFrame();
-  const looks = ['light_cal', 'cal_AURORA', 'cal_CITY_LIGHTS', 'cal_BLOCK_PRINT', 'cal_GREAT_WAVES', 'cal_BOTANICAL', 'cal_MOUNTAIN_DAWN', 'cal_POP_SHAPES', 'cal_MIDNIGHT_GOLD', 'cal_hi'];
-  const step = f < 26 ? 0 : Math.min(looks.length - 1, 1 + Math.floor((f - 26) / 8));
-  const flip = f >= 26 ? ((f - 26) % 8) / 8 : 1;
-  const langs = [['English', 0], ['हिन्दी', 1], ['मराठी', 2]] as const;
+  const design = f >= 18 && f < 66 ? DESIGNS[Math.min(7, Math.floor((f - 18) / 6))] : null;
+  const lang = f < 84 ? 'en' : f < 104 ? 'hi' : 'mr';
+  const title = { en: 'December 2026', hi: 'दिसंबर 2026', mr: 'डिसेंबर 2026' }[lang];
+  const shown = design ? 1 - ease(f, 62, 68) : 0;
   return (
     <Shot length={length} push={0.05}>
       <Pastel warm={false} />
-      <div style={{ position: 'absolute', left: 540 - 285, top: 520, transform: `perspective(2000px) rotateY(${12 * Math.sin(f / 30)}deg) rotateX(4deg) scale(${1 - 0.02 * Math.sin(flip * Math.PI)})` }}>
-        <Phone src={screen(looks[step])} height={1180} />
+      <Stage length={length} rx={[6, 3]} ry={[12, -6]}>
+        <Panel w={820} h={1180} style={{ left: 130, top: 480 }}>
+          <div style={{ padding: 36 }}>
+            <Label size={46} color={INK} weight={800}>{title}</Label>
+            <div style={{ marginTop: 30 }}><MonthGrid fill={1} cell={96} heads={HEADS[lang]} /></div>
+          </div>
+          {design && <Img src={screen(design)} style={{ position: 'absolute', inset: 0, width: '100%', height: '100%', objectFit: 'cover', objectPosition: 'top', opacity: shown }} />}
+        </Panel>
+      </Stage>
+      <div style={{ position: 'absolute', left: 0, right: 0, top: 1720, display: 'flex', justifyContent: 'center', gap: 18, fontFamily: UI_FONT }}>
+        {f < 70
+          ? DESIGNS.map((d, i) => <div key={d} style={{ width: 84, height: 84, borderRadius: 42, overflow: 'hidden', border: design === d ? `4px solid ${INK}` : '4px solid #fff', boxShadow: '0 10px 24px rgba(16,24,40,0.15)' }}><Img src={screen(d)} style={{ width: 84 * 4, marginLeft: -40, marginTop: -60 }} /></div>)
+          : [['English', 'en'], ['हिन्दी', 'hi'], ['मराठी', 'mr']].map(([w, k]) => <In key={k} at={70} y={20}><Chip on={lang === k} style={{ fontSize: 36, padding: '18px 34px' }}>{w}</Chip></In>)}
       </div>
-      <Touch from={[820, 1500]} to={[540, 1250]} move={[8, 22]} at={24} />
-      {langs.map(([w, i]) => {
-        const s = ease(f, 84 + i * 6, 98 + i * 6);
-        const pos = [[70, 900], [760, 1040], [90, 1460]][i];
-        return <div key={w} style={{ position: 'absolute', left: pos[0], top: pos[1] + 6 * Math.sin((f + i * 20) / 16), padding: '22px 36px', borderRadius: 999, background: 'rgba(255,255,255,0.92)', boxShadow: '0 20px 50px rgba(30,50,100,0.2)', fontFamily: FONT, fontSize: 44, fontWeight: 600, color: INK, opacity: s, transform: `scale(${0.7 + 0.3 * s})`, filter: `blur(${(1 - s) * 8}px)` }}>{w}</div>;
-      })}
-      <Words text="Make it yours." at={4} accent={[2]} top={190} size={80} weight={300} />
-      <Words text="Eight designs. Three languages." at={44} top={310} size={52} weight={400} color="#4A5870" />
+      <Touch from={[540, 1600]} to={[155, 1762]} move={[4, 14]} at={16} />
+      <Touch from={[540, 1600]} to={[540, 1762]} move={[72, 80]} at={82} />
+      <Touch from={[540, 1600]} to={[750, 1762]} move={[90, 100]} at={102} />
+      <Words text="Make it yours." at={4} accent={[2]} top={170} size={88} weight={700} />
+      <Words text="Eight designs. Three languages." at={40} top={290} size={48} weight={300} color={MUTED} />
     </Shot>
   );
 };
 scene(at(7) - 6, at(8) + 6, Yours);
 
-// ---- 8. "Split the bill, and know who owes you."
-const Person: React.FC<{ letter: string; name: string; text: string; color: string; delay: number; x: number; y: number; settled?: number }> = ({ letter, name, text, color, delay, x, y, settled = 0 }) => {
-  const s = useSpring(delay, 14, 120);
-  const f = useCurrentFrame();
-  return (
-    <div style={{ position: 'absolute', left: x, top: y + 6 * Math.sin((f + delay * 5) / 17), width: 620, padding: '24px 28px', borderRadius: 34, background: 'rgba(255,255,255,0.93)', boxShadow: '0 28px 60px rgba(30,50,100,0.2)', display: 'flex', alignItems: 'center', gap: 24, fontFamily: FONT, opacity: s, transform: `translateY(${(1 - s) * 90}px) scale(${0.9 + 0.1 * s})`, filter: `blur(${(1 - s) * 8}px)` }}>
-      <div style={{ width: 90, height: 90, borderRadius: 45, background: color, color: '#fff', fontSize: 44, fontWeight: 600, display: 'flex', alignItems: 'center', justifyContent: 'center' }}>{letter}</div>
-      <div style={{ flex: 1 }}><div style={{ fontSize: 40, fontWeight: 600, color: INK }}>{name}</div><div style={{ fontSize: 32, color: settled > 0.5 ? TEAL : '#2E8B57' }}>{settled > 0.5 ? '✓ Settled' : text}</div></div>
-    </div>
-  );
-};
+// ---- 8. "Split the bill, and know who owes you." An amount, Split, three friends, one pays back.
+const KEYS = ['1', '2', '0', '0'];
 const Split: React.FC<{ length: number }> = ({ length }) => {
   const f = useCurrentFrame();
-  const bill = useSpring(6, 15, 120);
-  const done = f > 78 ? 1 : 0;
+  const typed = KEYS.slice(0, Math.max(0, Math.min(4, Math.floor((f - 4) / 5)))).join('');
+  const amount = typed ? Number(typed).toLocaleString('en-IN') : '0';
+  const split = f >= 34;
+  const paid = f >= 86;
+  const friends: [string, string][] = [['R', 'Raj'], ['A', 'Amit'], ['N', 'Neha']];
   return (
     <Shot length={length} push={0.05}>
       <Pastel />
-      <div style={{ position: 'absolute', left: 500, top: 520, transform: 'perspective(2000px) rotateY(-26deg)', filter: 'blur(5px)', opacity: 0.55 }}>
-        <Phone src={screen('light_lending')} height={1100} />
-      </div>
-      <div style={{ position: 'absolute', left: 80, top: 470, width: 620, padding: '30px 34px', borderRadius: 36, background: GRAD, color: '#fff', fontFamily: FONT, opacity: bill, transform: `translateY(${(1 - bill) * 60}px)` }}>
-        <div style={{ fontSize: 34, opacity: 0.85 }}>Dinner · split with 3</div><div style={{ fontSize: 56, fontWeight: 600 }}>₹1,200 → ₹300 each</div>
-      </div>
-      <Person letter="R" name="Raj" text="owes you ₹300" color="#C2185B" delay={22} x={140} y={760} />
-      <Person letter="A" name="Amit" text="owes you ₹300" color="#2E7D32" delay={28} x={240} y={960} />
-      <Person letter="N" name="Neha" text="owes you ₹300" color="#3949AB" delay={34} x={140} y={1160} settled={done} />
-      <div style={{ position: 'absolute', left: 560, top: 1365, padding: '22px 40px', borderRadius: 999, background: done ? TEAL : '#fff', color: done ? '#fff' : TEAL, border: `3px solid ${TEAL}`, fontFamily: FONT, fontSize: 40, fontWeight: 600, opacity: ease(f, 44, 54) }}>{done ? 'Paid back ✓' : 'Settle up'}</div>
-      <Touch from={[900, 1700]} to={[700, 1405]} move={[56, 72]} at={74} />
-      <Words text={lines.lines[8].text} at={4} accent={[6]} top={200} size={66} weight={300} />
+      <Stage length={length} rx={[10, 4]} ry={[-14, -4]}>
+        <Panel w={900} h={1220} style={{ left: 90, top: 540 }}>
+          <div style={{ padding: 40 }}>
+            <div style={{ display: 'flex', gap: 12 }}><Chip on>Expense</Chip><Chip>Income</Chip><Chip>Transfer</Chip></div>
+            <div style={{ textAlign: 'right', fontSize: 110, fontWeight: 800, marginTop: 30 }}>₹{amount}</div>
+            <div style={{ display: 'flex', gap: 12, marginTop: 10 }}><Chip>🍽️ Restaurants</Chip><Chip on={split}>👥 Split</Chip></div>
+            {split && (
+              <div style={{ marginTop: 30 }}>
+                {friends.map(([l, n], i) => (
+                  <In key={n} at={38 + i * 6} y={30}>
+                    <div style={{ display: 'flex', alignItems: 'center', gap: 22, padding: '16px 0', borderBottom: `2px solid ${LINE}` }}>
+                      <div style={{ width: 76, height: 76, borderRadius: 38, background: i === 2 && paid ? ACCENT : INK, color: '#fff', fontSize: 34, fontWeight: 800, display: 'flex', alignItems: 'center', justifyContent: 'center' }}>{i === 2 && paid ? '✓' : l}</div>
+                      <div style={{ flex: 1, fontSize: 34, fontWeight: 700 }}>{n}</div>
+                      <div style={{ fontSize: 30, color: i === 2 && paid ? ACCENT : MUTED, fontWeight: 600 }}>{i === 2 && paid ? 'paid back ₹300' : 'owes you ₹300'}</div>
+                    </div>
+                  </In>
+                ))}
+                <In at={58} y={20}><div style={{ marginTop: 26, padding: '22px 28px', borderRadius: 28, background: SOFT, fontSize: 30, fontWeight: 600 }}>Your share ₹300 · they owe you {paid ? '₹600' : '₹900'}</div></In>
+                <In at={64} y={20} style={{ marginTop: 26 }}><Button pressed={f >= 82 && f < 88} filled={!paid}>{paid ? 'Settled with Neha' : 'Settle up with Neha'}</Button></In>
+              </div>
+            )}
+          </div>
+          <Touch from={[500, 1100]} to={[560, 425]} move={[22, 30]} at={32} />
+          <Touch from={[700, 1100]} to={[330, 1010]} move={[72, 80]} at={82} />
+        </Panel>
+      </Stage>
+      <AbsoluteFill style={{ background: 'linear-gradient(#F4F6F9 20%, rgba(244,246,249,0) 30%)' }} />
+      <Words text="Split the bill," at={4} top={180} size={60} weight={300} />
+      <Words text="know who owes you." at={14} accent={[2]} top={260} size={80} weight={700} />
     </Shot>
   );
 };
 scene(at(8) - 6, at(9) + 6, Split);
 
-// ---- 9. "The AI lives on your phone. Your data never leaves it."
+// ---- 9. "The AI lives on your phone. Your data never leaves it." Flight mode on, it still answers.
 const Private: React.FC<{ length: number }> = ({ length }) => {
   const f = useCurrentFrame();
-  const s = useSpring(4, 16, 90);
+  const off = ease(f, 32, 40);
   return (
     <Shot length={length} push={0.06}>
       <Pastel warm={false} />
-      {[0, 1, 2].map((i) => {
-        const r = ((f + i * 30) % 90) / 90;
-        return <div key={i} style={{ position: 'absolute', left: 540 - 380, top: 1060 - 380, width: 760, height: 760, borderRadius: 380, border: '2px solid rgba(14,140,126,0.4)', transform: `scale(${0.5 + r})`, opacity: 1 - r }} />;
-      })}
-      <div style={{ position: 'absolute', left: 540 - 250, top: 560 + (1 - s) * 200, opacity: s, transform: 'perspective(1800px) rotateX(8deg)' }}>
-        <Phone src={screen('light_tell')} height={1000}>
-          <div style={{ position: 'absolute', inset: 0, background: 'rgba(238,242,248,0.55)', backdropFilter: 'blur(6px)' }} />
-          <div style={{ position: 'absolute', left: 0, right: 0, top: 380, textAlign: 'center', fontSize: 170 }}>🔒</div>
-        </Phone>
-      </div>
-      <div style={{ position: 'absolute', left: 0, right: 0, top: 1660, textAlign: 'center', fontFamily: FONT, fontSize: 38, color: '#4A5870', opacity: ease(f, 70, 84) }}>No account · No ads · No tracking</div>
-      <Words text="The AI lives on your phone." at={4} accent={[4]} top={200} size={72} weight={300} />
-      <Words text="Your data never leaves it." at={F(1.9)} accent={[3]} top={300} size={60} weight={300} color="#4A5870" />
+      <Stage length={length} rx={[8, 2]} ry={[10, -4]}>
+        <Panel w={900} h={1180} style={{ left: 90, top: 560 }}>
+          <div style={{ padding: 40 }}>
+            <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', padding: '26px 32px', borderRadius: 32, background: '#F3F5F8' }}>
+              <div><div style={{ fontSize: 34, fontWeight: 800 }}>✈  Flight mode</div><div style={{ fontSize: 26, color: MUTED }}>{off > 0.5 ? 'No internet' : 'Off'}</div></div>
+              <div style={{ width: 120, height: 64, borderRadius: 32, background: off > 0.5 ? ACCENT : '#D5DAE2', position: 'relative' }}>
+                <div style={{ position: 'absolute', top: 6, left: 6 + 56 * off, width: 52, height: 52, borderRadius: 26, background: '#fff' }} />
+              </div>
+            </div>
+            {f >= 50 && <In at={50} y={30} style={{ display: 'flex', justifyContent: 'flex-end', marginTop: 50 }}><div style={{ background: INK, color: '#fff', borderRadius: '34px 34px 8px 34px', padding: '20px 30px', fontSize: 32, fontWeight: 600 }}>coffee 120</div></In>}
+            {f >= 64 && <In at={64} y={40} style={{ marginTop: 26 }}><div style={{ border: `2px solid ${LINE}`, borderRadius: '34px 34px 34px 8px', padding: '6px 30px' }}><Row icon="☕" title="Coffee" sub="Saved on this phone" amount="₹120" /></div></In>}
+            {f >= 84 && <In at={84} y={30} style={{ marginTop: 50, textAlign: 'center' }}><div style={{ fontSize: 120 }}>🔒</div><div style={{ fontSize: 30, color: MUTED, fontWeight: 600 }}>No account · No ads · No tracking</div></In>}
+          </div>
+          <Touch from={[500, 900]} to={[770, 148]} move={[18, 28]} at={30} />
+        </Panel>
+      </Stage>
+      <AbsoluteFill style={{ background: 'linear-gradient(#F4F6F9 20%, rgba(244,246,249,0) 30%)' }} />
+      <Words text="The AI lives on your phone." at={4} accent={[4]} top={190} size={66} weight={700} />
+      <Words text="Your data never leaves it." at={F(1.9)} top={290} size={52} weight={300} color={MUTED} />
     </Shot>
   );
 };
@@ -283,22 +376,21 @@ const End: React.FC<{ length: number }> = ({ length }) => {
   return (
     <Shot length={length + 20} push={0.03}>
       <Pastel warm={false} />
-      <div style={{ position: 'absolute', left: 540 - 190, top: 520, width: 380, height: 380, transform: `scale(${s})`, filter: 'drop-shadow(0 40px 70px rgba(30,60,120,0.35))' }}>
+      <div style={{ position: 'absolute', left: 350, top: 560, width: 380, height: 380, transform: `scale(${s})`, filter: 'drop-shadow(0 40px 70px rgba(16,24,40,0.3))' }}>
         <Img src={staticFile(`icons/${icon}.svg`)} style={{ width: 380, height: 380 }} />
       </div>
-      <Words text="Accurate Money Tracker" at={6} accent={[0]} top={980} size={86} weight={500} per={4} />
-      <Words text="Every rupee, in its place." at={F(1.6)} top={1140} size={56} weight={300} color="#4A5870" />
-      <div style={{ position: 'absolute', left: 0, right: 0, top: 1500, textAlign: 'center', fontFamily: FONT, fontSize: 38, color: TEAL, fontWeight: 600, opacity: ease(f, 70, 84) }}>Free · github.com/harshal20m</div>
+      <Words text="Accurate Money Tracker" at={6} accent={[0]} top={1020} size={84} weight={800} per={4} />
+      <Words text="Every rupee, in its place." at={F(1.6)} top={1180} size={52} weight={300} color={MUTED} />
+      <div style={{ position: 'absolute', left: 0, right: 0, top: 1520, textAlign: 'center', fontFamily: UI_FONT, fontSize: 34, color: INK, fontWeight: 700, letterSpacing: 1, opacity: ease(f, 70, 84) }}>FREE · GITHUB.COM/HARSHAL20M</div>
     </Shot>
   );
 };
 scene(at(10) - 6, F(SECONDS), End);
 
-/** Music a little quieter while the voice speaks. */
 const speaking = (frame: number) => lines.lines.some((l) => frame >= F(l.at) - 6 && frame <= F(l.at) + F(l.text.split(' ').length * 0.42) + 6);
 
 export const Ad: React.FC = () => (
-  <AbsoluteFill style={{ background: '#EEF2F8' }}>
+  <AbsoluteFill style={{ background: '#F4F6F9' }}>
     <Audio src={staticFile('music.wav')} volume={(f) => interpolate(speaking(f) ? 1 : 0, [0, 1], [0.6, 0.28])} />
     <Audio src={staticFile('vo.wav')} volume={1} />
     {SCENES.map(([from, to, Part], i) => (
@@ -310,4 +402,3 @@ export const Ad: React.FC = () => (
 );
 
 export const FRAMES = F(SECONDS);
-export { Cutout };

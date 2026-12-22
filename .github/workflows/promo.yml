@@ -8,6 +8,10 @@ on:
   workflow_dispatch:
 permissions:
   contents: write
+# A newer version stops the one still running.
+concurrency:
+  group: promo
+  cancel-in-progress: true
 jobs:
   render:
     runs-on: ubuntu-latest
@@ -40,7 +44,7 @@ jobs:
         working-directory: promo
         run: |
           mkdir -p sheet
-          for f in 60 150 220 300 380 420 470 500 560 610 680 730 800 840 920 1060; do
+          for f in 60 150 200 300 330 400 440 480 550 610 660 720 790 850 920 1060; do
             npx remotion still src/index.ts Ad "sheet/f$(printf %03d $f).png" --frame=$f --scale=0.25 2>&1 | tail -1
           done
           ffmpeg -v error -y -pattern_type glob -i 'sheet/f*.png' -vf tile=8x2:padding=6:color=white sheet.png

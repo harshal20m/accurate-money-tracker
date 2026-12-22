@@ -1,10 +1,10 @@
 import React from 'react';
 import { AbsoluteFill, Easing, Img, interpolate, spring, staticFile, useCurrentFrame, useVideoConfig } from 'remotion';
 
-export const FONT = "'Poppins', 'Noto Sans Devanagari', sans-serif";
-export const INK = '#13233A';
+export const FONT = "'Manrope', 'Noto Sans Devanagari', sans-serif";
+export const INK = '#0F1728';
 export const TEAL = '#0E8C7E';
-export const GRAD = 'linear-gradient(90deg, #0E8C7E, #4F5BD5)';
+export const GRAD = '#0E8C7E';
 
 export const screen = (name: string) => staticFile(`screens/${name}.png`);
 
@@ -23,10 +23,10 @@ export const useSpring = (delay = 0, damping = 18, stiffness = 90) => {
 export const Pastel: React.FC<{ warm?: boolean }> = ({ warm = true }) => {
   const f = useCurrentFrame();
   return (
-    <AbsoluteFill style={{ background: '#EEF2F8', overflow: 'hidden' }}>
-      <Blob x={20 + 6 * Math.sin(f / 70)} y={18} size={1100} color="#9DB8F2" opacity={0.55} />
-      <Blob x={85} y={75 + 5 * Math.cos(f / 60)} size={1000} color={warm ? '#F4B8A8' : '#A8E6DA'} opacity={0.45} />
-      <Blob x={10} y={95} size={900} color="#B9C7F7" opacity={0.4} />
+    <AbsoluteFill style={{ background: '#F4F6F9', overflow: 'hidden' }}>
+      <Blob x={20 + 6 * Math.sin(f / 70)} y={18} size={1100} color="#C9D3E3" opacity={0.6} />
+      <Blob x={85} y={75 + 5 * Math.cos(f / 60)} size={1000} color={warm ? '#E7DED8' : '#BFE3DC'} opacity={0.5} />
+      <Blob x={10} y={95} size={900} color="#D5DCE8" opacity={0.5} />
       <AbsoluteFill style={{ background: 'radial-gradient(circle at 50% 40%, rgba(255,255,255,0.75), rgba(255,255,255,0) 60%)' }} />
     </AbsoluteFill>
   );
@@ -37,14 +37,14 @@ export const DarkStudio: React.FC = () => {
   const f = useCurrentFrame();
   const sweep = (f % 240) / 240;
   return (
-    <AbsoluteFill style={{ background: 'radial-gradient(circle at 50% 45%, #0B1630, #03050B 70%)', overflow: 'hidden' }}>
+    <AbsoluteFill style={{ background: 'radial-gradient(circle at 50% 45%, #0D1520, #020306 70%)', overflow: 'hidden' }}>
       {[0, 1, 2].map((i) => (
         <svg key={i} viewBox="0 0 1080 1920" style={{ position: 'absolute', inset: 0, filter: `blur(${i === 1 ? 2 : 8}px)`, opacity: 0.9 - i * 0.2 }}>
           <defs>
             <linearGradient id={`s${i}`} x1="0" x2="1">
-              <stop offset={Math.max(0, sweep - 0.3 + i * 0.1)} stopColor="#1E4BFF" stopOpacity="0" />
-              <stop offset={Math.min(1, sweep + i * 0.1)} stopColor={i === 2 ? '#FF6A88' : '#5EEAD4'} stopOpacity="1" />
-              <stop offset={Math.min(1, sweep + 0.25 + i * 0.1)} stopColor="#1E4BFF" stopOpacity="0" />
+              <stop offset={Math.max(0, sweep - 0.3 + i * 0.1)} stopColor="#0E8C7E" stopOpacity="0" />
+              <stop offset={Math.min(1, sweep + i * 0.1)} stopColor={i === 2 ? '#FFFFFF' : '#2BB8A6'} stopOpacity="1" />
+              <stop offset={Math.min(1, sweep + 0.25 + i * 0.1)} stopColor="#0E8C7E" stopOpacity="0" />
             </linearGradient>
           </defs>
           <path d={`M-100 ${1500 - i * 260} C 300 ${1150 - i * 200}, 600 ${1900 - i * 150}, 1200 ${1300 - i * 260}`} fill="none" stroke={`url(#s${i})`} strokeWidth={i === 1 ? 10 : 26} />
@@ -74,7 +74,7 @@ export const Words: React.FC<{ text: string; at?: number; accent?: number[]; siz
         const p = ease(f, at + i * per, at + i * per + 16);
         const style: React.CSSProperties = { display: 'inline-block', marginRight: '0.26em', opacity: p, filter: `blur(${(1 - p) * 14}px)`, transform: `translateY(${(1 - p) * 24}px)` };
         return accent.includes(i)
-          ? <span key={i} style={{ ...style, backgroundImage: GRAD, WebkitBackgroundClip: 'text', backgroundClip: 'text', color: 'transparent', fontWeight: Math.max(weight, 600) }}>{w}</span>
+          ? <span key={i} style={{ ...style, color: TEAL, fontWeight: Math.max(weight, 600) }}>{w}</span>
           : <span key={i} style={style}>{w}</span>;
       })}
     </div>
