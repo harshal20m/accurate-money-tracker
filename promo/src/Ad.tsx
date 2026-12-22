@@ -26,7 +26,7 @@ const OldWay: React.FC<{ length: number }> = ({ length }) => {
     <Shot length={length} push={0.1}>
       <Pastel />
       <AbsoluteFill style={{ perspective: 1800 }}>
-        <div style={{ position: 'absolute', left: -200, top: -300, width: 1500, transform: `rotateX(52deg) rotateZ(-24deg) translateY(${-420 * (f / length)}px)`, filter: `blur(${3 + 10 * ease(f, 120, length)}px)` }}>
+        <div style={{ position: 'absolute', left: -200, top: -300, width: 1500, transform: `rotateX(52deg) rotateZ(-24deg) translateY(${-420 * (f / length)}px)`, filter: `blur(${3 + 10 * ease(f, length * 0.5, length)}px)` }}>
           {Array.from({ length: 30 }, (_, i) => (
             <div key={i} style={{ display: 'flex', gap: 24, marginBottom: 22 }}>
               {[0, 1].map((c) => (
@@ -39,13 +39,11 @@ const OldWay: React.FC<{ length: number }> = ({ length }) => {
         </div>
       </AbsoluteFill>
       <AbsoluteFill style={{ background: 'radial-gradient(circle at 50% 45%, rgba(244,246,249,0.95) 22%, rgba(244,246,249,0) 66%)' }} />
-      <Words text="Money has always been" at={10} top={760} size={60} weight={300} out={at(1) - 12} />
-      <Words text="tracked the same way." at={22} top={840} size={84} weight={600} out={at(1) - 12} />
-      <Words text={lines.lines[1].text} at={at(1)} accent={[2]} top={800} size={78} weight={300} per={18} />
+      <Words text={lines.lines[0].text} at={8} accent={[2]} top={800} size={78} weight={300} per={22} />
     </Shot>
   );
 };
-scene(0, at(2) + 6, OldWay);
+scene(0, at(1) + 6, OldWay);
 
 // ---- 2. "Meet Accurate Money Tracker."
 const Meet: React.FC<{ length: number }> = ({ length }) => {
@@ -64,7 +62,7 @@ const Meet: React.FC<{ length: number }> = ({ length }) => {
     </Shot>
   );
 };
-scene(at(2) - 6, at(3) + 6, Meet);
+scene(at(1) - 6, at(2) + 6, Meet);
 
 // ---- 3. "A calendar that understands your money." The month fills day by day, a tap opens the day.
 const Calendar: React.FC<{ length: number }> = ({ length }) => {
@@ -109,7 +107,7 @@ const Calendar: React.FC<{ length: number }> = ({ length }) => {
     </Shot>
   );
 };
-scene(at(3) - 6, at(4) + 6, Calendar);
+scene(at(2) - 6, at(3) + 6, Calendar);
 
 // ---- 4. "Just tell it what you spent." Words in, three entries out, saved with one tap.
 const Draft: React.FC<{ at: number; icon: string; name: string; cat: string; amount: string }> = ({ at: a, icon, name, cat, amount }) => (
@@ -161,7 +159,7 @@ const Tell: React.FC<{ length: number }> = ({ length }) => {
     </Shot>
   );
 };
-scene(at(4) - 6, at(5) + 6, Tell);
+scene(at(3) - 6, at(4) + 6, Tell);
 
 // ---- 5. "Ask where it went." A question, and an answer that draws itself.
 const Ask: React.FC<{ length: number }> = ({ length }) => {
@@ -214,7 +212,7 @@ const Ask: React.FC<{ length: number }> = ({ length }) => {
     </Shot>
   );
 };
-scene(at(5) - 6, at(6) + 6, Ask);
+scene(at(4) - 6, at(5) + 6, Ask);
 
 // ---- 6. "Budgets that warn you, before it's too late." Dark studio; bars grow, one runs over, a notification drops in.
 const Warn: React.FC<{ length: number }> = ({ length }) => {
@@ -250,7 +248,7 @@ const Warn: React.FC<{ length: number }> = ({ length }) => {
     </Shot>
   );
 };
-scene(at(6) - 6, at(7) + 6, Warn);
+scene(at(5) - 6, at(6) + 6, Warn);
 
 // ---- 7. "Make it yours. Eight designs. Three languages." A tap changes the whole look, then the language.
 const DESIGNS = ['cal_AURORA', 'cal_CITY_LIGHTS', 'cal_BLOCK_PRINT', 'cal_GREAT_WAVES', 'cal_BOTANICAL', 'cal_MOUNTAIN_DAWN', 'cal_POP_SHAPES', 'cal_MIDNIGHT_GOLD'];
@@ -288,7 +286,7 @@ const Yours: React.FC<{ length: number }> = ({ length }) => {
     </Shot>
   );
 };
-scene(at(7) - 6, at(8) + 6, Yours);
+scene(at(6) - 6, at(7) + 6, Yours);
 
 // ---- 8. "Split the bill, and know who owes you." An amount, Split, three friends, one pays back.
 const KEYS = ['1', '2', '0', '0'];
@@ -334,7 +332,7 @@ const Split: React.FC<{ length: number }> = ({ length }) => {
     </Shot>
   );
 };
-scene(at(8) - 6, at(9) + 6, Split);
+scene(at(7) - 6, at(8) + 6, Split);
 
 // ---- 9. "The AI lives on your phone. Your data never leaves it." Flight mode on, it still answers.
 const Private: React.FC<{ length: number }> = ({ length }) => {
@@ -365,7 +363,7 @@ const Private: React.FC<{ length: number }> = ({ length }) => {
     </Shot>
   );
 };
-scene(at(9) - 6, at(10) + 6, Private);
+scene(at(8) - 6, at(9) + 6, Private);
 
 // ---- 10. "Accurate Money Tracker. Every rupee, in its place."
 const End: React.FC<{ length: number }> = ({ length }) => {
@@ -385,7 +383,7 @@ const End: React.FC<{ length: number }> = ({ length }) => {
     </Shot>
   );
 };
-scene(at(10) - 6, F(SECONDS), End);
+scene(at(9) - 6, F(SECONDS), End);
 
 const speaking = (frame: number) => lines.lines.some((l) => frame >= F(l.at) - 6 && frame <= ((l as { end?: number }).end !== undefined ? F((l as { end?: number }).end!) : F(l.at) + F(l.text.split(' ').length * 0.42)) + 6);
 

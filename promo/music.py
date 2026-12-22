@@ -13,7 +13,7 @@ RATE = 44100
 LENGTH = 37.0
 T = [l['at'] for l in json.load(open(sys.argv[2], encoding='utf-8'))['lines']] if len(sys.argv) > 2 else None
 if T: LENGTH = json.load(open(sys.argv[2], encoding='utf-8'))['seconds']
-LOGO, CAL, DARK, LIGHT, END = (T[2] - 0.2, T[3] - 0.2, T[6] - 0.1, T[7] - 0.1, T[10] - 0.2) if T else (6.2, 8.4, 17.2, 21.0, 32.6)
+LOGO, CAL, DARK, LIGHT, END = (T[1] - 0.2, T[2] - 0.2, T[5] - 0.1, T[6] - 0.1, T[9] - 0.2) if T else (6.2, 8.4, 17.2, 21.0, 32.6)
 BEAT = 60 / 96
 N = int(RATE * LENGTH)
 L = [0.0] * N
