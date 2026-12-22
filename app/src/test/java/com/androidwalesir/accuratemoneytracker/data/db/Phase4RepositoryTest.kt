@@ -267,6 +267,8 @@ class Phase4RepositoryTest {
         make("take 200 out of phone goal"); assertEquals(130_000L, phone()!!.savedMinor)
         undoIn(); assertEquals(80_000L, phone()!!.savedMinor)
         make("new goal bike 80000")
+        make("save 50000 for an emergency fund")
+        assertEquals("🐷", goals.observeGoals().first().single { it.goal.name == "Emergency fund" }.goal.icon)
         assertEquals("two goals: which one?", MakeCommands.Need.NAME, (ask("put 500 in my goal") as Reply.Ask).need)
     }
 

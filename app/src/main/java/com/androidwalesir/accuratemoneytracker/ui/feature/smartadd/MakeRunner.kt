@@ -279,7 +279,7 @@ class MakeRunner @Inject constructor(
         val GOAL_ICONS = listOf(
             "phone mobile iphone" to "📱", "laptop computer pc macbook" to "💻", "bike scooter activa" to "🏍️", "car" to "🚗", "trip travel holiday vacation flight goa manali" to "✈️",
             "house home flat rent deposit" to "🏠", "wedding shaadi ring" to "💍", "study college course fees education" to "🎓", "gift birthday diwali" to "🎁",
-            "health hospital medical emergency" to "🩺", "rainy emergency fund" to "🐷",
+            "rainy emergency fund savings" to "🐷", "health hospital medical doctor" to "🩺",
         )
         val ICONS = listOf(
             "pet dog cat puppy kutta billi" to "🐾", "garden plant flower" to "🪴", "kid child bachche bachcha toy" to "🧸", "baby" to "👶", "gym fitness workout yoga" to "🏋️", "sport cricket football badminton" to "🏏",
