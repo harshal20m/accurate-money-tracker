@@ -2,8 +2,7 @@
 
     python tts.py src/lines.json public/vo.wav out/voices
 
-Each line is spoken on its own, made a little deeper, and placed at its time ("at", seconds). It warns when a
-line runs into the next one. Also writes the first two lines in a few other deep voices to compare.
+Each line is spoken on its own, made a little deeper, and placed at its time ("at", seconds) or right after the line before. Also writes the first two lines in a few other deep voices to compare.
 """
 import json, subprocess, sys
 from pathlib import Path
@@ -32,18 +31,26 @@ def deepen(path, factor):
     tmp.replace(path)
 
 
-total = np.zeros(int(cfg['seconds'] * RATE), dtype=np.float32)
-lines = cfg['lines']
+# Each line starts at its time, or just after the line before it ends: never two at once.
+# The real times go back into lines.json, so the scenes (and the music) follow the voice.
+GAP, TAIL = 0.25, 1.8
+voiced, t = [], 0.0
 for i, line in enumerate(lines):
     p = samples / f'line{i:02d}.wav'
     sf.write(p, speak(line['text'], cfg['voice'], cfg['speed']), RATE)
     deepen(p, cfg['deepen'])
     a, _ = sf.read(p, dtype='float32')
-    start = int(line['at'] * RATE)
-    end = lines[i + 1]['at'] if i + 1 < len(lines) else cfg['seconds']
-    length = len(a) / RATE
-    flag = 'WARN too long' if line['at'] + length > end - 0.1 else 'ok'
-    print(f"{line['at']:5.1f}s +{length:4.2f}s  {flag}  {line['text']}")
+    at = round(max(line['at'], t + GAP), 2)
+    print(f"{line['at']:5.1f}s -> {at:5.2f}s  +{len(a) / RATE:4.2f}s  {line['text']}")
+    line['at'] = at
+    t = at + len(a) / RATE
+    voiced.append((at, a))
+cfg['seconds'] = round(max(cfg['seconds'], t + TAIL), 2)
+print('length', cfg['seconds'], 's')
+Path(sys.argv[1]).write_text(json.dumps(cfg, ensure_ascii=False, indent=2), encoding='utf-8')
+total = np.zeros(int(cfg['seconds'] * RATE) + 1, dtype=np.float32)
+for at, a in voiced:
+    start = int(at * RATE)
     total[start:start + len(a)] += a[:max(0, len(total) - start)]
 
 total /= max(1e-6, float(np.abs(total).max())) / 0.9

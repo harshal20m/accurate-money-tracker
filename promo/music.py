@@ -1,20 +1,25 @@
 """The ad's music, made by code (no samples, so no rights of others): calm and cinematic, under a voice.
 
-    python music.py public/music.wav
+    python music.py public/music.wav [src/lines.json]
+
+With lines.json (as tts.py left it), length and turns follow the voice.
 
 Only Python's own modules. 37 s, 96 BPM, A minor: soft pads, a piano-like arpeggio, a low pulse from the
 calendar on, and soft hits where the story turns (the icon, the dark scene, the end).
 """
-import math, random, struct, sys, wave
+import json, math, random, struct, sys, wave
 
 RATE = 44100
 LENGTH = 37.0
+T = [l['at'] for l in json.load(open(sys.argv[2], encoding='utf-8'))['lines']] if len(sys.argv) > 2 else None
+if T: LENGTH = json.load(open(sys.argv[2], encoding='utf-8'))['seconds']
+LOGO, CAL, DARK, LIGHT, END = (T[2] - 0.2, T[3] - 0.2, T[6] - 0.1, T[7] - 0.1, T[10] - 0.2) if T else (6.2, 8.4, 17.2, 21.0, 32.6)
 BEAT = 60 / 96
 N = int(RATE * LENGTH)
 L = [0.0] * N
 R = [0.0] * N
 rnd = random.Random(3)
-HITS = (6.2, 17.2, 32.6)  # where the story turns: the same seconds as in src/lines.json
+HITS = (LOGO, DARK, END)  # where the story turns
 
 
 def add(start, samples, gain=1.0, pan=0.0):
@@ -91,17 +96,17 @@ for b in range(int(LENGTH / BAR) + 1):
         if t0 + i * BAR / steps < LENGTH - 2.5:
             add(t0 + i * BAR / steps, piano(hz(m)), 0.07 if t0 < 6 else 0.085, 0.4 if i % 2 else -0.4)
     # a soft low pulse on the beats, from the calendar to the end card
-    if 8.4 <= t0 < 32:
+    if CAL <= t0 < END - 0.6:
         for k in range(4):
-            if not (17.2 <= t0 + k * BEAT < 21): add(t0 + k * BEAT, pulse(hz(ROOTS[b % 4] + 12)), 0.22)
+            if not (DARK <= t0 + k * BEAT < LIGHT): add(t0 + k * BEAT, pulse(hz(ROOTS[b % 4] + 12)), 0.22)
 for at in HITS:
     add(at - 1.6, swell(1.6), 0.16)
     add(at, hit(), 0.55)
 # the dark scene: deeper, slower
 for k in range(6):
-    add(17.2 + k * BEAT * 1.0, pulse(hz(33)), 0.3)
-add(32.6, pad(hz(69), 4.2), 0.07)
-add(32.6, piano(hz(81), 3.0), 0.12)
+    add(DARK + k * BEAT * 1.0, pulse(hz(33)), 0.3)
+add(END, pad(hz(69), 4.2), 0.07)
+add(END, piano(hz(81), 3.0), 0.12)
 
 peak = max(max(abs(v) for v in L), max(abs(v) for v in R))
 with wave.open(sys.argv[1], 'wb') as w:

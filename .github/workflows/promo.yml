@@ -38,6 +38,7 @@ jobs:
           } > voice-log.txt 2>&1 || echo "VOICE FAILED" >> voice-log.txt
           grep -v Warning voice-log.txt | tail -60
           mkdir -p out/voices
+          python music.py public/music.wav src/lines.json
           test -s public/vo.wav || ffmpeg -v error -f lavfi -i anullsrc=r=24000:cl=mono -t 37 public/vo.wav
       - name: Install
         working-directory: promo
