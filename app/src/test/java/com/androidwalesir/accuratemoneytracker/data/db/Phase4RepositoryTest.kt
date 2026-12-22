@@ -176,7 +176,7 @@ class Phase4RepositoryTest {
         val cats = CategoryRepository(db, db.categoryDao())
         val budgetRepo = BudgetRepository(db.budgetDao(), stats, prefs, clock)
         val commands = ChatCommandRunner(txRepo, budgetRepo, prefs, clock)
-        val maker = MakeRunner(lending, recurring, habits, cats, projects, com.androidwalesir.accuratemoneytracker.data.repo.AccountRepository(db.accountDao(), clock), txRepo, commands, budgetRepo, clock)
+        val maker = MakeRunner(lending, recurring, habits, cats, projects, com.androidwalesir.accuratemoneytracker.data.repo.AccountRepository(db.accountDao(), clock), txRepo, commands, budgetRepo, com.androidwalesir.accuratemoneytracker.data.repo.GoalRepository(db.goalDao(), clock), clock)
         db.categoryDao().insert(CategoryEntity(name = "other_expense", nameResKey = "other_expense", icon = "📦", color = 0, type = CategoryType.EXPENSE))
         suspend fun ask(text: String): Reply {
             val all = cats.observeAll().first()
@@ -250,6 +250,24 @@ class Phase4RepositoryTest {
         val undoNoLoan = make("delete the loan with raj")
         assertFalse(rajListed()); assertEquals("what was paid stays paid", afterLoan + 50_000, balance())
         undoNoLoan(); assertTrue(rajListed())
+
+        // Savings goals: start one, put money aside, take some out, all undoable.
+        val goals = com.androidwalesir.accuratemoneytracker.data.repo.GoalRepository(db.goalDao(), clock)
+        suspend fun phone() = goals.observeGoals().first().singleOrNull { it.goal.name == "New phone" }
+        assertEquals(NoteKind.NO_GOAL, (ask("put 500 in my phone goal") as Reply.Note).kind)
+        val beforeGoals = balance()
+        make("save 30000 for a new phone by june")
+        assertEquals("📱", phone()!!.goal.icon); assertEquals(3_000_000L, phone()!!.goal.targetMinor); assertEquals(20270630, phone()!!.goal.deadline)
+        assertEquals(NoteKind.EXISTS, (ask("save 30000 for a new phone") as Reply.Note).kind)
+        val undoIn = make("put 500 in my phone goal")
+        assertEquals(50_000L, phone()!!.savedMinor); assertEquals("accounts never change", beforeGoals, balance())
+        make("put 1000 in my goal")
+        assertEquals("the only goal needs no name", 150_000L, phone()!!.savedMinor)
+        assertEquals(NoteKind.TOO_MUCH, (ask("take 5000 out of phone goal") as Reply.Note).kind)
+        make("take 200 out of phone goal"); assertEquals(130_000L, phone()!!.savedMinor)
+        undoIn(); assertEquals(80_000L, phone()!!.savedMinor)
+        make("new goal bike 80000")
+        assertEquals("two goals: which one?", MakeCommands.Need.NAME, (ask("put 500 in my goal") as Reply.Ask).need)
     }
 
     @Test fun anAccountShowsAllItsMonthsAPageAtATime() = runBlocking {

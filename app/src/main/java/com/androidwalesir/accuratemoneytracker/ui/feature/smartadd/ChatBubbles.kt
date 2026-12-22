@@ -174,6 +174,8 @@ private fun replyText(r: Reply, names: Map<Long, String>): String {
                 is MakeCommands.Category -> R.string.ask_category
                 is MakeCommands.Project -> R.string.ask_project
                 is MakeCommands.Account -> R.string.ask_account
+                is MakeCommands.Goal -> if (r.need == MakeCommands.Need.AMOUNT) R.string.ask_how_much else R.string.ask_goal
+                is MakeCommands.GoalMoney -> if (r.need == MakeCommands.Need.AMOUNT) R.string.ask_how_much else R.string.ask_which_goal
                 is MakeCommands.Remove -> if (m.thing == MakeCommands.Thing.LOAN) R.string.ask_remove_loan else R.string.ask_remove_habit
                 MakeCommands.OneAtATime -> R.string.chat_one_loan
             },
@@ -205,6 +207,7 @@ private fun replyText(r: Reply, names: Map<Long, String>): String {
                 NoteKind.OPEN_LOAN -> R.string.chat_open_loan
                 NoteKind.NO_HABIT -> R.string.chat_no_habit
                 NoteKind.NO_BUDGET -> R.string.chat_no_budget
+                NoteKind.NO_GOAL -> R.string.chat_no_goal
             },
         )
         is Reply.Confirm -> changeText(r.change, names, done = false)
@@ -444,6 +447,20 @@ private fun changeText(c: PendingChange, names: Map<Long, String>, done: Boolean
             if (done) stringResource(R.string.made_account, what)
             else if (a.openingBalanceMinor != 0L) stringResource(R.string.make_account_with, what, f.format(Money(a.openingBalanceMinor, CurrencyCode(a.currency))))
             else stringResource(R.string.make_account, what)
+        }
+        is NewThing.Goal -> {
+            val g = c.goal
+            val what = "${g.icon} ${g.name}, " + f.format(Money(g.targetMinor, CurrencyCode(g.currency)))
+            val by = g.deadline?.let { " " + stringResource(R.string.make_goal_by, dateLabel(DayKey.toDate(it))) }.orEmpty()
+            stringResource(if (done) R.string.made_goal else R.string.make_goal, what + by)
+        }
+        is NewThing.GoalMoney -> {
+            val g = "${c.goal.icon} ${c.goal.name}"
+            val now = stringResource(R.string.goal_of, f.format(c.savedAfter), f.format(Money(c.goal.targetMinor, CurrencyCode(c.goal.currency))))
+            stringResource(
+                if (c.out) (if (done) R.string.made_goal_take else R.string.make_goal_take) else if (done) R.string.made_goal_add else R.string.make_goal_add,
+                f.format(c.money), g, now,
+            )
         }
         is NewThing.RemoveLoans -> stringResource(if (done) R.string.made_remove_loans else R.string.make_remove_loans, c.person)
         is NewThing.RemoveHabit -> stringResource(if (done) R.string.made_remove_habit else R.string.make_remove_habit, c.habit.name)

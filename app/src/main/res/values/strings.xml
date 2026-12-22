@@ -1619,4 +1619,14 @@
     <string name="toast_goal_added">Put aside</string>
     <string name="toast_goal_taken">Taken out</string>
     <string name="toast_goal_reached">Goal reached! 🎉</string>
+    <string name="chat_no_goal">I couldn\'t find that goal. Your goals are under More → Savings goals.</string>
+    <string name="ask_goal">What are you saving for?</string>
+    <string name="ask_which_goal">For which goal?</string>
+    <string name="make_goal">Start the savings goal %1$s?</string>
+    <string name="made_goal">Started the savings goal %1$s.</string>
+    <string name="make_goal_by">by %1$s</string>
+    <string name="make_goal_add">Put %1$s aside for %2$s? Then it\'s %3$s.</string>
+    <string name="made_goal_add">Put %1$s aside for %2$s: %3$s.</string>
+    <string name="make_goal_take">Take %1$s out of %2$s? Then it\'s %3$s.</string>
+    <string name="made_goal_take">Took %1$s out of %2$s: %3$s.</string>
 </resources>

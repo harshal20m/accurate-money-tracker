@@ -237,7 +237,7 @@ sealed interface Reply {
 }
 
 /** Short fixed answers about commands. */
-enum class NoteKind { NOT_FOUND, KEPT, UNDONE, NOTHING_TO_UNDO, NOT_HERE, NO_CATEGORY, TRANSFER, FAILED, NO_ANSWER, NEEDS_AI, TOO_MANY, CHANGE_WHAT, ONE_LOAN, NO_LOAN, TOO_MUCH, NO_ACCOUNT, EXISTS, OPEN_LOAN, NO_HABIT, NO_BUDGET }
+enum class NoteKind { NOT_FOUND, KEPT, UNDONE, NOTHING_TO_UNDO, NOT_HERE, NO_CATEGORY, TRANSFER, FAILED, NO_ANSWER, NEEDS_AI, TOO_MANY, CHANGE_WHAT, ONE_LOAN, NO_LOAN, TOO_MUCH, NO_ACCOUNT, EXISTS, OPEN_LOAN, NO_HABIT, NO_BUDGET, NO_GOAL }
 
 /** A little push towards today's entries, at most once per visit. */
 sealed interface Nudge {

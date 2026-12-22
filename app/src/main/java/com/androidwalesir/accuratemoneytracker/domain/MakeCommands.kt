@@ -15,7 +15,7 @@ import java.time.temporal.TemporalAdjusters
  * [read] recognises clear wordings. For the rest a model says which [Kind] is meant, and [readAs] fills it in.
  */
 object MakeCommands {
-    enum class Kind { LEND, BORROW, SETTLE, BUDGET, REPEAT, HABIT, CATEGORY, PROJECT, ACCOUNT, REMOVE }
+    enum class Kind { LEND, BORROW, SETTLE, BUDGET, REPEAT, HABIT, CATEGORY, PROJECT, ACCOUNT, REMOVE, GOAL, GOAL_MONEY }
     /** What [Remove] takes away. */
     enum class Thing { LOAN, HABIT, BUDGET }
     enum class Need { AMOUNT, PERSON, NAME }
@@ -36,6 +36,10 @@ object MakeCommands {
     data class Account(val name: String?, val amount: BigDecimal?, val type: com.androidwalesir.accuratemoneytracker.data.db.entity.AccountType) : Make
     /** Taking a loan (by person), a habit (by name) or a budget (by category, null = the overall one) away. */
     data class Remove(val thing: Thing, val name: String?, val weekly: Boolean = false) : Make
+    /** Something to save up for; [deadline] is "by june" and the like. */
+    data class Goal(val name: String?, val amount: BigDecimal?, val deadline: LocalDate? = null) : Make
+    /** Money put aside for a goal, or taken out ([out]); a null [name] is fine when there's only one goal. */
+    data class GoalMoney(val name: String?, val amount: BigDecimal?, val out: Boolean = false) : Make
     /** More than one loan in a message: they are done one at a time, instead of guessing who gets what. */
     data object OneAtATime : Make
 
@@ -49,6 +53,8 @@ object MakeCommands {
         is Category -> Need.NAME.takeIf { m.names.isEmpty() }
         is Project -> Need.NAME.takeIf { m.name == null }
         is Account -> Need.NAME.takeIf { m.name == null }
+        is Goal -> if (m.name == null) Need.NAME else if (m.amount == null) Need.AMOUNT else null
+        is GoalMoney -> Need.AMOUNT.takeIf { m.amount == null }
         is Remove -> when (m.thing) { Thing.LOAN -> Need.PERSON; Thing.HABIT -> Need.NAME; Thing.BUDGET -> null }.takeIf { m.name == null }
         OneAtATime -> null
     }
@@ -65,6 +71,8 @@ object MakeCommands {
                 is Budget -> m.copy(amount = amount)
                 is Repeat -> m.copy(amount = amount)
                 is Habit -> m.copy(amount = amount)
+                is Goal -> m.copy(amount = amount)
+                is GoalMoney -> m.copy(amount = amount)
                 else -> null
             }
             Need.PERSON -> {
@@ -83,6 +91,8 @@ object MakeCommands {
                 is Project -> short?.let { title(it.replace(NUMBER, " ")) }?.let { m.copy(name = it) }
                 is Account -> short?.let { title(it.replace(NUMBER, " ").replace(ACCOUNT_FRAME, " ")) }?.let { m.copy(name = it, amount = m.amount ?: amount) }
                 is Remove -> short?.let { title(it.replace(REMOVE_FRAME, " ")) }?.let { m.copy(name = it) }
+                is Goal -> short?.let { title(it.replace(NUMBER, " ").replace(GOAL_FRAME, " ")) }?.let { m.copy(name = it, amount = m.amount ?: amount) }
+                is GoalMoney -> short?.let { title(it.replace(NUMBER, " ").replace(GOAL_FRAME, " ")) }?.let { m.copy(name = it) }
                 else -> null
             }
             null -> null
@@ -112,6 +122,8 @@ object MakeCommands {
             )
             Kind.ACCOUNT -> account(s, t)
             Kind.REMOVE -> remove(s, t)
+            Kind.GOAL -> goal(s, t, today)
+            Kind.GOAL_MONEY -> goalMoney(s, t)
         }
     }
 
@@ -143,7 +155,9 @@ object MakeCommands {
 
     private fun kind(t: String): Kind? = when {
         REMOVE.containsMatchIn(t) -> Kind.REMOVE
+        GOAL_MONEY.containsMatchIn(t) -> Kind.GOAL_MONEY
         NOT_MAKE.containsMatchIn(t) -> null
+        GOAL.containsMatchIn(t) -> Kind.GOAL
         ACCOUNT.containsMatchIn(t) -> Kind.ACCOUNT
         HABIT.containsMatchIn(t) -> Kind.HABIT
         CATEGORY.containsMatchIn(t) && t.none(Char::isDigit) -> Kind.CATEGORY
@@ -173,6 +187,38 @@ object MakeCommands {
             ?: if (type == com.androidwalesir.accuratemoneytracker.data.db.entity.AccountType.CASH) "Cash" else null
         val amount = Regex("(?i)\\b(?:with|having|balance(?:\\s+of)?|of|has)\\s+(.*)").find(t)?.let { amounts(it.groupValues[1]).firstOrNull() } ?: amounts(t).singleOrNull()
         return Account(name, amount, type)
+    }
+
+    // ---- savings goals ----
+
+    private fun goal(s: String, t: String, today: LocalDate): Goal {
+        val by = goalDate(t, today)
+        val rest = by?.let { s.removeRange(it.second) } ?: s
+        val amount = amounts(rest.lowercase()).singleOrNull()
+        val plain = rest.replace(NUMBER, " ").replace(Regex("\\s+"), " ").trim()
+        // "save for a new phone": everything after "for" is the name, as written.
+        val named = Regex("(?i)\\b(?:for|towards|called|named)\\s+(?:a |an |my |the |our )?(.+)$").find(plain)?.groupValues?.get(1)
+            ?.replace(Regex("(?i)\\b(?:savings?\\s+)?goals?\\b|\\b(?:rs|rupees|inr)\\b"), " ")?.let(::title)
+        return Goal(named ?: title(plain.replace(GOAL_FRAME, " ")), amount, by?.first)
+    }
+
+    private fun goalMoney(s: String, t: String): GoalMoney {
+        val out = GOAL_OUT.containsMatchIn(t)
+        // The goal's name sits between "in/to/for/out of" and "goal": "put 500 in my phone goal".
+        val name = Regex("(?i)\\b(?:in|into|to|towards|for|out of|from)\\s+(?:the\\s+|my\\s+|our\\s+)?([\\p{L}][\\p{L} '&-]{0,30}?)\\s+(?:savings?\\s+)?goal\\b").find(s)?.groupValues?.get(1)
+            ?: Regex("(?i)^(?:my\\s+|the\\s+)?([\\p{L}][\\p{L} '&-]{0,30}?)\\s+goal\\b").find(s)?.groupValues?.get(1)
+            ?: Regex("(?i)\\bgoal\\s+(?:for\\s+|called\\s+|named\\s+)?([\\p{L}][\\p{L} '&-]{1,30})$").find(s.replace(NUMBER, " ").trim())?.groupValues?.get(1)
+        return GoalMoney(name?.let { title(it.replace(GOAL_FRAME, " ")) }, amounts(t).singleOrNull(), out)
+    }
+
+    /** "by june", "till december 2027", "in 6 months", "by 10 jan": the day a goal should be reached. */
+    private fun goalDate(t: String, today: LocalDate): Pair<LocalDate, IntRange>? {
+        due(t, today)?.let { return it }
+        val m = Regex("\\b(?:by|till|until|before|in|for)\\s+(?:the\\s+end\\s+of\\s+)?(${MONTHS.joinToString("|")})\\p{L}*(?:\\s+(\\d{4}))?\\b").find(t) ?: return null
+        val month = MONTHS.indexOf(m.groupValues[1]) + 1
+        var d = LocalDate.of(m.groupValues[2].toIntOrNull() ?: today.year, month, 1).with(TemporalAdjusters.lastDayOfMonth())
+        if (m.groupValues[2].isEmpty() && d.isBefore(today)) d = d.plusYears(1)
+        return d to m.range
     }
 
     // ---- taking away ----
@@ -345,6 +391,15 @@ object MakeCommands {
     /** "add account HDFC", "create a cash wallet", "new credit card account": no amount before the word account. */
     private val ACCOUNT = Regex("^(?!.*\\b(?:expenses?|entry|entries|spent|paid|transfer|income|salary|to|from|in)\\b)(?:$MAKE\\s+(?:a |an |my |new |another )*(?:[\\p{L}&']+\\s+){0,3}(?:account|wallet)\\b|$MAKE\\s+(?:a |an |my |new )*(?:bank|savings|credit card)\\s+account\\b)")
     private val ACCOUNT_FRAME = Regex("(?i)\\b(?:$MAKE|a|an|my|new|another|account|wallet|called|named|bank|with|balance|having|rs|rupees|inr)\\b")
+    /** "new goal phone 30000", "save 30000 for a bike by june", "saving up for a trip". */
+    private val GOAL = Regex("^$MAKE\\b.*\\b(?:savings? )?goals?\\b|^(?:i (?:want|need|wanna) to |want to |help me |let me |i'?m )?(?:save|saving)(?: up)?\\b(?:\\s+(?:rs\\.?\\s?|₹\\s?)?\\d[\\d,.]*\\s?k?)?\\s+(?:for|towards)\\b")
+    /** "put 500 in my phone goal", "add 2000 to bike goal", "take 1000 out of trip goal", "phone goal mein 500 daalo". */
+    private val GOAL_MONEY = Regex(
+        "^(?:put|add|save|saved|keep|move|moved|deposit|transfer|take|took|withdraw|use|used)\\b.*\\d.*\\b(?:in|into|to|towards|for|out of|from)\\b.*\\bgoals?\\b" +
+            "|\\bgoals?\\b.*\\b(?:mein|me|se)\\b.*\\d|\\bgoals?\\b.*\\d.*\\b(?:daalo|dalo|daal do|nikalo|nikaal\\w*)\\b",
+    )
+    private val GOAL_OUT = Regex("\\b(?:take|took|taking|withdraw|withdrew|nikal\\w*|out of|remove|removed|use|used)\\b")
+    private val GOAL_FRAME = Regex("(?i)\\b(?:$MAKE|save|saving|saved|up|goals?|savings?|for|towards|a|an|my|our|the|new|i|want|need|wanna|to|help|me|let|im|i'm|of|called|named|target|put|in|into|aside|daalo|dalo|mein|me|take|out|from)\\b")
     private val HABIT = Regex("\\bhab+it+s?\\b|\\b(challenge|aadat|adat)\\b|^$MAKE\\b.*\\bno[- ]spend\\b")
     private val HABIT_FRAME = Regex("(?i)^\\s*help me(?:\\s+to)?\\b|\\b(?:daily|every ?day)\\s*$|\\b(?:$MAKE\\s+)?(?:a\\s+|an\\s+|my\\s+|one\\s+|the\\s+)?(?:new\\s+|daily\\s+|weekly\\s+)?(?:hab+it+s?|challenge|aadat|adat)\\b(?:\\s+(?:of|to|for|called|named|that|like|where i))?|^\\s*$MAKE\\b(?:\\s+(?:a|an|my|new))*")
     private val HABIT_NOISE = Regex("\\b(no|not|avoid|stop|quit|without|don'?t|never|skip|spend\\w*|buy\\w*|order\\w*|eat\\w*|max(imum)?|limit|under|less|below|within|only|most|than|more|upto|every|each|per|day|days|daily|week|weekly|month|on|for|rs|rupees|this|money|anything|kharch\\w*|band|using|going|having)\\b")

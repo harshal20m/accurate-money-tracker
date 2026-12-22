@@ -3,6 +3,8 @@ package com.androidwalesir.accuratemoneytracker.domain
 import com.androidwalesir.accuratemoneytracker.data.db.entity.AccountType
 import com.androidwalesir.accuratemoneytracker.data.db.entity.Frequency
 import com.androidwalesir.accuratemoneytracker.domain.MakeCommands.Account
+import com.androidwalesir.accuratemoneytracker.domain.MakeCommands.Goal
+import com.androidwalesir.accuratemoneytracker.domain.MakeCommands.GoalMoney
 import com.androidwalesir.accuratemoneytracker.domain.MakeCommands.Remove
 import com.androidwalesir.accuratemoneytracker.domain.MakeCommands.Thing
 import com.androidwalesir.accuratemoneytracker.data.db.entity.HabitRuleType
@@ -176,6 +178,20 @@ class MakeCommandsTest {
         "add a new bank account" to Account(null, null, AccountType.BANK),
     )
 
+    @Test fun goals() = check(
+        "save 30000 for a new phone by june" to Goal("New phone", n("30000"), LocalDate.of(2027, 6, 30)),
+        "new goal bike 80000" to Goal("Bike", n("80000")),
+        "create a savings goal for goa trip 25k in 6 months" to Goal("Goa trip", n("25000"), today.plusMonths(6)),
+        "i want to save for a laptop" to Goal("Laptop", null),
+        "add a goal" to Goal(null, null),
+        "put 500 in my phone goal" to GoalMoney("Phone", n("500")),
+        "add 2000 to bike goal" to GoalMoney("Bike", n("2000")),
+        "saved 1500 for the goa trip goal" to GoalMoney("Goa trip", n("1500")),
+        "take 1000 out of trip goal" to GoalMoney("Trip", n("1000"), out = true),
+        "put 500 in my goal" to GoalMoney(null, n("500")),
+        "phone goal mein 500 daalo" to GoalMoney("Phone", n("500")),
+    )
+
     @Test fun takingAway() = check(
         "delete the loan with Raj" to Remove(Thing.LOAN, "Raj"),
         "remove Amit's loan" to Remove(Thing.LOAN, "Amit"),
@@ -196,6 +212,7 @@ class MakeCommandsTest {
         "can i afford a 5000 phone" to null, "went on a trip 500" to null, "paid home loan emi 12000" to null,
         "add expense 500 to hdfc account" to null, "add 500 to hdfc account" to null, "transfer 2000 from hdfc to cash" to null,
         "delete the last coffee" to null, "show my habits" to null, "how much budget is left" to null,
+        "how is my phone goal" to null, "saved 200 on coffee" to null, "bought a phone 30000" to null, "save 500" to null,
     )
 
     @Test fun missingPartsAreFilledIn() {

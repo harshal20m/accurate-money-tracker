@@ -42,6 +42,9 @@ sealed interface NewThing : PendingChange {
     data class Categories(val items: List<CategoryEntity>, val under: CategoryEntity?) : NewThing
     data class Project(val project: ProjectEntity) : NewThing
     data class Account(val account: AccountEntity) : NewThing
+    data class Goal(val goal: com.androidwalesir.accuratemoneytracker.data.db.entity.GoalEntity) : NewThing
+    /** [money] put aside for [goal] ([out]: taken out); [savedAfter] is where it stands then. */
+    data class GoalMoney(val goal: com.androidwalesir.accuratemoneytracker.data.db.entity.GoalEntity, val money: Money, val out: Boolean, val savedAfter: Money) : NewThing
     /** Settled loans with [person] taken off the list, like the swipe in Lending. */
     data class RemoveLoans(val person: String, val ids: List<Long>) : NewThing
     /** Archived, not deleted: its ticks stay, so Undo brings it back as it was. */
@@ -60,6 +63,7 @@ class MakeRunner @Inject constructor(
     private val transactions: TransactionRepository,
     private val commands: ChatCommandRunner,
     private val budgets: com.androidwalesir.accuratemoneytracker.data.repo.BudgetRepository,
+    private val goals: com.androidwalesir.accuratemoneytracker.data.repo.GoalRepository,
     private val clock: Clock,
 ) {
     /** What the app knows; [topic] finds the category a word names. */
@@ -148,6 +152,28 @@ class MakeRunner @Inject constructor(
                 val opening = if (m.type == AccountType.CREDIT_CARD) 0L else money?.minor ?: 0L
                 Reply.Confirm(NewThing.Account(AccountEntity(name = m.name!!, type = m.type, currency = k.base.code, openingBalanceMinor = opening, color = colorFor(m.name), icon = icon, createdAt = 0, updatedAt = 0)))
             }
+            is MakeCommands.Goal -> {
+                val all = goals.observeGoals().first()
+                if (all.any { it.goal.name.equals(m.name, true) }) return Reply.Note(NoteKind.EXISTS)
+                val money = commands.money(m.amount!!, k.base) ?: return Reply.Note(NoteKind.FAILED)
+                Reply.Confirm(NewThing.Goal(com.androidwalesir.accuratemoneytracker.data.db.entity.GoalEntity(
+                    name = m.name!!, icon = goalIcon(m.name), color = colorFor(m.name), targetMinor = money.minor, currency = k.base.code,
+                    deadline = m.deadline?.let(DayKey::of), createdAt = 0,
+                )))
+            }
+            is MakeCommands.GoalMoney -> {
+                val all = goals.observeGoals().first()
+                if (all.isEmpty()) return Reply.Note(NoteKind.NO_GOAL)
+                val row = if (m.name == null) all.singleOrNull() ?: return Reply.Ask(m, MakeCommands.Need.NAME)
+                else all.firstOrNull { it.goal.name.equals(m.name, true) }
+                    ?: all.filter { it.goal.name.contains(m.name, true) || m.name.contains(it.goal.name, true) }.singleOrNull()
+                    ?: all.filter { g -> m.name.lowercase().split(' ').any { w -> w.length >= 3 && g.goal.name.lowercase().split(' ').contains(w) } }.singleOrNull()
+                    ?: return Reply.Note(NoteKind.NO_GOAL)
+                val currency = CurrencyCode(row.goal.currency)
+                val money = commands.money(m.amount!!, currency) ?: return Reply.Note(NoteKind.FAILED)
+                if (m.out && money.minor > row.savedMinor) return Reply.Note(NoteKind.TOO_MUCH)
+                Reply.Confirm(NewThing.GoalMoney(row.goal, money, m.out, Money(row.savedMinor + if (m.out) -money.minor else money.minor, currency)))
+            }
             is MakeCommands.Remove -> when (m.thing) {
                 MakeCommands.Thing.LOAN -> {
                     val rows = lending.observeLoans().first().filter { !it.loan.isRemoved }
@@ -210,6 +236,8 @@ class MakeRunner @Inject constructor(
             }
             is NewThing.Project -> projects.save(c.project).let { id -> suspend { projects.delete(id); Unit } }
             is NewThing.Account -> accounts.save(c.account).let { id -> suspend { accounts.delete(id); Unit } }
+            is NewThing.Goal -> goals.save(c.goal).let { id -> suspend { goals.delete(id); Unit } }
+            is NewThing.GoalMoney -> goals.deposit(c.goal.id, if (c.out) -c.money.minor else c.money.minor)
             is NewThing.RemoveLoans -> { lending.setRemoved(c.ids, true); suspend { lending.setRemoved(c.ids, false) } }
             is NewThing.RemoveHabit -> {
                 val now = habits.get(c.habit.id) ?: return null
@@ -239,10 +267,20 @@ class MakeRunner @Inject constructor(
             ?: words.filter { it.length >= 3 }.firstNotNullOfOrNull { k.topic(it)?.icon } ?: "🏷️"
     }
 
+    private fun goalIcon(name: String): String {
+        val n = name.lowercase()
+        return GOAL_ICONS.firstOrNull { (keys, _) -> keys.split(' ').any { Regex("\\b$it").containsMatchIn(n) } }?.second ?: "🎯"
+    }
+
     private fun colorFor(name: String) = COLORS[(name.lowercase().hashCode() and 0x7fffffff) % COLORS.size]
 
     private companion object {
         val COLORS = com.androidwalesir.accuratemoneytracker.ui.theme.PickerColors
+        val GOAL_ICONS = listOf(
+            "phone mobile iphone" to "📱", "laptop computer pc macbook" to "💻", "bike scooter activa" to "🏍️", "car" to "🚗", "trip travel holiday vacation flight goa manali" to "✈️",
+            "house home flat rent deposit" to "🏠", "wedding shaadi ring" to "💍", "study college course fees education" to "🎓", "gift birthday diwali" to "🎁",
+            "health hospital medical emergency" to "🩺", "rainy emergency fund" to "🐷",
+        )
         val ICONS = listOf(
             "pet dog cat puppy kutta billi" to "🐾", "garden plant flower" to "🪴", "kid child bachche bachcha toy" to "🧸", "baby" to "👶", "gym fitness workout yoga" to "🏋️", "sport cricket football badminton" to "🏏",
             "game gaming" to "🎮", "donation charity daan" to "🤲", "temple puja pooja mandir" to "🛕", "beauty salon parlour haircut makeup" to "💇", "freelance side" to "💻", "invest stock mutual sip share" to "📈",
