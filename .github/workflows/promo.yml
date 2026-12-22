@@ -28,9 +28,9 @@ jobs:
         working-directory: promo
         run: |
           sudo apt-get install -y -q espeak-ng
-          pip install -q torch --index-url https://download.pytorch.org/whl/cpu
-          pip install -q "kokoro>=0.9.4" soundfile numpy
-          python tts.py src/lines.json public/vo.wav out/voices 2>&1 | grep -v Warning | tee voice-log.txt
+          pip install -q "torch==2.5.1" --index-url https://download.pytorch.org/whl/cpu
+          pip install -q "kokoro==0.9.4" soundfile "numpy<2.3"
+          python tts.py src/lines.json public/vo.wav out/voices 2>&1 | grep -v Warning | tee voice-log.txt; test "${PIPESTATUS[0]}" = 0
       - name: Install
         working-directory: promo
         run: npm install --no-audit --no-fund
