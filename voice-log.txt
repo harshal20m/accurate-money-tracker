@@ -1,0 +1,428 @@
++ sudo apt-get install -y -q espeak-ng
+Reading package lists...
+Building dependency tree...
+Reading state information...
+Solving dependencies...
+The following additional packages will be installed:
+  espeak-ng-data libespeak-ng1 libpcaudio0 libsonic0
+The following NEW packages will be installed:
+  espeak-ng espeak-ng-data libespeak-ng1 libpcaudio0 libsonic0
+0 upgraded, 5 newly installed, 0 to remove and 97 not upgraded.
+Need to get 11.5 MB of archives.
+After this operation, 29.1 MB of additional disk space will be used.
+Get:1 file:/etc/apt/apt-mirrors.txt Mirrorlist [144 B]
+Get:2 http://azure.archive.ubuntu.com/ubuntu resolute/main amd64v3 libpcaudio0 amd64 1.3-1build1 [9272 B]
+Get:3 http://azure.archive.ubuntu.com/ubuntu resolute/main amd64v3 libsonic0 amd64 0.2.0-13build2 [11.6 kB]
+Get:4 http://azure.archive.ubuntu.com/ubuntu resolute/main amd64v3 espeak-ng-data amd64 1.52.0+dfsg-5build1 [9261 kB]
+Get:5 http://azure.archive.ubuntu.com/ubuntu resolute/main amd64v3 libespeak-ng1 amd64 1.52.0+dfsg-5build1 [213 kB]
+Get:6 http://azure.archive.ubuntu.com/ubuntu resolute/universe amd64v3 espeak-ng amd64 1.52.0+dfsg-5build1 [2017 kB]
+Fetched 11.5 MB in 0s (61.6 MB/s)
+Selecting previously unselected package libpcaudio0:amd64.
+(Reading database ... (Reading database ... 5%(Reading database ... 10%(Reading database ... 15%(Reading database ... 20%(Reading database ... 25%(Reading database ... 30%(Reading database ... 35%(Reading database ... 40%(Reading database ... 45%(Reading database ... 50%(Reading database ... 55%(Reading database ... 60%(Reading database ... 65%(Reading database ... 70%(Reading database ... 75%(Reading database ... 80%(Reading database ... 85%(Reading database ... 90%(Reading database ... 95%(Reading database ... 100%(Reading database ... 215798 files and directories currently installed.)
+Preparing to unpack .../libpcaudio0_1.3-1build1_amd64v3.deb ...
+Unpacking libpcaudio0:amd64 (1.3-1build1) ...
+Selecting previously unselected package libsonic0:amd64.
+Preparing to unpack .../libsonic0_0.2.0-13build2_amd64v3.deb ...
+Unpacking libsonic0:amd64 (0.2.0-13build2) ...
+Selecting previously unselected package espeak-ng-data:amd64.
+Preparing to unpack .../espeak-ng-data_1.52.0+dfsg-5build1_amd64v3.deb ...
+Unpacking espeak-ng-data:amd64 (1.52.0+dfsg-5build1) ...
+Selecting previously unselected package libespeak-ng1:amd64.
+Preparing to unpack .../libespeak-ng1_1.52.0+dfsg-5build1_amd64v3.deb ...
+Unpacking libespeak-ng1:amd64 (1.52.0+dfsg-5build1) ...
+Selecting previously unselected package espeak-ng.
+Preparing to unpack .../espeak-ng_1.52.0+dfsg-5build1_amd64v3.deb ...
+Unpacking espeak-ng (1.52.0+dfsg-5build1) ...
+Setting up libpcaudio0:amd64 (1.3-1build1) ...
+Setting up libsonic0:amd64 (0.2.0-13build2) ...
+Setting up espeak-ng-data:amd64 (1.52.0+dfsg-5build1) ...
+Setting up libespeak-ng1:amd64 (1.52.0+dfsg-5build1) ...
+Setting up espeak-ng (1.52.0+dfsg-5build1) ...
+Processing triggers for man-db (2.13.1-1build1) ...
+Not building database; man-db/auto-update is not 'true'.
+Processing triggers for libc-bin (2.43-2ubuntu2.8) ...
+
+Running kernel seems to be up-to-date.
+
+Restarting services...
+
+Service restarts being deferred:
+ systemctl restart hosted-compute-agent.service
+
+No containers need to be restarted.
+
+No user sessions are running outdated binaries.
+
+No VM guests are running outdated hypervisor (qemu) binaries on this host.
++ pip install torch==2.7.1 --index-url https://download.pytorch.org/whl/cpu
+Looking in indexes: https://download.pytorch.org/whl/cpu
+Collecting torch==2.7.1
+  Downloading torch-2.7.1%2Bcpu-cp311-cp311-manylinux_2_28_x86_64.whl.metadata (27 kB)
+Collecting filelock (from torch==2.7.1)
+  Downloading filelock-4.6.1-py3-none-any.whl.metadata (2.3 kB)
+Collecting typing-extensions>=4.10.0 (from torch==2.7.1)
+  Downloading typing_extensions-4.16.0-py3-none-any.whl.metadata (3.3 kB)
+Collecting sympy>=1.13.3 (from torch==2.7.1)
+  Downloading sympy-1.14.0-py3-none-any.whl.metadata (12 kB)
+Collecting networkx (from torch==2.7.1)
+  Downloading networkx-3.6.1-py3-none-any.whl.metadata (6.8 kB)
+Collecting jinja2 (from torch==2.7.1)
+  Downloading jinja2-3.1.6-py3-none-any.whl.metadata (2.9 kB)
+Collecting fsspec (from torch==2.7.1)
+  Downloading fsspec-2026.9.0-py3-none-any.whl.metadata (10 kB)
+Collecting mpmath<1.4,>=1.1.0 (from sympy>=1.13.3->torch==2.7.1)
+  Downloading mpmath-1.3.0-py3-none-any.whl.metadata (8.6 kB)
+Collecting MarkupSafe>=2.0 (from jinja2->torch==2.7.1)
+  Downloading markupsafe-3.0.3-cp311-cp311-manylinux2014_x86_64.manylinux_2_17_x86_64.manylinux_2_28_x86_64.whl.metadata (2.7 kB)
+Downloading torch-2.7.1%2Bcpu-cp311-cp311-manylinux_2_28_x86_64.whl (176.0 MB)
+   ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ 176.0/176.0 MB 124.9 MB/s  0:00:01
+Downloading sympy-1.14.0-py3-none-any.whl (6.3 MB)
+   ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ 6.3/6.3 MB 200.1 MB/s  0:00:00
+Downloading mpmath-1.3.0-py3-none-any.whl (536 kB)
+   ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ 536.2/536.2 kB 89.4 MB/s  0:00:00
+Downloading typing_extensions-4.16.0-py3-none-any.whl (45 kB)
+Downloading filelock-4.6.1-py3-none-any.whl (250 kB)
+Downloading fsspec-2026.9.0-py3-none-any.whl (221 kB)
+Downloading jinja2-3.1.6-py3-none-any.whl (134 kB)
+Downloading markupsafe-3.0.3-cp311-cp311-manylinux2014_x86_64.manylinux_2_17_x86_64.manylinux_2_28_x86_64.whl (22 kB)
+Downloading networkx-3.6.1-py3-none-any.whl (2.1 MB)
+   ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ 2.1/2.1 MB 180.9 MB/s  0:00:00
+Installing collected packages: mpmath, typing-extensions, sympy, networkx, MarkupSafe, fsspec, filelock, jinja2, torch
+
+Successfully installed MarkupSafe-3.0.3 filelock-4.6.1 fsspec-2026.9.0 jinja2-3.1.6 mpmath-1.3.0 networkx-3.6.1 sympy-1.14.0 torch-2.7.1+cpu typing-extensions-4.16.0
++ pip install kokoro==0.9.4 soundfile 'transformers>=4.48,<5'
+Collecting kokoro==0.9.4
+  Downloading kokoro-0.9.4-py3-none-any.whl.metadata (21 kB)
+Collecting soundfile
+  Downloading soundfile-0.14.0-py2.py3-none-manylinux_2_28_x86_64.whl.metadata (18 kB)
+Collecting transformers<5,>=4.48
+  Downloading transformers-4.57.6-py3-none-any.whl.metadata (43 kB)
+Collecting huggingface-hub (from kokoro==0.9.4)
+  Downloading huggingface_hub-2.8.0-py3-none-any.whl.metadata (16 kB)
+Collecting loguru (from kokoro==0.9.4)
+  Downloading loguru-0.8.0-py3-none-any.whl.metadata (23 kB)
+Collecting misaki>=0.9.4 (from misaki[en]>=0.9.4->kokoro==0.9.4)
+  Downloading misaki-0.9.4-py3-none-any.whl.metadata (19 kB)
+Collecting numpy (from kokoro==0.9.4)
+  Downloading numpy-2.4.6-cp311-cp311-manylinux_2_27_x86_64.manylinux_2_28_x86_64.whl.metadata (6.6 kB)
+Requirement already satisfied: torch in /opt/hostedtoolcache/Python/3.11.18/x64/lib/python3.11/site-packages (from kokoro==0.9.4) (2.7.1+cpu)
+Requirement already satisfied: filelock in /opt/hostedtoolcache/Python/3.11.18/x64/lib/python3.11/site-packages (from transformers<5,>=4.48) (4.6.1)
+Collecting huggingface-hub (from kokoro==0.9.4)
+  Downloading huggingface_hub-0.36.2-py3-none-any.whl.metadata (15 kB)
+Collecting packaging>=20.0 (from transformers<5,>=4.48)
+  Downloading packaging-26.4-py3-none-any.whl.metadata (3.5 kB)
+Collecting pyyaml>=5.1 (from transformers<5,>=4.48)
+  Downloading pyyaml-6.0.5-cp311-cp311-manylinux2014_x86_64.manylinux_2_17_x86_64.manylinux_2_28_x86_64.whl.metadata (2.3 kB)
+Collecting regex!=2019.12.17 (from transformers<5,>=4.48)
+  Downloading regex-2026.12.19-cp311-cp311-manylinux2014_x86_64.manylinux_2_17_x86_64.manylinux_2_28_x86_64.whl.metadata (42 kB)
+Collecting requests (from transformers<5,>=4.48)
+  Downloading requests-2.34.2-py3-none-any.whl.metadata (4.8 kB)
+Collecting tokenizers<=0.23.0,>=0.22.0 (from transformers<5,>=4.48)
+  Downloading tokenizers-0.22.2-cp39-abi3-manylinux_2_17_x86_64.manylinux2014_x86_64.whl.metadata (7.3 kB)
+Collecting safetensors>=0.4.3 (from transformers<5,>=4.48)
+  Downloading safetensors-0.8.0-cp310-abi3-manylinux_2_17_x86_64.manylinux2014_x86_64.whl.metadata (4.2 kB)
+Collecting tqdm>=4.27 (from transformers<5,>=4.48)
+  Downloading tqdm-4.70.2-py3-none-any.whl.metadata (57 kB)
+Requirement already satisfied: fsspec>=2023.5.0 in /opt/hostedtoolcache/Python/3.11.18/x64/lib/python3.11/site-packages (from huggingface-hub->kokoro==0.9.4) (2026.9.0)
+Collecting hf-xet<2.0.0,>=1.1.3 (from huggingface-hub->kokoro==0.9.4)
+  Downloading hf_xet-1.8.2-cp38-abi3-manylinux2014_x86_64.manylinux_2_17_x86_64.whl.metadata (4.9 kB)
+Requirement already satisfied: typing-extensions>=3.7.4.3 in /opt/hostedtoolcache/Python/3.11.18/x64/lib/python3.11/site-packages (from huggingface-hub->kokoro==0.9.4) (4.16.0)
+Collecting cffi>=1.0 (from soundfile)
+  Downloading cffi-2.1.1-cp311-cp311-manylinux2014_x86_64.manylinux_2_17_x86_64.whl.metadata (2.5 kB)
+Collecting pycparser (from cffi>=1.0->soundfile)
+  Downloading pycparser-3.12-py3-none-any.whl.metadata (9.7 kB)
+Collecting addict (from misaki>=0.9.4->misaki[en]>=0.9.4->kokoro==0.9.4)
+  Downloading addict-2.4.0-py3-none-any.whl.metadata (1.0 kB)
+Collecting espeakng-loader (from misaki[en]>=0.9.4->kokoro==0.9.4)
+  Downloading espeakng_loader-0.2.4-py3-none-manylinux_2_17_x86_64.manylinux2014_x86_64.whl.metadata (1.3 kB)
+Collecting num2words (from misaki[en]>=0.9.4->kokoro==0.9.4)
+  Downloading num2words-0.5.14-py3-none-any.whl.metadata (13 kB)
+Collecting phonemizer-fork (from misaki[en]>=0.9.4->kokoro==0.9.4)
+  Downloading phonemizer_fork-3.3.2-py3-none-any.whl.metadata (48 kB)
+Collecting spacy (from misaki[en]>=0.9.4->kokoro==0.9.4)
+  Downloading spacy-3.8.21-cp311-cp311-manylinux_2_24_x86_64.manylinux_2_28_x86_64.whl.metadata (28 kB)
+Collecting spacy-curated-transformers (from misaki[en]>=0.9.4->kokoro==0.9.4)
+  Downloading spacy_curated_transformers-2.1.2-py2.py3-none-any.whl.metadata (2.8 kB)
+Collecting docopt>=0.6.2 (from num2words->misaki[en]>=0.9.4->kokoro==0.9.4)
+  Downloading docopt-0.6.2.tar.gz (25 kB)
+  Installing build dependencies: started
+  Installing build dependencies: finished with status 'done'
+  Getting requirements to build wheel: started
+  Getting requirements to build wheel: finished with status 'done'
+  Preparing metadata (pyproject.toml): started
+  Preparing metadata (pyproject.toml): finished with status 'done'
+Collecting attrs>=18.1 (from phonemizer-fork->misaki[en]>=0.9.4->kokoro==0.9.4)
+  Downloading attrs-26.1.0-py3-none-any.whl.metadata (8.8 kB)
+Collecting dlinfo (from phonemizer-fork->misaki[en]>=0.9.4->kokoro==0.9.4)
+  Downloading dlinfo-2.0.0-py3-none-any.whl.metadata (1.1 kB)
+Collecting joblib (from phonemizer-fork->misaki[en]>=0.9.4->kokoro==0.9.4)
+  Downloading joblib-1.6.0-py3-none-any.whl.metadata (6.5 kB)
+Collecting segments (from phonemizer-fork->misaki[en]>=0.9.4->kokoro==0.9.4)
+  Downloading segments-2.4.0-py2.py3-none-any.whl.metadata (3.5 kB)
+Collecting cloudpickle>=3.0 (from joblib->phonemizer-fork->misaki[en]>=0.9.4->kokoro==0.9.4)
+  Downloading cloudpickle-3.1.3-py3-none-any.whl.metadata (7.1 kB)
+Collecting charset_normalizer<4,>=2 (from requests->transformers<5,>=4.48)
+  Downloading charset_normalizer-3.5.3-cp311-cp311-manylinux1_x86_64.manylinux_2_28_x86_64.manylinux_2_5_x86_64.whl.metadata (43 kB)
+Collecting idna<4,>=2.5 (from requests->transformers<5,>=4.48)
+  Downloading idna-3.22-py3-none-any.whl.metadata (7.2 kB)
+Collecting urllib3<3,>=1.26 (from requests->transformers<5,>=4.48)
+  Downloading urllib3-2.8.1-py3-none-any.whl.metadata (6.9 kB)
+Collecting certifi>=2023.5.7 (from requests->transformers<5,>=4.48)
+  Downloading certifi-2026.11.20-py3-none-any.whl.metadata (2.5 kB)
+Collecting csvw>=1.5.6 (from segments->phonemizer-fork->misaki[en]>=0.9.4->kokoro==0.9.4)
+  Downloading csvw-4.2.0-py2.py3-none-any.whl.metadata (10 kB)
+Collecting isodate (from csvw>=1.5.6->segments->phonemizer-fork->misaki[en]>=0.9.4->kokoro==0.9.4)
+  Downloading isodate-0.7.2-py3-none-any.whl.metadata (11 kB)
+Collecting python-dateutil (from csvw>=1.5.6->segments->phonemizer-fork->misaki[en]>=0.9.4->kokoro==0.9.4)
+  Downloading python_dateutil-4.0.0-py3-none-any.whl.metadata (7.3 kB)
+Collecting rfc3986<2 (from csvw>=1.5.6->segments->phonemizer-fork->misaki[en]>=0.9.4->kokoro==0.9.4)
+  Downloading rfc3986-1.5.0-py2.py3-none-any.whl.metadata (6.5 kB)
+Collecting uritemplate>=3.0.0 (from csvw>=1.5.6->segments->phonemizer-fork->misaki[en]>=0.9.4->kokoro==0.9.4)
+  Downloading uritemplate-4.2.0-py3-none-any.whl.metadata (2.6 kB)
+Collecting babel (from csvw>=1.5.6->segments->phonemizer-fork->misaki[en]>=0.9.4->kokoro==0.9.4)
+  Downloading babel-2.19.0-py3-none-any.whl.metadata (2.6 kB)
+Collecting language-tags (from csvw>=1.5.6->segments->phonemizer-fork->misaki[en]>=0.9.4->kokoro==0.9.4)
+  Downloading language_tags-1.3.2-py3-none-any.whl.metadata (6.7 kB)
+Collecting rdflib (from csvw>=1.5.6->segments->phonemizer-fork->misaki[en]>=0.9.4->kokoro==0.9.4)
+  Downloading rdflib-7.6.0-py3-none-any.whl.metadata (12 kB)
+Collecting termcolor (from csvw>=1.5.6->segments->phonemizer-fork->misaki[en]>=0.9.4->kokoro==0.9.4)
+  Downloading termcolor-3.4.0-py3-none-any.whl.metadata (8.1 kB)
+Collecting jsonschema (from csvw>=1.5.6->segments->phonemizer-fork->misaki[en]>=0.9.4->kokoro==0.9.4)
+  Downloading jsonschema-4.26.0-py3-none-any.whl.metadata (7.6 kB)
+Collecting jsonschema-specifications>=2023.03.6 (from jsonschema->csvw>=1.5.6->segments->phonemizer-fork->misaki[en]>=0.9.4->kokoro==0.9.4)
+  Downloading jsonschema_specifications-2025.9.1-py3-none-any.whl.metadata (2.9 kB)
+Collecting referencing>=0.28.4 (from jsonschema->csvw>=1.5.6->segments->phonemizer-fork->misaki[en]>=0.9.4->kokoro==0.9.4)
+  Downloading referencing-0.37.0-py3-none-any.whl.metadata (2.8 kB)
+Collecting rpds-py>=0.25.0 (from jsonschema->csvw>=1.5.6->segments->phonemizer-fork->misaki[en]>=0.9.4->kokoro==0.9.4)
+  Downloading rpds_py-2026.9.1-cp311-cp311-manylinux_2_17_x86_64.manylinux2014_x86_64.whl.metadata (4.1 kB)
+Collecting tzdata (from python-dateutil->csvw>=1.5.6->segments->phonemizer-fork->misaki[en]>=0.9.4->kokoro==0.9.4)
+  Downloading tzdata-2026.6-py2.py3-none-any.whl.metadata (1.4 kB)
+Collecting pyparsing<4,>=2.1.0 (from rdflib->csvw>=1.5.6->segments->phonemizer-fork->misaki[en]>=0.9.4->kokoro==0.9.4)
+  Downloading pyparsing-3.3.4-py3-none-any.whl.metadata (5.8 kB)
+Collecting spacy-legacy<3.1.0,>=3.0.11 (from spacy->misaki[en]>=0.9.4->kokoro==0.9.4)
+  Downloading spacy_legacy-3.0.12-py2.py3-none-any.whl.metadata (2.8 kB)
+Collecting spacy-loggers<2.0.0,>=1.0.0 (from spacy->misaki[en]>=0.9.4->kokoro==0.9.4)
+  Downloading spacy_loggers-1.0.5-py3-none-any.whl.metadata (23 kB)
+Collecting murmurhash<1.1.0,>=0.28.0 (from spacy->misaki[en]>=0.9.4->kokoro==0.9.4)
+  Downloading murmurhash-1.0.16-cp311-cp311-manylinux1_x86_64.manylinux2014_x86_64.manylinux_2_17_x86_64.manylinux_2_5_x86_64.whl.metadata (2.3 kB)
+Collecting cymem<2.1.0,>=2.0.2 (from spacy->misaki[en]>=0.9.4->kokoro==0.9.4)
+  Downloading cymem-2.0.16-cp311-cp311-manylinux2014_x86_64.manylinux_2_17_x86_64.whl.metadata (9.7 kB)
+Collecting preshed!=3.0.14,<3.1.0,>=3.0.2 (from spacy->misaki[en]>=0.9.4->kokoro==0.9.4)
+  Downloading preshed-3.0.16-cp311-cp311-manylinux2014_x86_64.manylinux_2_17_x86_64.whl.metadata (16 kB)
+Collecting thinc!=9.*,<10.1.0,>=8.3.12 (from spacy->misaki[en]>=0.9.4->kokoro==0.9.4)
+  Downloading thinc-10.0.0-cp311-cp311-manylinux_2_27_x86_64.manylinux_2_28_x86_64.whl.metadata (14 kB)
+Collecting wasabi<1.2.0,>=0.9.1 (from spacy->misaki[en]>=0.9.4->kokoro==0.9.4)
+  Downloading wasabi-1.1.3-py3-none-any.whl.metadata (28 kB)
+Collecting srsly<3.0.0,>=2.5.3 (from spacy->misaki[en]>=0.9.4->kokoro==0.9.4)
+  Downloading srsly-2.5.6-cp311-cp311-manylinux2014_x86_64.manylinux_2_17_x86_64.whl.metadata (20 kB)
+Collecting catalogue<2.1.0,>=2.0.6 (from spacy->misaki[en]>=0.9.4->kokoro==0.9.4)
+  Downloading catalogue-2.0.10-py3-none-any.whl.metadata (14 kB)
+Collecting weasel<2.0.0,>=1.0.1 (from spacy->misaki[en]>=0.9.4->kokoro==0.9.4)
+  Downloading weasel-1.1.0-py3-none-any.whl.metadata (4.6 kB)
+Collecting confection<2.0.0,>=1.3.4 (from spacy->misaki[en]>=0.9.4->kokoro==0.9.4)
+  Downloading confection-1.3.4-py3-none-any.whl.metadata (19 kB)
+Collecting typer<1.0.0,>=0.3.0 (from spacy->misaki[en]>=0.9.4->kokoro==0.9.4)
+  Downloading typer-0.29.5-py3-none-any.whl.metadata (16 kB)
+Collecting click<9.0.0,>=8.2.1 (from spacy->misaki[en]>=0.9.4->kokoro==0.9.4)
+  Downloading click-8.5.1-py3-none-any.whl.metadata (2.6 kB)
+Collecting pydantic<3.0.0,>=2.0.0 (from spacy->misaki[en]>=0.9.4->kokoro==0.9.4)
+  Downloading pydantic-2.14.4-py3-none-any.whl.metadata (143 kB)
+Requirement already satisfied: jinja2 in /opt/hostedtoolcache/Python/3.11.18/x64/lib/python3.11/site-packages (from spacy->misaki[en]>=0.9.4->kokoro==0.9.4) (3.1.6)
+Requirement already satisfied: setuptools in /opt/hostedtoolcache/Python/3.11.18/x64/lib/python3.11/site-packages (from spacy->misaki[en]>=0.9.4->kokoro==0.9.4) (79.0.1)
+Collecting annotated-types>=0.6.0 (from pydantic<3.0.0,>=2.0.0->spacy->misaki[en]>=0.9.4->kokoro==0.9.4)
+  Downloading annotated_types-0.8.0-py3-none-any.whl.metadata (15 kB)
+Collecting pydantic-core==2.50.5 (from pydantic<3.0.0,>=2.0.0->spacy->misaki[en]>=0.9.4->kokoro==0.9.4)
+  Downloading pydantic_core-2.50.5-cp311-cp311-manylinux2014_x86_64.manylinux_2_17_x86_64.whl.metadata (6.6 kB)
+Collecting typing-inspection>=0.4.4 (from pydantic<3.0.0,>=2.0.0->spacy->misaki[en]>=0.9.4->kokoro==0.9.4)
+  Downloading typing_inspection-0.4.5-py3-none-any.whl.metadata (2.6 kB)
+Collecting blis<1.4.0,>=1.3.0 (from thinc!=9.*,<10.1.0,>=8.3.12->spacy->misaki[en]>=0.9.4->kokoro==0.9.4)
+  Downloading blis-1.3.4-cp311-cp311-manylinux2014_x86_64.manylinux_2_17_x86_64.manylinux_2_28_x86_64.whl.metadata (8.4 kB)
+Collecting shellingham>=1.3.0 (from typer<1.0.0,>=0.3.0->spacy->misaki[en]>=0.9.4->kokoro==0.9.4)
+  Downloading shellingham-1.5.4-py2.py3-none-any.whl.metadata (3.5 kB)
+Collecting rich>=13.8.0 (from typer<1.0.0,>=0.3.0->spacy->misaki[en]>=0.9.4->kokoro==0.9.4)
+  Downloading rich-15.0.0-py3-none-any.whl.metadata (18 kB)
+Collecting annotated-doc>=0.0.2 (from typer<1.0.0,>=0.3.0->spacy->misaki[en]>=0.9.4->kokoro==0.9.4)
+  Downloading annotated_doc-0.0.7-py3-none-any.whl.metadata (6.4 kB)
+Collecting cloudpathlib>=0.7.0 (from weasel<2.0.0,>=1.0.1->spacy->misaki[en]>=0.9.4->kokoro==0.9.4)
+  Downloading cloudpathlib-0.26.0-py3-none-any.whl.metadata (16 kB)
+Collecting smart-open>=5.2.1 (from smart-open[http]>=5.2.1->weasel<2.0.0,>=1.0.1->spacy->misaki[en]>=0.9.4->kokoro==0.9.4)
+  Downloading smart_open-10.0.6-py3-none-any.whl.metadata (25 kB)
+Collecting httpx2>=2.1.0 (from weasel<2.0.0,>=1.0.1->spacy->misaki[en]>=0.9.4->kokoro==0.9.4)
+  Downloading httpx2-2.18.1-py3-none-any.whl.metadata (9.7 kB)
+Collecting anyio>=4.10 (from httpx2>=2.1.0->weasel<2.0.0,>=1.0.1->spacy->misaki[en]>=0.9.4->kokoro==0.9.4)
+  Downloading anyio-4.16.0-py3-none-any.whl.metadata (4.7 kB)
+Collecting httpcore2==2.18.1 (from httpx2>=2.1.0->weasel<2.0.0,>=1.0.1->spacy->misaki[en]>=0.9.4->kokoro==0.9.4)
+  Downloading httpcore2-2.18.1-py3-none-any.whl.metadata (31 kB)
+Collecting truststore>=0.10 (from httpx2>=2.1.0->weasel<2.0.0,>=1.0.1->spacy->misaki[en]>=0.9.4->kokoro==0.9.4)
+  Downloading truststore-0.10.5-py3-none-any.whl.metadata (4.5 kB)
+Collecting h11>=0.16 (from httpcore2==2.18.1->httpx2>=2.1.0->weasel<2.0.0,>=1.0.1->spacy->misaki[en]>=0.9.4->kokoro==0.9.4)
+  Downloading h11-0.16.0-py3-none-any.whl.metadata (8.3 kB)
+Collecting markdown-it-py>=2.2.0 (from rich>=13.8.0->typer<1.0.0,>=0.3.0->spacy->misaki[en]>=0.9.4->kokoro==0.9.4)
+  Downloading markdown_it_py-4.4.0-py3-none-any.whl.metadata (8.1 kB)
+Collecting pygments<3.0.0,>=2.13.0 (from rich>=13.8.0->typer<1.0.0,>=0.3.0->spacy->misaki[en]>=0.9.4->kokoro==0.9.4)
+  Downloading pygments-2.21.1-py3-none-any.whl.metadata (2.5 kB)
+Collecting mdurl~=0.1 (from markdown-it-py>=2.2.0->rich>=13.8.0->typer<1.0.0,>=0.3.0->spacy->misaki[en]>=0.9.4->kokoro==0.9.4)
+  Downloading mdurl-0.1.2-py3-none-any.whl.metadata (1.6 kB)
+Collecting wrapt (from smart-open>=5.2.1->smart-open[http]>=5.2.1->weasel<2.0.0,>=1.0.1->spacy->misaki[en]>=0.9.4->kokoro==0.9.4)
+  Downloading wrapt-2.5.2-cp311-cp311-manylinux1_x86_64.manylinux_2_28_x86_64.manylinux_2_5_x86_64.whl.metadata (7.6 kB)
+Requirement already satisfied: MarkupSafe>=2.0 in /opt/hostedtoolcache/Python/3.11.18/x64/lib/python3.11/site-packages (from jinja2->spacy->misaki[en]>=0.9.4->kokoro==0.9.4) (3.0.3)
+Collecting curated-transformers<3.0.0,>=2.0.0 (from spacy-curated-transformers->misaki[en]>=0.9.4->kokoro==0.9.4)
+  Downloading curated_transformers-2.0.1-py2.py3-none-any.whl.metadata (5.3 kB)
+Collecting curated-tokenizers<3.0.0,>=2.0.0 (from spacy-curated-transformers->misaki[en]>=0.9.4->kokoro==0.9.4)
+  Downloading curated_tokenizers-2.0.1-cp311-cp311-manylinux_2_27_x86_64.manylinux_2_28_x86_64.whl.metadata (2.0 kB)
+Collecting spacy-curated-transformers (from misaki[en]>=0.9.4->kokoro==0.9.4)
+  Downloading spacy_curated_transformers-2.1.1-py2.py3-none-any.whl.metadata (2.8 kB)
+Collecting spacy (from misaki[en]>=0.9.4->kokoro==0.9.4)
+  Downloading spacy-4.0.0.dev3-cp311-cp311-manylinux_2_17_x86_64.manylinux2014_x86_64.whl.metadata (26 kB)
+INFO: pip is looking at multiple versions of spacy-curated-transformers to determine which version is compatible with other requirements. This could take a while.
+Collecting spacy-curated-transformers (from misaki[en]>=0.9.4->kokoro==0.9.4)
+  Downloading spacy_curated_transformers-2.0.0-py2.py3-none-any.whl.metadata (2.8 kB)
+  Downloading spacy_curated_transformers-0.3.1-py2.py3-none-any.whl.metadata (2.7 kB)
+Collecting curated-transformers<0.2.0,>=0.1.0 (from spacy-curated-transformers->misaki[en]>=0.9.4->kokoro==0.9.4)
+  Downloading curated_transformers-0.1.1-py2.py3-none-any.whl.metadata (965 bytes)
+Collecting curated-tokenizers<0.1.0,>=0.0.9 (from spacy-curated-transformers->misaki[en]>=0.9.4->kokoro==0.9.4)
+  Downloading curated_tokenizers-0.0.10-cp311-cp311-manylinux_2_27_x86_64.manylinux_2_28_x86_64.whl.metadata (2.0 kB)
+Requirement already satisfied: sympy>=1.13.3 in /opt/hostedtoolcache/Python/3.11.18/x64/lib/python3.11/site-packages (from torch->kokoro==0.9.4) (1.14.0)
+Requirement already satisfied: networkx in /opt/hostedtoolcache/Python/3.11.18/x64/lib/python3.11/site-packages (from torch->kokoro==0.9.4) (3.6.1)
+Requirement already satisfied: mpmath<1.4,>=1.1.0 in /opt/hostedtoolcache/Python/3.11.18/x64/lib/python3.11/site-packages (from sympy>=1.13.3->torch->kokoro==0.9.4) (1.3.0)
+Downloading kokoro-0.9.4-py3-none-any.whl (32 kB)
+Downloading transformers-4.57.6-py3-none-any.whl (12.0 MB)
+   ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ 12.0/12.0 MB 71.6 MB/s  0:00:00
+Downloading huggingface_hub-0.36.2-py3-none-any.whl (566 kB)
+   ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ 566.4/566.4 kB 104.4 MB/s  0:00:00
+Downloading hf_xet-1.8.2-cp38-abi3-manylinux2014_x86_64.manylinux_2_17_x86_64.whl (4.4 MB)
+   ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ 4.4/4.4 MB 287.1 MB/s  0:00:00
+Downloading tokenizers-0.22.2-cp39-abi3-manylinux_2_17_x86_64.manylinux2014_x86_64.whl (3.3 MB)
+   ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ 3.3/3.3 MB 221.0 MB/s  0:00:00
+Downloading soundfile-0.14.0-py2.py3-none-manylinux_2_28_x86_64.whl (1.3 MB)
+   ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ 1.3/1.3 MB 211.2 MB/s  0:00:00
+Downloading cffi-2.1.1-cp311-cp311-manylinux2014_x86_64.manylinux_2_17_x86_64.whl (217 kB)
+Downloading misaki-0.9.4-py3-none-any.whl (3.6 MB)
+   ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ 3.6/3.6 MB 65.1 MB/s  0:00:00
+Downloading numpy-2.4.6-cp311-cp311-manylinux_2_27_x86_64.manylinux_2_28_x86_64.whl (16.9 MB)
+   ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ 16.9/16.9 MB 330.5 MB/s  0:00:00
+Downloading packaging-26.4-py3-none-any.whl (140 kB)
+Downloading pyyaml-6.0.5-cp311-cp311-manylinux2014_x86_64.manylinux_2_17_x86_64.manylinux_2_28_x86_64.whl (828 kB)
+   ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ 828.8/828.8 kB 196.0 MB/s  0:00:00
+Downloading regex-2026.12.19-cp311-cp311-manylinux2014_x86_64.manylinux_2_17_x86_64.manylinux_2_28_x86_64.whl (820 kB)
+   ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ 820.9/820.9 kB 183.7 MB/s  0:00:00
+Downloading safetensors-0.8.0-cp310-abi3-manylinux_2_17_x86_64.manylinux2014_x86_64.whl (516 kB)
+Downloading tqdm-4.70.2-py3-none-any.whl (80 kB)
+Downloading addict-2.4.0-py3-none-any.whl (3.8 kB)
+Downloading espeakng_loader-0.2.4-py3-none-manylinux_2_17_x86_64.manylinux2014_x86_64.whl (10.1 MB)
+   ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ 10.1/10.1 MB 55.3 MB/s  0:00:00
+Downloading loguru-0.8.0-py3-none-any.whl (69 kB)
+Downloading num2words-0.5.14-py3-none-any.whl (163 kB)
+Downloading phonemizer_fork-3.3.2-py3-none-any.whl (82 kB)
+Downloading attrs-26.1.0-py3-none-any.whl (67 kB)
+Downloading dlinfo-2.0.0-py3-none-any.whl (3.7 kB)
+Downloading joblib-1.6.0-py3-none-any.whl (306 kB)
+Downloading cloudpickle-3.1.3-py3-none-any.whl (22 kB)
+Downloading pycparser-3.12-py3-none-any.whl (62 kB)
+Downloading requests-2.34.2-py3-none-any.whl (73 kB)
+Downloading charset_normalizer-3.5.3-cp311-cp311-manylinux1_x86_64.manylinux_2_28_x86_64.manylinux_2_5_x86_64.whl (263 kB)
+Downloading idna-3.22-py3-none-any.whl (70 kB)
+Downloading urllib3-2.8.1-py3-none-any.whl (137 kB)
+Downloading certifi-2026.11.20-py3-none-any.whl (127 kB)
+Downloading segments-2.4.0-py2.py3-none-any.whl (16 kB)
+Downloading csvw-4.2.0-py2.py3-none-any.whl (69 kB)
+Downloading rfc3986-1.5.0-py2.py3-none-any.whl (31 kB)
+Downloading uritemplate-4.2.0-py3-none-any.whl (11 kB)
+Downloading babel-2.19.0-py3-none-any.whl (11.0 MB)
+   ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ 11.0/11.0 MB 268.0 MB/s  0:00:00
+Downloading isodate-0.7.2-py3-none-any.whl (22 kB)
+Downloading jsonschema-4.26.0-py3-none-any.whl (90 kB)
+Downloading jsonschema_specifications-2025.9.1-py3-none-any.whl (18 kB)
+Downloading referencing-0.37.0-py3-none-any.whl (26 kB)
+Downloading rpds_py-2026.9.1-cp311-cp311-manylinux_2_17_x86_64.manylinux2014_x86_64.whl (375 kB)
+Downloading language_tags-1.3.2-py3-none-any.whl (216 kB)
+Downloading python_dateutil-4.0.0-py3-none-any.whl (92 kB)
+Downloading rdflib-7.6.0-py3-none-any.whl (615 kB)
+   ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ 615.4/615.4 kB 125.7 MB/s  0:00:00
+Downloading pyparsing-3.3.4-py3-none-any.whl (124 kB)
+Downloading spacy-3.8.21-cp311-cp311-manylinux_2_24_x86_64.manylinux_2_28_x86_64.whl (7.7 MB)
+   ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ 7.7/7.7 MB 169.2 MB/s  0:00:00
+Downloading catalogue-2.0.10-py3-none-any.whl (17 kB)
+Downloading click-8.5.1-py3-none-any.whl (126 kB)
+Downloading confection-1.3.4-py3-none-any.whl (35 kB)
+Downloading cymem-2.0.16-cp311-cp311-manylinux2014_x86_64.manylinux_2_17_x86_64.whl (253 kB)
+Downloading murmurhash-1.0.16-cp311-cp311-manylinux1_x86_64.manylinux2014_x86_64.manylinux_2_17_x86_64.manylinux_2_5_x86_64.whl (127 kB)
+Downloading preshed-3.0.16-cp311-cp311-manylinux2014_x86_64.manylinux_2_17_x86_64.whl (933 kB)
+   ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ 933.9/933.9 kB 188.3 MB/s  0:00:00
+Downloading pydantic-2.14.4-py3-none-any.whl (494 kB)
+Downloading pydantic_core-2.50.5-cp311-cp311-manylinux2014_x86_64.manylinux_2_17_x86_64.whl (2.3 MB)
+   ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ 2.3/2.3 MB 260.9 MB/s  0:00:00
+Downloading spacy_legacy-3.0.12-py2.py3-none-any.whl (29 kB)
+Downloading spacy_loggers-1.0.5-py3-none-any.whl (22 kB)
+Downloading srsly-2.5.6-cp311-cp311-manylinux2014_x86_64.manylinux_2_17_x86_64.whl (1.2 MB)
+   ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ 1.2/1.2 MB 197.4 MB/s  0:00:00
+Downloading thinc-10.0.0-cp311-cp311-manylinux_2_27_x86_64.manylinux_2_28_x86_64.whl (4.5 MB)
+   ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ 4.5/4.5 MB 151.7 MB/s  0:00:00
+Downloading blis-1.3.4-cp311-cp311-manylinux2014_x86_64.manylinux_2_17_x86_64.manylinux_2_28_x86_64.whl (14.3 MB)
+   ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ 14.3/14.3 MB 58.9 MB/s  0:00:00
+Downloading typer-0.29.5-py3-none-any.whl (124 kB)
+Downloading wasabi-1.1.3-py3-none-any.whl (27 kB)
+Downloading weasel-1.1.0-py3-none-any.whl (55 kB)
+Downloading annotated_doc-0.0.7-py3-none-any.whl (5.3 kB)
+Downloading annotated_types-0.8.0-py3-none-any.whl (13 kB)
+Downloading cloudpathlib-0.26.0-py3-none-any.whl (66 kB)
+Downloading httpx2-2.18.1-py3-none-any.whl (99 kB)
+Downloading httpcore2-2.18.1-py3-none-any.whl (87 kB)
+Downloading anyio-4.16.0-py3-none-any.whl (134 kB)
+Downloading h11-0.16.0-py3-none-any.whl (37 kB)
+Downloading rich-15.0.0-py3-none-any.whl (310 kB)
+Downloading pygments-2.21.1-py3-none-any.whl (1.3 MB)
+   ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ 1.3/1.3 MB 139.2 MB/s  0:00:00
+Downloading markdown_it_py-4.4.0-py3-none-any.whl (100 kB)
+Downloading mdurl-0.1.2-py3-none-any.whl (10.0 kB)
+Downloading shellingham-1.5.4-py2.py3-none-any.whl (9.8 kB)
+Downloading smart_open-10.0.6-py3-none-any.whl (77 kB)
+Downloading truststore-0.10.5-py3-none-any.whl (19 kB)
+Downloading typing_inspection-0.4.5-py3-none-any.whl (14 kB)
+Downloading spacy_curated_transformers-0.3.1-py2.py3-none-any.whl (237 kB)
+Downloading curated_tokenizers-0.0.10-cp311-cp311-manylinux_2_27_x86_64.manylinux_2_28_x86_64.whl (6.3 MB)
+   ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ 6.3/6.3 MB 106.5 MB/s  0:00:00
+Downloading curated_transformers-0.1.1-py2.py3-none-any.whl (25 kB)
+Downloading termcolor-3.4.0-py3-none-any.whl (11 kB)
+Downloading tzdata-2026.6-py2.py3-none-any.whl (348 kB)
+Downloading wrapt-2.5.2-cp311-cp311-manylinux1_x86_64.manylinux_2_28_x86_64.manylinux_2_5_x86_64.whl (240 kB)
+Building wheels for collected packages: docopt
+  Building wheel for docopt (pyproject.toml): started
+  Building wheel for docopt (pyproject.toml): finished with status 'done'
+  Created wheel for docopt: filename=docopt-0.6.2-py2.py3-none-any.whl size=13781 sha256=839f63d9de5b703ca5222288e2bc94fde782d8fb1f1083563c9ec21f93db44af
+  Stored in directory: /home/runner/.cache/pip/wheels/1a/b0/8c/4b75c4116c31f83c8f9f047231251e13cc74481cca4a78a9ce
+Successfully built docopt
+Installing collected packages: rfc3986, docopt, addict, wrapt, wasabi, urllib3, uritemplate, tzdata, typing-inspection, truststore, tqdm, termcolor, spacy-loggers, spacy-legacy, shellingham, safetensors, rpds-py, regex, pyyaml, pyparsing, pygments, pydantic-core, pycparser, packaging, numpy, num2words, murmurhash, mdurl, loguru, language-tags, isodate, idna, hf-xet, h11, espeakng-loader, dlinfo, cymem, confection, cloudpickle, cloudpathlib, click, charset_normalizer, certifi, catalogue, babel, attrs, annotated-types, annotated-doc, srsly, smart-open, requests, referencing, rdflib, python-dateutil, pydantic, preshed, misaki, markdown-it-py, joblib, httpcore2, curated-tokenizers, cffi, blis, anyio, thinc, soundfile, rich, jsonschema-specifications, huggingface-hub, httpx2, curated-transformers, typer, tokenizers, spacy-curated-transformers, jsonschema, weasel, transformers, csvw, spacy, segments, phonemizer-fork, kokoro
+
+Successfully installed addict-2.4.0 annotated-doc-0.0.7 annotated-types-0.8.0 anyio-4.16.0 attrs-26.1.0 babel-2.19.0 blis-1.3.4 catalogue-2.0.10 certifi-2026.11.20 cffi-2.1.1 charset_normalizer-3.5.3 click-8.5.1 cloudpathlib-0.26.0 cloudpickle-3.1.3 confection-1.3.4 csvw-4.2.0 curated-tokenizers-0.0.10 curated-transformers-0.1.1 cymem-2.0.16 dlinfo-2.0.0 docopt-0.6.2 espeakng-loader-0.2.4 h11-0.16.0 hf-xet-1.8.2 httpcore2-2.18.1 httpx2-2.18.1 huggingface-hub-0.36.2 idna-3.22 isodate-0.7.2 joblib-1.6.0 jsonschema-4.26.0 jsonschema-specifications-2025.9.1 kokoro-0.9.4 language-tags-1.3.2 loguru-0.8.0 markdown-it-py-4.4.0 mdurl-0.1.2 misaki-0.9.4 murmurhash-1.0.16 num2words-0.5.14 numpy-2.4.6 packaging-26.4 phonemizer-fork-3.3.2 preshed-3.0.16 pycparser-3.12 pydantic-2.14.4 pydantic-core-2.50.5 pygments-2.21.1 pyparsing-3.3.4 python-dateutil-4.0.0 pyyaml-6.0.5 rdflib-7.6.0 referencing-0.37.0 regex-2026.12.19 requests-2.34.2 rfc3986-1.5.0 rich-15.0.0 rpds-py-2026.9.1 safetensors-0.8.0 segments-2.4.0 shellingham-1.5.4 smart-open-10.0.6 soundfile-0.14.0 spacy-3.8.21 spacy-curated-transformers-0.3.1 spacy-legacy-3.0.12 spacy-loggers-1.0.5 srsly-2.5.6 termcolor-3.4.0 thinc-10.0.0 tokenizers-0.22.2 tqdm-4.70.2 transformers-4.57.6 truststore-0.10.5 typer-0.29.5 typing-inspection-0.4.5 tzdata-2026.6 uritemplate-4.2.0 urllib3-2.8.1 wasabi-1.1.3 weasel-1.1.0 wrapt-2.5.2
++ python tts.py src/tour.json public/vo_tour.wav out/voices
+/opt/hostedtoolcache/Python/3.11.18/x64/lib/python3.11/site-packages/torch/nn/modules/rnn.py:123: UserWarning: dropout option adds dropout after all but last recurrent layer, so non-zero dropout expects num_layers greater than 1, but got dropout=0.2 and num_layers=1
+  warnings.warn(
+/opt/hostedtoolcache/Python/3.11.18/x64/lib/python3.11/site-packages/torch/nn/utils/weight_norm.py:143: FutureWarning: `torch.nn.utils.weight_norm` is deprecated in favor of `torch.nn.utils.parametrizations.weight_norm`.
+  WeightNorm.apply(module, name, dim)
+Collecting en-core-web-sm==3.8.0
+  Downloading en_core_web_sm-3.8.0-py3-none-any.whl (12.8 MB)
+     ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ 12.8/12.8 MB 194.6 MB/s  0:00:00
+Installing collected packages: en-core-web-sm
+Successfully installed en-core-web-sm-3.8.0
+WARNING: Defaulting repo_id to hexgrad/Kokoro-82M. Pass repo_id='hexgrad/Kokoro-82M' to suppress this warning.
+[38;5;2m✔ Download and installation successful[0m
+You can now load the package via spacy.load('en_core_web_sm')
+  0.4s ->  0.40s  +2.68s  A quick tour of Accurate Money Tracker.
+  3.0s ->  3.23s  +7.89s  Your home is a calendar.
+  9.0s -> 11.27s  +4.06s  Tap a day to see its entries.
+ 13.0s -> 15.48s  +4.96s  Add one yourself.
+ 18.0s -> 20.59s  +8.67s  Or just tell it.
+ 25.0s -> 29.41s  +3.61s  Rather talk? Tap the mic.
+ 28.0s -> 33.17s  +5.67s  Ask anything about your money.
+ 34.0s -> 38.99s  +5.29s  Budgets that warn you.
+ 39.0s -> 44.43s  +2.96s  See where it goes.
+ 43.0s -> 47.54s  +6.29s  Save up for something.
+ 49.0s -> 53.98s  +5.51s  Know who owes you.
+ 54.0s -> 59.64s  +7.69s  It sets things up too.
+ 61.0s -> 67.48s  +2.98s  All your accounts.
+ 64.0s -> 70.61s  +5.01s  Make it yours.
+ 70.0s -> 75.77s  +4.46s  Private by design.
+ 75.0s -> 80.38s  +4.04s  Accurate Money Tracker. Every rupee, in its place.
+length 90 s
+wrote public/vo_tour.wav
