@@ -241,7 +241,7 @@ private fun NetContent(
                         leadingContent = { IconBadge(item.account.icon, item.account.color) },
                         headlineContent = { Text(item.account.name, fontWeight = FontWeight.Medium) },
                         supportingContent = item.account.last4?.let { { Text("•• $it") } },
-                        trailingContent = { MoneyText(balance, color = if (balance.isNegative) expenseColor() else Color.Unspecified) },
+                        trailingContent = { MoneyText(balance, style = MaterialTheme.typography.titleSmall, color = if (balance.isNegative) expenseColor() else Color.Unspecified) },
                         colors = rowColors(),
                     )
                 }

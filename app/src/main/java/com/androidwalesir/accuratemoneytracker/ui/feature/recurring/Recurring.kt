@@ -1,10 +1,17 @@
 package com.androidwalesir.accuratemoneytracker.ui.feature.recurring
 
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
+import com.androidwalesir.accuratemoneytracker.ui.components.AddButton
+import com.androidwalesir.accuratemoneytracker.ui.components.AppCard
 import com.androidwalesir.accuratemoneytracker.ui.components.AskDismiss
 import com.androidwalesir.accuratemoneytracker.ui.components.AskConfirm
 import com.androidwalesir.accuratemoneytracker.ui.components.AskDialog
+import com.androidwalesir.accuratemoneytracker.ui.components.EmptyState
+import com.androidwalesir.accuratemoneytracker.ui.components.IconBadge
 import com.androidwalesir.accuratemoneytracker.ui.components.ToastCenter
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -25,11 +32,9 @@ import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
-import androidx.compose.material.icons.filled.Add
 import androidx.compose.material3.DatePicker
 import androidx.compose.material3.DatePickerDialog
 import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.ExtendedFloatingActionButton
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -85,7 +90,9 @@ import com.androidwalesir.accuratemoneytracker.ui.components.OptionDialog
 import com.androidwalesir.accuratemoneytracker.ui.components.SectionHeader
 import com.androidwalesir.accuratemoneytracker.ui.components.ValueRow
 import com.androidwalesir.accuratemoneytracker.ui.feature.categories.categoryName
+import com.androidwalesir.accuratemoneytracker.ui.moneyFormatter
 import com.androidwalesir.accuratemoneytracker.ui.navigation.RecurringEditRoute
+import com.androidwalesir.accuratemoneytracker.ui.theme.incomeColor
 import com.androidwalesir.accuratemoneytracker.work.BackgroundTasks
 import com.androidwalesir.accuratemoneytracker.work.WorkScheduler
 import dagger.hilt.android.lifecycle.HiltViewModel
@@ -108,6 +115,7 @@ import javax.inject.Inject
 // ---------------- List ----------------
 
 data class RecurringListUi(
+    val loading: Boolean = true,
     val rules: List<RecurringRuleEntity> = emptyList(),
     val accounts: Map<Long, AccountEntity> = emptyMap(),
     val categories: Map<Long, CategoryEntity> = emptyMap(),
@@ -121,7 +129,7 @@ class RecurringListViewModel @Inject constructor(
 ) : ViewModel() {
     val state: StateFlow<RecurringListUi> = combine(
         repo.observeAll(), accounts.observeWithBalances(includeArchived = true), categories.observeAll(includeArchived = true),
-    ) { r, a, c -> RecurringListUi(r, a.associate { it.account.id to it.account }, c.associateBy { it.id }) }
+    ) { r, a, c -> RecurringListUi(false, r, a.associate { it.account.id to it.account }, c.associateBy { it.id }) }
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), RecurringListUi())
 
     fun setActive(rule: RecurringRuleEntity, on: Boolean) = viewModelScope.launch { repo.setActive(rule, on) }
@@ -141,38 +149,32 @@ fun RecurringListScreen(onBack: () -> Unit, onEdit: (Long) -> Unit, vm: Recurrin
             )
         },
         floatingActionButton = {
-            ExtendedFloatingActionButton(onClick = { onEdit(0) }, icon = { Icon(Icons.Filled.Add, null) }, text = { Text(stringResource(R.string.recurring_add)) })
+            AddButton(stringResource(R.string.recurring_add), { onEdit(0) })
         },
     ) { padding ->
-        if (s.rules.isEmpty()) {
-            Box(Modifier.padding(padding).fillMaxSize().padding(32.dp)) {
-                Text(stringResource(R.string.recurring_empty), style = MaterialTheme.typography.bodyLarge)
-            }
-            return@Scaffold
-        }
-        LazyColumn(Modifier.padding(padding).fillMaxSize()) {
+        LazyColumn(Modifier.padding(padding).fillMaxSize(), horizontalAlignment = Alignment.CenterHorizontally) {
+            if (!s.loading && s.rules.isEmpty()) item { EmptyState("🔁", stringResource(R.string.recurring_empty)) }
             items(s.rules, key = { it.id }) { r ->
                 val title = r.merchant ?: r.note ?: r.categoryId?.let { s.categories[it] }?.let { categoryName(it) } ?: stringResource(BackgroundTasks.kindLabel(r.kind))
-                val amount = f.format(Money(r.amountMinor, CurrencyCode(r.currency)), signed = false)
-                ListItem(
-                    leadingContent = { Text(r.categoryId?.let { s.categories[it]?.icon } ?: kindIcon(r.kind)) },
-                    headlineContent = { Text(title) },
-                    supportingContent = {
-                        Text(
-                            frequencyText(r.frequency, r.interval) + " · " +
-                                (if (r.isActive) stringResource(R.string.recurring_next, df.format(DayKey.toDate(r.nextDueLocalDate))) else stringResource(R.string.recurring_paused)) +
-                                " · " + stringResource(if (r.mode == RecurringMode.AUTO_CREATE) R.string.recurring_mode_auto_short else R.string.recurring_mode_remind_short)
-                        )
-                    },
-                    trailingContent = {
-                        Row(verticalAlignment = Alignment.CenterVertically) {
-                            Text((if (r.type == TransactionType.INCOME) "+" else "") + amount, style = MaterialTheme.typography.bodyLarge)
-                            Box(Modifier.width(8.dp))
-                            Switch(checked = r.isActive, onCheckedChange = { vm.setActive(r, it) })
+                val income = r.type == TransactionType.INCOME
+                val amount = f.format(Money(r.amountMinor, CurrencyCode(r.currency)), signed = income)
+                val category = r.categoryId?.let { s.categories[it] }
+                AppCard({ onEdit(r.id) }, Modifier.widthIn(max = 720.dp).fillMaxWidth().padding(horizontal = 16.dp, vertical = 6.dp).testTag("recurring_card")) {
+                    Row(Modifier.padding(16.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                        IconBadge(category?.icon ?: kindIcon(r.kind), category?.color ?: 0xFF90A4AE.toInt())
+                        Column(Modifier.weight(1f)) {
+                            Text(title, style = MaterialTheme.typography.titleMedium)
+                            Text(amount, style = MaterialTheme.typography.titleMedium, color = if (income) incomeColor() else MaterialTheme.colorScheme.onSurface)
+                            Text(
+                                frequencyText(r.frequency, r.interval) + " · " +
+                                    (if (r.isActive) stringResource(R.string.recurring_next, df.format(DayKey.toDate(r.nextDueLocalDate))) else stringResource(R.string.recurring_paused)) +
+                                    " · " + stringResource(if (r.mode == RecurringMode.AUTO_CREATE) R.string.recurring_mode_auto_short else R.string.recurring_mode_remind_short),
+                                style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            )
                         }
-                    },
-                    modifier = Modifier.clickable { onEdit(r.id) },
-                )
+                        Switch(checked = r.isActive, onCheckedChange = { vm.setActive(r, it) }, modifier = Modifier.semantics { contentDescription = title })
+                    }
+                }
             }
             item { Box(Modifier.height(96.dp)) }
         }
@@ -228,6 +230,8 @@ data class RecurringForm(
 
 @HiltViewModel
 class RecurringEditViewModel @Inject constructor(
+    @dagger.hilt.android.qualifiers.ApplicationContext context: android.content.Context,
+    prefs: com.androidwalesir.accuratemoneytracker.data.prefs.UserPrefsRepository,
     handle: SavedStateHandle,
     private val repo: RecurringRepository,
     private val accounts: AccountRepository,
@@ -249,7 +253,7 @@ class RecurringEditViewModel @Inject constructor(
             _state.value = if (r == null) RecurringForm(loaded = true, start = today, accountId = accs.firstOrNull()?.id ?: 0, accounts = accs, categories = cats)
             else RecurringForm(
                 loaded = true, id = r.id, kind = r.kind, type = r.type,
-                amountText = Money(r.amountMinor, CurrencyCode(r.currency)).toMajor().stripTrailingZeros().toPlainString(),
+                amountText = context.moneyFormatter(prefs.prefs.first().region).forEditing(Money(r.amountMinor, CurrencyCode(r.currency))),
                 accountId = r.accountId, categoryId = r.categoryId, merchant = r.merchant.orEmpty(), note = r.note.orEmpty(),
                 frequency = r.frequency, intervalText = r.interval.toString(), start = DayKey.toDate(r.startDate),
                 endKind = when { r.endDate != null -> EndKind.ON_DATE; r.occurrencesLeft != null -> EndKind.AFTER_COUNT; else -> EndKind.NEVER },
@@ -293,7 +297,7 @@ class RecurringEditViewModel @Inject constructor(
         viewModelScope.launch {
             repo.save(rule)
             toasts.saved(R.string.toast_recurring_saved, rule.merchant ?: rule.note)
-            scheduler.onAppStart() // creates today's entry right away if one is due
+            scheduler.catchUp() // creates today's entry right away if one is due
             _state.update { it.copy(done = true) }
         }
     }

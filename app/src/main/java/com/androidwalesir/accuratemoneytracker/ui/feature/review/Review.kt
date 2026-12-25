@@ -4,6 +4,7 @@ import androidx.compose.material.icons.filled.Delete
 import androidx.compose.ui.res.pluralStringResource
 import com.androidwalesir.accuratemoneytracker.data.repo.TransactionRepository
 import com.androidwalesir.accuratemoneytracker.detection.AddResult
+import com.androidwalesir.accuratemoneytracker.ui.components.EmptyState
 import com.androidwalesir.accuratemoneytracker.ui.components.ToastKind
 import com.androidwalesir.accuratemoneytracker.ui.components.ToastCenter
 import android.content.Intent
@@ -196,14 +197,8 @@ fun ReviewScreen(onBack: () -> Unit, onEdit: (Long) -> Unit, onSettings: () -> U
         LazyColumn(Modifier.padding(padding).fillMaxSize(), horizontalAlignment = Alignment.CenterHorizontally) {
             val width = Modifier.widthIn(max = 720.dp).fillMaxWidth()
             if (!s.loading && s.open.isEmpty()) item {
-                Column(width.padding(32.dp), verticalArrangement = Arrangement.spacedBy(16.dp), horizontalAlignment = Alignment.CenterHorizontally) {
-                    Text(if (s.detectionOn) "📭" else "📨", style = MaterialTheme.typography.displayMedium)
-                    Text(
-                        stringResource(if (s.detectionOn) R.string.review_empty else R.string.review_empty_off),
-                        style = MaterialTheme.typography.bodyLarge, color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    )
-                    if (!s.detectionOn) Button(onClick = onSettings) { Text(stringResource(R.string.detect_turn_on)) }
-                }
+                if (s.detectionOn) EmptyState("📭", stringResource(R.string.review_empty))
+                else EmptyState("📨", stringResource(R.string.review_empty_off)) { Button(onClick = onSettings) { Text(stringResource(R.string.detect_turn_on)) } }
             }
             items(s.open, key = { it.id }) { d ->
                 ReviewCard(d, s, width, canAdd = vm.canQuickAdd(d), onAdd = { vm.add(d.id) }, onEdit = { onEdit(d.id) }, onIgnore = { vm.ignore(d.id) }, onFixWithAi = { onFixWithAi(d.id) }, onSeparate = { vm.separate(d.id) })
@@ -224,7 +219,7 @@ fun ReviewScreen(onBack: () -> Unit, onEdit: (Long) -> Unit, onSettings: () -> U
                     trailingContent = {
                         Row(verticalAlignment = Alignment.CenterVertically) {
                             if (d.status == DetectionStatus.REJECTED) TextButton(onClick = { vm.reopen(d.id) }) { Text(stringResource(R.string.action_undo)) }
-                            else Text(amountOf(d), color = colorOf(d))
+                            else Text(amountOf(d), color = colorOf(d), style = MaterialTheme.typography.titleSmall)
                             IconButton(onClick = { vm.forget(d.id) }, modifier = Modifier.testTag("handled_delete")) {
                                 Icon(Icons.Filled.Delete, stringResource(R.string.review_remove_handled), tint = MaterialTheme.colorScheme.onSurfaceVariant)
                             }

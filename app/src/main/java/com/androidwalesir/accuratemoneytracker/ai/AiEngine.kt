@@ -106,12 +106,14 @@ object RulesProvider {
         val changePercent: Int?,
         val topCategories: List<Pair<String, String>>,
         val budgetLine: String? = null,
+        /** The month isn't over: compared with as many days of the one before. */
+        val soFar: Boolean = false,
     ) {
         fun asText(): String = buildString {
-            appendLine("Month: $month")
+            appendLine("Month: $month" + if (soFar) " (not over yet)" else "")
             appendLine("Spent: $spent")
             appendLine("Income: $income")
-            if (previousSpent != null) appendLine("Spent last month: $previousSpent")
+            if (previousSpent != null) appendLine((if (soFar) "Spent in the same days last month: " else "Spent last month: ") + previousSpent)
             if (changePercent != null) appendLine("Change in spending: ${if (changePercent >= 0) "+" else ""}$changePercent%")
             if (topCategories.isNotEmpty()) appendLine("Top categories: " + topCategories.joinToString("; ") { "${it.first} ${it.second}" })
             if (budgetLine != null) appendLine("Budgets: $budgetLine")

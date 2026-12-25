@@ -1,5 +1,6 @@
 package com.androidwalesir.accuratemoneytracker.ui.feature.home
 
+import com.androidwalesir.accuratemoneytracker.ui.theme.LocalDesign
 import com.androidwalesir.accuratemoneytracker.ui.theme.solidCard
 import com.androidwalesir.accuratemoneytracker.ui.theme.sheetColor
 import kotlinx.coroutines.flow.first
@@ -144,7 +145,7 @@ fun DayContent(
                 modifier = Modifier.padding(16.dp),
             )
         }
-        rows.forEach { row -> key(row.tx.id) { SwipeableRow(row, base, onOpenTx, onDuplicateTx, onDeleteTx) } }
+        rows.forEach { row -> key(row.tx.id) { SwipeableRow(row, base, onOpenTx, onDuplicateTx, onDeleteTx, onSheet = !inline) } }
         if (!inline) Box(Modifier.heightIn(min = 16.dp))
     }
 }
@@ -159,8 +160,11 @@ fun SwipeableRow(
     onDuplicateTx: (Long) -> Unit,
     onDeleteTx: (Long) -> Unit,
     perspectiveAccountId: Long? = null,
+    onSheet: Boolean = false,
 ) {
     val state = rememberSwipeToDismissBoxState()
+    // The colour of what the row lies on, solid, because it has to hide the red behind it.
+    val ground = if (onSheet || LocalDesign.current != null) solidCard() else MaterialTheme.colorScheme.surface
     val deleteLabel = stringResource(R.string.action_delete)
     val duplicateLabel = stringResource(R.string.action_duplicate)
     SwipeToDismissBox(
@@ -185,7 +189,7 @@ fun SwipeableRow(
             onClick = { onOpenTx(row.tx.id) },
             onLongClick = { onDuplicateTx(row.tx.id) },
             perspectiveAccountId = perspectiveAccountId,
-            modifier = Modifier.background(solidCard()),
+            modifier = Modifier.background(ground),
         )
     }
 }

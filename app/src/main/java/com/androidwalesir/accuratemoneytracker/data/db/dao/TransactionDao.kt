@@ -31,6 +31,9 @@ data class DayTotal(
 /** A calendar month's sums; [month] is yyyyMM. */
 data class MonthTotal(val month: Int, val expenseMinor: Long, val incomeMinor: Long, val count: Int)
 
+/** Everything a search found: how many entries, and their sums in the base currency (loans and transfers don't count). */
+data class FoundTotals(val count: Int = 0, val expenseMinor: Long = 0, val incomeMinor: Long = 0)
+
 /** What went into and out of one account in a calendar month (yyyyMM), in its currency, transfers and loans included. */
 data class AccountMonth(val month: Int, val inMinor: Long, val outMinor: Long, val count: Int)
 
@@ -154,6 +157,9 @@ interface TransactionDao {
     @RawQuery(observedEntities = [TransactionEntity::class, AccountEntity::class, CategoryEntity::class, ProjectEntity::class, LendBorrowEntity::class, PersonEntity::class])
     fun observeRaw(query: SupportSQLiteQuery): Flow<List<TransactionRow>>
 
+    @RawQuery(observedEntities = [TransactionEntity::class, AccountEntity::class, CategoryEntity::class, ProjectEntity::class, LendBorrowEntity::class, PersonEntity::class])
+    fun observeSums(query: SupportSQLiteQuery): Flow<FoundTotals>
+
     /** Categories used most recently for [type], newest first (for the add sheet's chip order). */
     @Query(
         """
@@ -236,10 +242,7 @@ interface TransactionDao {
     suspend fun setDeleted(id: Long, deleted: Boolean, now: Long)
 
     companion object {
-        const val ROW_SELECT = """
-            SELECT t.*, c.name AS categoryName, c.nameResKey AS categoryNameKey, c.icon AS categoryIcon,
-              c.color AS categoryColor, a.name AS accountName, ta.name AS toAccountName, ta.currency AS toCurrency,
-              p.name AS projectName, p.icon AS projectIcon, pe.name AS personName
+        private const val ROW_FROM = """
             FROM transactions t
             JOIN accounts a ON a.id = t.accountId
             LEFT JOIN accounts ta ON ta.id = t.toAccountId
@@ -247,6 +250,21 @@ interface TransactionDao {
             LEFT JOIN projects p ON p.id = t.projectId
             LEFT JOIN lend_borrow lb ON lb.id = t.lendBorrowId
             LEFT JOIN people pe ON pe.id = lb.personId
+        """
+
+        const val ROW_SELECT = """
+            SELECT t.*, c.name AS categoryName, c.nameResKey AS categoryNameKey, c.icon AS categoryIcon,
+              c.color AS categoryColor, a.name AS accountName, ta.name AS toAccountName, ta.currency AS toCurrency,
+              p.name AS projectName, p.icon AS projectIcon, pe.name AS personName
+            $ROW_FROM
+        """
+
+        /** For [FoundTotals]. */
+        const val SUMS_SELECT = """
+            SELECT COUNT(*) AS count,
+              COALESCE(SUM(CASE WHEN t.type = 'EXPENSE' AND t.lendBorrowId IS NULL THEN t.baseAmountMinor END), 0) AS expenseMinor,
+              COALESCE(SUM(CASE WHEN t.type = 'INCOME' AND t.lendBorrowId IS NULL THEN t.baseAmountMinor END), 0) AS incomeMinor
+            $ROW_FROM
         """
     }
 }

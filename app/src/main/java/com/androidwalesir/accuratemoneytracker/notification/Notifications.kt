@@ -65,10 +65,10 @@ object Notifications {
             ContextCompat.checkSelfPermission(context, Manifest.permission.POST_NOTIFICATIONS) == PackageManager.PERMISSION_GRANTED) &&
             NotificationManagerCompat.from(context).areNotificationsEnabled()
 
-    /** An intent that opens the app and is handled by [AppActivity] (see its ACTION_* constants). */
     /** Nothing may still tell about data that was erased. */
     fun cancelAll(context: Context) = androidx.core.app.NotificationManagerCompat.from(context).cancelAll()
 
+    /** An intent that opens the app and is handled by [AppActivity] (see its ACTION_* constants). */
     fun openApp(context: Context, action: String, requestCode: Int, extras: Intent.() -> Unit = {}): PendingIntent =
         PendingIntent.getActivity(
             context,

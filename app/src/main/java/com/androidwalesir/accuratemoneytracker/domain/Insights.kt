@@ -120,6 +120,21 @@ object InsightsCalculator {
             PeriodTotal(p, e, i)
         }
 
+    /** [part] of [total] as "25%". A small share isn't nothing: "<1%" instead of "0%". */
+    fun share(part: Long, total: Long): String {
+        val percent = if (total > 0) Math.round(part * 100.0 / total) else 0L
+        return if (percent == 0L && part > 0) "<1%" else "$percent%"
+    }
+
+    /** Spending against the period before. [soFar]: the period isn't over, so only as many days of the one before count. */
+    data class Change(val percent: Int?, val previousMinor: Long, val soFar: Boolean)
+
+    fun change(rows: List<StatRow>, current: DateRange, previous: DateRange, today: LocalDate, useBase: Boolean): Change {
+        val (now, before) = MoneyMath.sameSpan(current, previous, today)
+        val (a, b) = perPeriod(rows, listOf(now, before), useBase)
+        return Change(changePercent(a.expenseMinor, b.expenseMinor), b.expenseMinor, soFar = now != current)
+    }
+
     /** Percentage change from [previous] to [current]; null when there is nothing to compare. */
     fun changePercent(current: Long, previous: Long): Int? =
         if (previous <= 0) null else Math.round((current - previous) * 100.0 / previous).toInt()

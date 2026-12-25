@@ -70,6 +70,7 @@ class App : Application(), Configuration.Provider {
         appScope.launch {
             prefs.prefs.map { listOf(it.design, it.theme, it.dynamicColor, it.region) }.distinctUntilChanged().drop(1).collect { scheduler.refreshWidgets() }
         }
+        appScope.launch { com.androidwalesir.accuratemoneytracker.widget.NewDayReceiver.arm(this@App) }
         // Sets, moves or cancels the daily reminder's alarm (also at start, in case it was lost).
         appScope.launch { prefs.prefs.map { it.reminder }.distinctUntilChanged().collect(reminders::schedule) }
     }

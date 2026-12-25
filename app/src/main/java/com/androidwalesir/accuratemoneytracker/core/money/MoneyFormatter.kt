@@ -34,6 +34,9 @@ class MoneyFormatter(private val locale: Locale, private val hidden: Boolean = f
         return nf.format(money.toMajor())
     }
 
+    /** What an amount field starts with when something is edited, e.g. "1234.5". With the user's decimal sign, or 1.234 dinars would be read back as 1234. */
+    fun forEditing(money: Money): String = money.toMajor().stripTrailingZeros().toPlainString().replace('.', decimalSeparator)
+
     /** Short form without symbol for small spaces, e.g. "1.2K" (en-US) or "1.2L" (en-IN). */
     fun formatCompact(money: Money): String {
         if (hidden) return MASK

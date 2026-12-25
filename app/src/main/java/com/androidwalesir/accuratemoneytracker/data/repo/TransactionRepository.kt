@@ -1,15 +1,18 @@
 package com.androidwalesir.accuratemoneytracker.data.repo
 
 import com.androidwalesir.accuratemoneytracker.data.db.dao.AccountMonth
+import com.androidwalesir.accuratemoneytracker.data.db.dao.FoundTotals
 import com.androidwalesir.accuratemoneytracker.data.db.dao.MonthTotal
 import kotlinx.coroutines.flow.first
 import java.time.LocalDate
+import com.androidwalesir.accuratemoneytracker.core.money.CurrencyCode
 import com.androidwalesir.accuratemoneytracker.core.money.Money
 import androidx.room.withTransaction
 import androidx.sqlite.db.SimpleSQLiteQuery
 import com.androidwalesir.accuratemoneytracker.data.db.dao.MerchantRuleDao
 import com.androidwalesir.accuratemoneytracker.data.db.entity.MerchantRuleEntity
 import com.androidwalesir.accuratemoneytracker.domain.InsightsCalculator
+import com.androidwalesir.accuratemoneytracker.domain.SearchText
 import com.androidwalesir.accuratemoneytracker.core.time.DayKey
 import com.androidwalesir.accuratemoneytracker.data.db.AppDatabase
 import com.androidwalesir.accuratemoneytracker.data.db.dao.DayTotal
@@ -39,6 +42,9 @@ data class TransactionFilter(
         fromDay == null && toDay == null && tag.isBlank()
 }
 
+/** What the search needs to read a text like the user: the categories' names on screen (the table has keys for the built-in ones) and the decimal sign. */
+data class SearchNames(val categories: Map<Long, String> = emptyMap(), val decimal: Char = '.')
+
 @Singleton
 class TransactionRepository @Inject constructor(
     private val db: AppDatabase,
@@ -57,13 +63,27 @@ class TransactionRepository @Inject constructor(
     fun countTypeBetween(type: TransactionType, fromDay: Int, toDay: Int): Flow<Int> = dao.countTypeBetween(type, fromDay, toDay)
     fun observeRecentCategoryIds(type: TransactionType): Flow<List<Long>> = dao.observeRecentCategoryIds(type)
 
-    fun search(f: TransactionFilter, limit: Int = 500): Flow<List<TransactionRow>> {
+    /** The newest entries that fit. Every word has to be found in the note, a name (shop, category, account, project, person), a tag or the amount. */
+    fun search(f: TransactionFilter, names: SearchNames = SearchNames(), limit: Int = 500): Flow<List<TransactionRow>> =
+        dao.observeRaw(query(TransactionDao.ROW_SELECT, f, names, " ORDER BY t.localDate DESC, t.dateTime DESC, t.id DESC LIMIT $limit"))
+
+    /** All of what [search] would find without its limit, added up. */
+    fun searchTotals(f: TransactionFilter, names: SearchNames = SearchNames()): Flow<FoundTotals> =
+        dao.observeSums(query(TransactionDao.SUMS_SELECT, f, names))
+
+    private fun query(select: String, f: TransactionFilter, names: SearchNames, end: String = ""): SimpleSQLiteQuery {
         val where = mutableListOf("t.isDeleted = 0")
         val args = mutableListOf<Any>()
-        if (f.text.isNotBlank()) {
-            where += "(t.note LIKE ? OR t.merchant LIKE ? OR c.name LIKE ? OR a.name LIKE ?)"
-            val like = "%${f.text.trim().replace("%", "").replace("_", "")}%"
-            repeat(4) { args += like }
+        for (word in SearchText.words(f.text)) {
+            val any = SEARCHED.mapTo(mutableListOf()) { "$it LIKE ? ESCAPE '\\'" }
+            repeat(SEARCHED.size) { args += "%${escaped(word)}%" }
+            any += "t.id IN ($TAGGED g.name LIKE ? ESCAPE '\\')"
+            args += "%${escaped(word)}%"
+            // The main category's name stands for its sub-categories too.
+            val ids = names.categories.filterValues { it.contains(word, ignoreCase = true) }.keys.joinToString()
+            if (ids.isNotEmpty()) any += "t.categoryId IN ($ids) OR c.parentId IN ($ids)"
+            SearchText.range(word, names.decimal)?.let { any += "$AMOUNT BETWEEN ${it.first} AND ${it.last}" }
+            where += any.joinToString(" OR ", "(", ")")
         }
         if (f.types.isNotEmpty()) where += "t.type IN (${f.types.joinToString { "'${it.name}'" }})"
         if (f.accountIds.isNotEmpty()) {
@@ -77,13 +97,14 @@ class TransactionRepository @Inject constructor(
         f.fromDay?.let { where += "t.localDate >= ?"; args += it }
         f.toDay?.let { where += "t.localDate <= ?"; args += it }
         if (f.tag.isNotBlank()) {
-            where += "t.id IN (SELECT x.transactionId FROM transaction_tags x JOIN tags g ON g.id = x.tagId WHERE g.name = ? COLLATE NOCASE)"
-            args += f.tag.trim()
+            // Already while it's being typed.
+            where += "t.id IN ($TAGGED g.name LIKE ? ESCAPE '\\')"
+            args += "${escaped(f.tag.trim())}%"
         }
-        val sql = "${TransactionDao.ROW_SELECT} WHERE ${where.joinToString(" AND ")} " +
-            "ORDER BY t.localDate DESC, t.dateTime DESC, t.id DESC LIMIT $limit"
-        return dao.observeRaw(SimpleSQLiteQuery(sql, args.toTypedArray()))
+        return SimpleSQLiteQuery("$select WHERE ${where.joinToString(" AND ")}$end", args.toTypedArray())
     }
+
+    private fun escaped(text: String) = text.replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_")
 
     suspend fun get(id: Long) = dao.get(id)
     suspend fun tagsFor(id: Long) = tags.namesFor(id)
@@ -156,5 +177,19 @@ class TransactionRepository @Inject constructor(
         val now = clock.millis()
         dao.setDeleted(id, deleted, now)
         db.lendDao().setSplitDeleted(id, deleted, now)
+    }
+
+    private companion object {
+        /** Where a search looks for every word. */
+        val SEARCHED = listOf("t.note", "t.merchant", "c.name", "a.name", "ta.name", "p.name", "pe.name")
+        const val TAGGED = "SELECT x.transactionId FROM transaction_tags x JOIN tags g ON g.id = x.tagId WHERE"
+
+        /** An entry's amount with [SearchText.DECIMALS] decimals, whatever its currency has: yen have none, Kuwaiti dinars three. */
+        val AMOUNT by lazy {
+            CurrencyCode.all().groupBy({ it.minorUnits }, { "'${it.code}'" }).filterKeys { it != 2 && it <= SearchText.DECIMALS }.entries
+                .joinToString(" ", "t.amountMinor * (CASE ", " ELSE 100 END)") { (digits, codes) ->
+                    "WHEN t.currency IN (${codes.joinToString()}) THEN 1${"0".repeat(SearchText.DECIMALS - digits)}"
+                }
+        }
     }
 }

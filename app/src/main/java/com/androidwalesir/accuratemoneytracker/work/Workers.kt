@@ -23,7 +23,7 @@ import java.util.concurrent.TimeUnit
 import javax.inject.Inject
 import javax.inject.Singleton
 
-/** Recurring entries, budget alerts and summaries. Runs daily and once at app start. */
+/** Recurring entries, budget alerts and summaries. Runs daily, and when the app is first opened on a day. */
 @HiltWorker
 class DailyWorker @AssistedInject constructor(
     @Assisted context: Context,
@@ -104,14 +104,28 @@ class UpdateWorker @AssistedInject constructor(
 class WorkScheduler @Inject constructor(@ApplicationContext private val context: Context) {
     private val wm get() = WorkManager.getInstance(context)
 
+    /** The day the app was last opened on, since the process started. */
+    private var openedOn: java.time.LocalDate? = null
+
+    /** The process started, maybe only for a widget at midnight: no reminders now, just the daily routine. */
     fun onAppStart() {
         wm.enqueueUniquePeriodicWork(
             "daily", ExistingPeriodicWorkPolicy.KEEP,
             PeriodicWorkRequestBuilder<DailyWorker>(1, TimeUnit.DAYS).build(),
         )
-        // Also catch up now, so recurring entries due today appear when the app opens.
-        wm.enqueueUniqueWork("daily-now", ExistingWorkPolicy.REPLACE, OneTimeWorkRequestBuilder<DailyWorker>().build())
         scheduleHabitNudge()
+    }
+
+    /** The app is on screen: catch up once a day, so recurring entries due [today] are there when it opens. */
+    fun onAppOpened(today: java.time.LocalDate) {
+        if (today == openedOn) return
+        openedOn = today
+        catchUp()
+    }
+
+    /** The daily work right now: an entry that is due today, from a rule just saved or restored, appears at once. */
+    fun catchUp() {
+        wm.enqueueUniqueWork("daily-now", ExistingWorkPolicy.REPLACE, OneTimeWorkRequestBuilder<DailyWorker>().build())
     }
 
     private companion object {

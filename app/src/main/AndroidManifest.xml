@@ -382,6 +382,17 @@
                 android:name="android.appwidget.provider"
                 android:resource="@xml/widget_heatmap" />
         </receiver>
+        <!-- Takes the widgets into the new day after midnight. -->
+        <receiver
+            android:name=".widget.NewDayReceiver"
+            android:exported="false">
+            <intent-filter>
+                <action android:name="android.intent.action.BOOT_COMPLETED" />
+                <action android:name="android.intent.action.MY_PACKAGE_REPLACED" />
+                <action android:name="android.intent.action.TIME_SET" />
+                <action android:name="android.intent.action.TIMEZONE_CHANGED" />
+            </intent-filter>
+        </receiver>
         <!-- WorkManager is initialised by App (Hilt worker factory), not by App Startup. -->
         <provider
             android:name="androidx.startup.InitializationProvider"

@@ -5,6 +5,7 @@ import com.androidwalesir.accuratemoneytracker.ui.components.AskDialog
 import com.androidwalesir.accuratemoneytracker.domain.PayeeReader
 import androidx.compose.ui.text.input.KeyboardCapitalization
 import com.androidwalesir.accuratemoneytracker.domain.MakeCommands
+import com.androidwalesir.accuratemoneytracker.ui.components.LocalToday
 import com.androidwalesir.accuratemoneytracker.ui.components.splitText
 import com.androidwalesir.accuratemoneytracker.ui.components.splitLabel
 import com.androidwalesir.accuratemoneytracker.ui.components.SplitSheet
@@ -863,7 +864,7 @@ class SmartAddViewModel @Inject constructor(
         if (undo == null) return@launch answer(Reply.Note(NoteKind.FAILED))
         lastUndo = undo
         scheduler.checkBudgetsSoon()
-        if (change is NewThing.Repeat) scheduler.onAppStart() // an entry due today is made right away
+        if (change is NewThing.Repeat) scheduler.catchUp() // an entry due today is made right away
         if (change is NewThing) scheduler.refreshWidgets()
         val deleted = change is PendingChange.DeleteEntry || change is PendingChange.DeleteEntries
         toasts.show(if (deleted) ToastKind.DELETED else ToastKind.SAVED, if (deleted) R.string.tx_deleted else if (change is NewThing) R.string.toast_made else R.string.toast_updated, onUndo = {
@@ -1459,7 +1460,7 @@ private fun DraftCard(
     val amountBad = d.amountText.isBlank() || (currency != null && vm.amountOf(d, sep) == null)
     val wanted = if (d.type == TransactionType.INCOME) CategoryType.INCOME else CategoryType.EXPENSE
     val cats = refs.categories.filter { it.type == wanted }
-    val today = LocalDate.now()
+    val today = LocalToday.current
 
     AppCard(modifier.padding(horizontal = 16.dp, vertical = 6.dp).testTag("smart_draft")) {
         Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {

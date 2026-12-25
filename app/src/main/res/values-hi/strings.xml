@@ -26,7 +26,6 @@
     <string name="picker_currency_title">मुद्रा चुनें</string>
     <string name="picker_region_title">क्षेत्र चुनें</string>
     <string name="picker_language_title">भाषा चुनें</string>
-    <string name="picker_suggested">सुझाव</string>
     <string name="picker_language_more">अपनी भाषा जोड़ें या माँगें</string>
     <string name="picker_language_more_hint">GitHub पर खुलता है</string>
     <string name="picker_nothing">कुछ नहीं मिला</string>
@@ -68,7 +67,6 @@
     <string name="onboarding_keep_accounts">मेरे खाते रखें और पूरा करें</string>
     <string name="account_default_cash">कैश</string>
     <string name="checklist_title">सेटअप पूरा करें</string>
-    <string name="checklist_subtitle">वैकल्पिक है। जो नहीं चाहिए, छोड़ दें।</string>
     <string name="checklist_dismiss">सेटअप की सूची हटाएँ</string>
     <string name="checklist_accounts">और खाते व कार्ड जोड़ें</string>
     <string name="checklist_periods">महीने की शुरुआत और हफ़्ते का पहला दिन चुनें</string>
@@ -170,7 +168,6 @@
     <string name="tx_quick_entry_hint">जैसे 250 coffee yesterday card</string>
     <string name="tx_merchant">दुकान या व्यक्ति</string>
     <string name="tx_note">नोट</string>
-    <string name="tx_payment_mode">भुगतान का तरीका</string>
     <string name="tx_tags">टैग</string>
     <string name="tx_tags_hint">कॉमा से अलग करें</string>
     <string name="tx_rate_to_base">1 %1$s = ? %2$s</string>
@@ -228,7 +225,7 @@
     <string name="cd_collapse">एंट्री छिपाएँ</string>
     <string name="account_no_transactions">अभी कोई लेन-देन नहीं।</string>
     <string name="account_select_hint">लेन-देन देखने के लिए खाता चुनें।</string>
-    <string name="search_hint">नोट, दुकान या #tag खोजें</string>
+    <string name="search_hint">नाम, रकम या #tag खोजें</string>
     <string name="search_accounts">खाते</string>
     <string name="search_categories">कैटेगरी</string>
     <string name="search_dates">तारीखें</string>
@@ -276,6 +273,8 @@
     <string name="insights_trend">आमदनी और खर्च, पिछले 6 महीने</string>
     <string name="insights_mom_up">खर्च पिछले महीने से %1$d%% ज़्यादा</string>
     <string name="insights_mom_down">खर्च पिछले महीने से %1$d%% कम</string>
+    <string name="insights_mom_days_up">खर्च पिछले महीने के इतने ही दिनों से %1$d%% ज़्यादा</string>
+    <string name="insights_mom_days_down">खर्च पिछले महीने के इतने ही दिनों से %1$d%% कम</string>
     <string name="insights_weekday">हफ़्ते के दिनों का खर्च</string>
     <string name="range_this_month">यह महीना</string>
     <string name="range_last_month">पिछला महीना</string>
@@ -326,6 +325,9 @@
     <string name="report_no_previous">पिछली अवधि में कोई खर्च नहीं।</string>
     <string name="report_vs_previous_up">पिछली अवधि के %2$s से %1$d%% ज़्यादा</string>
     <string name="report_vs_previous_down">पिछली अवधि के %2$s से %1$d%% कम</string>
+    <string name="report_no_previous_days">पिछली अवधि के इतने ही दिनों में कोई खर्च नहीं।</string>
+    <string name="report_vs_days_up">पिछली अवधि के इतने ही दिनों के %2$s से %1$d%% ज़्यादा</string>
+    <string name="report_vs_days_down">पिछली अवधि के इतने ही दिनों के %2$s से %1$d%% कम</string>
     <string name="report_top_categories">सबसे बड़ी कैटेगरी</string>
     <string name="report_export_csv">CSV सेव करें</string>
     <string name="report_export_pdf">PDF सेव करें</string>
@@ -459,7 +461,7 @@
     <string name="lending_more_hint">किसे किसका देना है, रिमाइंडर के साथ</string>
     <string name="lending_empty">लोगों को दिए या उनसे लिए पैसों का हिसाब रखें। पैसे लौटें तो \"हिसाब चुकाएँ\" उन्हें आपके खाते में लिख देता है।</string>
     <string name="lending_settled">चुकाया हुआ</string>
-    <string name="lending_they_owe">आपको %1$s देने हैं</string>
+    <string name="lending_they_owe">आपको %1$s मिलने हैं</string>
     <string name="lending_you_owe_them">आपको %1$s लौटाने हैं</string>
     <string name="loan_new">नया उधार</string>
     <string name="loan_details">जानकारी खोलें</string>
@@ -468,7 +470,7 @@
     <string name="lending_all_settled">🎉 सब चुक गया। किसी का किसी पर कुछ बाकी नहीं।</string>
     <string name="lending_tile_in">आपको मिलने हैं</string>
     <string name="lending_tile_out">आपको देने हैं</string>
-    <string name="lending_owes_label">आपको देने हैं</string>
+    <string name="lending_owes_label">आपको मिलने हैं</string>
     <string name="lending_you_owe_label">आपको लौटाने हैं</string>
     <string name="lending_even">हिसाब बराबर है</string>
     <string name="lending_late">तारीख निकल गई</string>
@@ -505,7 +507,7 @@
     <string name="split_equally">बराबर बाँटें</string>
     <string name="split_remove">%1$s को हटाएँ</string>
     <string name="split_none">न बाँटें</string>
-    <string name="split_owes_you">%1$s को आपको %2$s देने हैं</string>
+    <string name="split_owes_you">%1$s से आपको %2$s लेने हैं</string>
     <string name="split_you_owe">आपको %1$s को %2$s देने हैं</string>
     <string name="split_your_share">आपका हिस्सा %1$s</string>
     <string name="split_error">हिस्सों का जोड़ सही नहीं है। आप समेत हर किसी का बिल में हिस्सा होना चाहिए।</string>
@@ -535,7 +537,7 @@
     <string name="loan_payment_with">उधार · %1$s</string>
     <string name="loan_delete_title">यह उधार हटाएँ?</string>
     <string name="loan_delete_text">इसके भुगतान भी हट जाएँगे।</string>
-    <string name="notif_loan_lent">%1$s को आपको %2$s देने हैं</string>
+    <string name="notif_loan_lent">%1$s से आपको %2$s लेने हैं</string>
     <string name="notif_loan_borrowed">आपको %1$s को %2$s देने हैं</string>
     <plurals name="notif_loan_still">
         <item quantity="one">%d दिन हो गए। मिल गए? हिसाब चुकाने या माँगने के लिए टैप करें।</item>
@@ -823,6 +825,7 @@
     <string name="toast_habit_deleted">आदत हटाई गई</string>
     <string name="toast_project_saved">प्रोजेक्ट सेव हो गया</string>
     <string name="toast_project_deleted">प्रोजेक्ट हटाया गया</string>
+    <string name="toast_project_entry_removed">प्रोजेक्ट से निकाला गया</string>
     <string name="toast_loan_saved">उधार सेव हो गया</string>
     <string name="toast_loan_deleted">उधार हटाया गया</string>
     <string name="toast_added_expense">खर्च जोड़ा गया</string>
@@ -1381,6 +1384,8 @@
     <string name="ai_summary_rules">आपने %1$s खर्च किए और %2$s पाए।</string>
     <string name="ai_summary_up">खर्च पिछली अवधि से %1$d%% ज़्यादा है।</string>
     <string name="ai_summary_down">खर्च पिछली अवधि से %1$d%% कम है।</string>
+    <string name="ai_summary_days_up">खर्च पिछली अवधि के इतने ही दिनों से %1$d%% ज़्यादा है।</string>
+    <string name="ai_summary_days_down">खर्च पिछली अवधि के इतने ही दिनों से %1$d%% कम है।</string>
     <string name="ai_summary_top">सबसे ज़्यादा %1$s पर गया।</string>
     <string name="ai_summary_failed">AI सहायक सार नहीं लिख सका; सामान्य सार दिख रहा है।</string>
     <string name="crash_title">ऐप अचानक बंद हो गया</string>

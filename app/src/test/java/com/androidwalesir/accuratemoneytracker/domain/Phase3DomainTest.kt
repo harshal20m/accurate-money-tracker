@@ -57,6 +57,31 @@ class Phase3DomainTest {
         assertEquals(0, usd.unconverted)
     }
 
+    @Test fun aSmallShareIsNotNothing() {
+        assertEquals("25%", InsightsCalculator.share(25, 100))
+        assertEquals("<1%", InsightsCalculator.share(883, 184_600_00))
+        assertEquals("1%", InsightsCalculator.share(5, 1_000))
+        assertEquals("0%", InsightsCalculator.share(0, 100))
+        assertEquals("100%", InsightsCalculator.share(100, 100))
+        assertEquals("0%", InsightsCalculator.share(0, 0))
+    }
+
+    @Test fun aRunningMonthIsComparedWithAsManyDays() {
+        val november = DateRange(d("2026-11-01"), d("2026-11-30"))
+        val december = DateRange(d("2026-12-01"), d("2026-12-31"))
+        val rows = listOf(
+            row(TransactionType.EXPENSE, "2026-11-10", 1_000),
+            row(TransactionType.EXPENSE, "2026-11-28", 9_000),
+            row(TransactionType.EXPENSE, "2026-12-08", 1_200),
+            row(TransactionType.EXPENSE, "2026-12-30", 500), // entered ahead
+        )
+        fun change(today: String) = InsightsCalculator.change(rows, december, november, d(today), useBase = true)
+        assertEquals(InsightsCalculator.Change(20, 1_000, soFar = true), change("2026-12-25"))
+        assertEquals("on its last day it's whole", InsightsCalculator.Change(-83, 10_000, soFar = false), change("2026-12-31"))
+        assertEquals("a month of the past", InsightsCalculator.Change(-83, 10_000, soFar = false), change("2027-02-15"))
+        assertEquals("nothing by this day last month", InsightsCalculator.Change(null, 0, soFar = true), change("2026-12-09"))
+    }
+
     @Test fun longRangesBucketByMonthAndPerPeriodTotals() {
         val range = DateRange(d("2026-01-01"), d("2026-12-31"))
         val rows = listOf(row(TransactionType.EXPENSE, "2026-03-15", 10), row(TransactionType.EXPENSE, "2026-03-31", 5), row(TransactionType.INCOME, "2026-04-01", 7))

@@ -110,6 +110,7 @@ class BackupManager @Inject constructor(
         }
         importPrefs(archive.prefs)
         scheduler.onAppStart()
+        scheduler.catchUp()
         scheduler.refreshWidgets()
     }
 

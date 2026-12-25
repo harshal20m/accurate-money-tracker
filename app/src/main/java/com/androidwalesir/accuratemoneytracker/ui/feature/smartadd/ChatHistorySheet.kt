@@ -3,6 +3,7 @@ package com.androidwalesir.accuratemoneytracker.ui.feature.smartadd
 import com.androidwalesir.accuratemoneytracker.ui.components.AskDismiss
 import com.androidwalesir.accuratemoneytracker.ui.components.AskConfirm
 import com.androidwalesir.accuratemoneytracker.ui.components.AskDialog
+import com.androidwalesir.accuratemoneytracker.ui.components.LocalToday
 import com.androidwalesir.accuratemoneytracker.ui.theme.sheetColor
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.ExperimentalFoundationApi
@@ -139,7 +140,7 @@ fun ChatHistorySheet(onOpen: (ChatEntity) -> Unit, onDeleted: () -> Unit, onDism
     var selected by rememberSaveable { mutableStateOf(listOf<Long>()) }
     var deleteAll by rememberSaveable { mutableStateOf(false) }
     var rename by remember { mutableStateOf<ChatEntity?>(null) }
-    val today = LocalDate.now()
+    val today = LocalToday.current
     val zone = ZoneId.systemDefault()
 
     ModalBottomSheet(containerColor = sheetColor(), onDismissRequest = { vm.search.value = ""; onDismiss() }, sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)) {

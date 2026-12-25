@@ -1,5 +1,7 @@
 package com.androidwalesir.accuratemoneytracker.ui.feature.more
 
+import androidx.compose.foundation.layout.IntrinsicSize
+import androidx.compose.foundation.layout.fillMaxHeight
 import com.androidwalesir.accuratemoneytracker.ui.feature.lending.LendingBadgeViewModel
 import com.androidwalesir.accuratemoneytracker.BuildConfig
 import com.androidwalesir.accuratemoneytracker.ui.tour.tourTarget
@@ -93,11 +95,11 @@ fun MoreScreen(
                 }
                 Column(Modifier.tourTarget(TourTarget.TOOLS), verticalArrangement = Arrangement.spacedBy(12.dp)) {
                     tiles.chunked(columns).forEach { row ->
-                        Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                        Row(Modifier.height(IntrinsicSize.Min), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                             row.forEach { t ->
                                 FeatureTile(
                                     t.icon, stringResource(t.title), t.onClick,
-                                    Modifier.weight(1f).testTag(t.tag).then(if (t.tag == "more_review") Modifier.tourTarget(TourTarget.REVIEW) else Modifier),
+                                    Modifier.weight(1f).fillMaxHeight().testTag(t.tag).then(if (t.tag == "more_review") Modifier.tourTarget(TourTarget.REVIEW) else Modifier),
                                     subtitle = stringResource(t.subtitle), tone = t.tone, badge = t.badge, urgent = t.tag == "more_lending" && lending.overdue,
                                 )
                             }

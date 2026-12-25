@@ -1,5 +1,6 @@
 package com.androidwalesir.accuratemoneytracker.ui.feature.accounts
 
+import com.androidwalesir.accuratemoneytracker.ui.components.EmptyState
 import java.time.format.DateTimeFormatter
 import java.time.YearMonth
 import kotlinx.coroutines.flow.update
@@ -176,7 +177,7 @@ fun AccountDetailScreen(
                 }
             }
             if (!s.loading && s.months.isEmpty()) {
-                item { Text(stringResource(R.string.account_no_transactions), modifier = Modifier.padding(16.dp), color = MaterialTheme.colorScheme.onSurfaceVariant) }
+                item { EmptyState("🧾", stringResource(R.string.account_no_transactions)) }
             }
             s.months.forEach { m ->
                 val rows = s.open[m.month]

@@ -176,7 +176,7 @@ data class WidgetData(
             val e = EntryPointAccessors.fromApplication(context.applicationContext, WidgetEntryPoint::class.java)
             val tables = e.database().invalidationTracker.createFlow("transactions", "budgets", "accounts", emitInitialState = false)
             // The system hands the new language on a moment after it was chosen.
-            return merge(tables, e.prefs().prefs.drop(1), Widgets.languageChanged.onEach { delay(400) }).mapLatest { load(context) }
+            return merge(tables, e.prefs().prefs.drop(1), Widgets.languageChanged.onEach { delay(400) }, Widgets.newDay).mapLatest { load(context) }
         }
     }
 }
@@ -184,6 +184,11 @@ data class WidgetData(
 object Widgets {
     /** The language isn't in the app's settings, so an open widget has to be told. */
     val languageChanged = MutableSharedFlow<Unit>(extraBufferCapacity = 1)
+
+    /** Midnight has passed ([NewDayReceiver]). */
+    val newDay = MutableSharedFlow<Unit>(extraBufferCapacity = 1)
+
+    val receivers = listOf(TodayWidgetReceiver::class.java, BudgetWidgetReceiver::class.java, HeatmapWidgetReceiver::class.java)
 
     /** Re-renders every placed widget. Called from a worker after data changes (no polling). */
     suspend fun updateAll(context: Context) {
@@ -437,6 +442,19 @@ class HeatmapWidget : GlanceAppWidget() {
     }
 }
 
-class TodayWidgetReceiver : GlanceAppWidgetReceiver() { override val glanceAppWidget: GlanceAppWidget = TodayWidget() }
-class BudgetWidgetReceiver : GlanceAppWidgetReceiver() { override val glanceAppWidget: GlanceAppWidget = BudgetWidget() }
-class HeatmapWidgetReceiver : GlanceAppWidgetReceiver() { override val glanceAppWidget: GlanceAppWidget = HeatmapWidget() }
+/** The first widget of a kind sets the midnight alarm, the last one takes it away. */
+abstract class MoneyWidgetReceiver : GlanceAppWidgetReceiver() {
+    override fun onEnabled(context: Context) {
+        super.onEnabled(context)
+        NewDayReceiver.arm(context)
+    }
+
+    override fun onDisabled(context: Context) {
+        super.onDisabled(context)
+        NewDayReceiver.arm(context)
+    }
+}
+
+class TodayWidgetReceiver : MoneyWidgetReceiver() { override val glanceAppWidget: GlanceAppWidget = TodayWidget() }
+class BudgetWidgetReceiver : MoneyWidgetReceiver() { override val glanceAppWidget: GlanceAppWidget = BudgetWidget() }
+class HeatmapWidgetReceiver : MoneyWidgetReceiver() { override val glanceAppWidget: GlanceAppWidget = HeatmapWidget() }

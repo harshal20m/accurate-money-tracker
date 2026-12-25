@@ -1,12 +1,13 @@
 package com.androidwalesir.accuratemoneytracker.ui.feature.habits
 
+import com.androidwalesir.accuratemoneytracker.ui.components.AddButton
 import com.androidwalesir.accuratemoneytracker.ui.components.AskDismiss
 import com.androidwalesir.accuratemoneytracker.ui.components.AskConfirm
 import com.androidwalesir.accuratemoneytracker.ui.components.AskDialog
+import com.androidwalesir.accuratemoneytracker.ui.components.EmptyState
 import com.androidwalesir.accuratemoneytracker.ui.components.ToastCenter
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -28,10 +29,8 @@ import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
-import androidx.compose.material.icons.filled.Add
 import com.androidwalesir.accuratemoneytracker.ui.components.AppCard
 import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.ExtendedFloatingActionButton
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -88,6 +87,7 @@ import com.androidwalesir.accuratemoneytracker.ui.components.OptionDialog
 import com.androidwalesir.accuratemoneytracker.ui.components.SectionHeader
 import com.androidwalesir.accuratemoneytracker.ui.components.ValueRow
 import com.androidwalesir.accuratemoneytracker.ui.feature.categories.categoryName
+import com.androidwalesir.accuratemoneytracker.ui.moneyFormatter
 import com.androidwalesir.accuratemoneytracker.ui.navigation.HabitEditRoute
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -136,16 +136,11 @@ fun HabitsScreen(onBack: () -> Unit, onEdit: (Long) -> Unit, vm: HabitsViewModel
             )
         },
         floatingActionButton = {
-            ExtendedFloatingActionButton(onClick = { onEdit(0) }, icon = { Icon(Icons.Filled.Add, null) }, text = { Text(stringResource(R.string.habit_new)) })
+            AddButton(stringResource(R.string.habit_new), { onEdit(0) })
         },
     ) { padding ->
         LazyColumn(Modifier.padding(padding).fillMaxSize(), horizontalAlignment = Alignment.CenterHorizontally) {
-            if (!s.loading && s.habits.isEmpty()) item {
-                Text(
-                    stringResource(R.string.habits_empty), Modifier.widthIn(max = 720.dp).padding(32.dp),
-                    style = MaterialTheme.typography.bodyLarge, color = MaterialTheme.colorScheme.onSurfaceVariant,
-                )
-            }
+            if (!s.loading && s.habits.isEmpty()) item { EmptyState("🎯", stringResource(R.string.habits_empty)) }
             items(s.habits, key = { it.habit.id }) { p -> HabitCard(p, s, { onEdit(p.habit.id) }, { r -> vm.checkIn(p, r) }) }
             item { Box(Modifier.heightIn(min = 88.dp)) }
         }
@@ -156,7 +151,7 @@ fun HabitsScreen(onBack: () -> Unit, onEdit: (Long) -> Unit, vm: HabitsViewModel
 @Composable
 private fun HabitCard(p: HabitProgress, s: HabitsUi, onClick: () -> Unit, onCheckIn: (HabitResult?) -> Unit) {
     val h = p.habit
-    AppCard(Modifier.widthIn(max = 720.dp).fillMaxWidth().padding(horizontal = 16.dp, vertical = 6.dp).clickable(onClick = onClick).testTag("habit_card")) {
+    AppCard(onClick, Modifier.widthIn(max = 720.dp).fillMaxWidth().padding(horizontal = 16.dp, vertical = 6.dp).testTag("habit_card")) {
         Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Column(Modifier.weight(1f)) {
@@ -270,6 +265,7 @@ data class HabitForm(
 
 @HiltViewModel
 class HabitEditViewModel @Inject constructor(
+    @dagger.hilt.android.qualifiers.ApplicationContext context: android.content.Context,
     handle: SavedStateHandle,
     private val repo: HabitRepository,
     private val categories: CategoryRepository,
@@ -282,14 +278,15 @@ class HabitEditViewModel @Inject constructor(
 
     init {
         viewModelScope.launch {
-            val base = prefs.prefs.first().baseCurrency
+            val p = prefs.prefs.first()
+            val base = p.baseCurrency
             val cats = categories.observeAll(includeArchived = false).first().filter { it.type == CategoryType.EXPENSE }
             val tree = cats.filter { it.parentId == null }.sortedBy { it.sortOrder }.flatMap { c -> listOf(c) + cats.filter { it.parentId == c.id }.sortedBy { it.sortOrder } }
             val h = if (id != 0L) repo.get(id) else null
             _state.value = HabitForm(
                 loaded = true, id = h?.id ?: 0, name = h?.name.orEmpty(), rule = h?.ruleType ?: HabitRuleType.NO_SPEND_DAY,
                 period = h?.period ?: HabitPeriod.DAY, categoryId = h?.categoryId,
-                targetText = h?.targetMinor?.let { t -> base?.let { Money(t, it).toMajor().stripTrailingZeros().toPlainString() } }.orEmpty(),
+                targetText = h?.targetMinor?.let { t -> base?.let { context.moneyFormatter(p.region).forEditing(Money(t, it)) } }.orEmpty(),
                 createdAt = h?.createdAt ?: 0, base = base, categories = tree,
             )
         }

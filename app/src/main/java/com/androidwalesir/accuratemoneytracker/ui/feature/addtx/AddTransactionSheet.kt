@@ -1,5 +1,6 @@
 package com.androidwalesir.accuratemoneytracker.ui.feature.addtx
 
+import com.androidwalesir.accuratemoneytracker.ui.components.LocalToday
 import com.androidwalesir.accuratemoneytracker.ui.theme.sheetColor
 import com.androidwalesir.accuratemoneytracker.ui.components.splitLabel
 import com.androidwalesir.accuratemoneytracker.ui.components.SplitSheet
@@ -298,7 +299,7 @@ fun AddTransactionSheet(vm: AddTxViewModel) {
 
 @Composable
 fun dateLabel(date: LocalDate): String {
-    val today = LocalDate.now()
+    val today = LocalToday.current
     return when (date) {
         today -> stringResource(R.string.date_today)
         today.minusDays(1) -> stringResource(R.string.date_yesterday)

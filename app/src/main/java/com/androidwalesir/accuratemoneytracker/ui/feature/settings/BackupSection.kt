@@ -83,7 +83,12 @@ class BackupViewModel @Inject constructor(private val backup: BackupManager) : V
     fun setPassword(p: String) { password = p.toCharArray() }
 
     private fun run(block: suspend (CharArray) -> Unit) {
-        val pw = password ?: return
+        val pw = password
+        if (pw == null) {
+            // The app was closed while the file was chosen: the password is gone, and a new file would stay empty without a word.
+            viewModelScope.launch { events.send(BackupEvent.Failed(BackupError.IO)) }
+            return
+        }
         _state.update { it.copy(busy = true) }
         viewModelScope.launch {
             try {

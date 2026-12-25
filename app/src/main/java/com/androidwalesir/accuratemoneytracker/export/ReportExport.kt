@@ -13,6 +13,7 @@ import com.androidwalesir.accuratemoneytracker.core.time.DateRange
 import com.androidwalesir.accuratemoneytracker.core.time.DayKey
 import com.androidwalesir.accuratemoneytracker.data.db.dao.TransactionRow
 import com.androidwalesir.accuratemoneytracker.data.db.entity.TransactionType
+import com.androidwalesir.accuratemoneytracker.domain.InsightsCalculator
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import java.io.OutputStreamWriter
@@ -21,13 +22,19 @@ import java.time.format.FormatStyle
 import java.util.Locale
 
 /** What a report shows; built by the Reports screen, written here as CSV or PDF. */
+/** "Spending is up 12% on the previous period", or on its same days while the period isn't over. Takes the percentage without its sign. */
+fun InsightsCalculator.Change.sentence(): Int {
+    val up = (percent ?: 0) >= 0
+    return if (soFar) { if (up) R.string.ai_summary_days_up else R.string.ai_summary_days_down } else if (up) R.string.ai_summary_up else R.string.ai_summary_down
+}
+
 data class ReportData(
     val title: String,
     val range: DateRange,
     val base: CurrencyCode,
     val expenseMinor: Long,
     val incomeMinor: Long,
-    val changePercent: Int?,
+    val change: InsightsCalculator.Change?,
     val unconverted: Int,
     /** Display label → amount in base. */
     val topCategories: List<Pair<String, Long>>,
@@ -78,9 +85,13 @@ object ReportExport {
         val w = 595
         val h = 842
         val margin = 40f
-        val title = Paint().apply { textSize = 20f; typeface = Typeface.DEFAULT_BOLD; isAntiAlias = true }
-        val head = Paint().apply { textSize = 13f; typeface = Typeface.DEFAULT_BOLD; isAntiAlias = true }
-        val body = Paint().apply { textSize = 10.5f; isAntiAlias = true }
+        // Without subpixel and linear text the width of every letter is rounded to whole points, and words stick together.
+        fun font(size: Float, face: Typeface = Typeface.DEFAULT) = Paint(Paint.ANTI_ALIAS_FLAG or Paint.SUBPIXEL_TEXT_FLAG or Paint.LINEAR_TEXT_FLAG).apply {
+            textSize = size; typeface = face; hinting = Paint.HINTING_OFF
+        }
+        val title = font(20f, Typeface.DEFAULT_BOLD)
+        val head = font(13f, Typeface.DEFAULT_BOLD)
+        val body = font(10.5f)
         val muted = Paint(body).apply { color = 0xFF666666.toInt() }
         val rule = Paint().apply { color = 0xFFDDDDDD.toInt(); strokeWidth = 0.8f }
         var pageNo = 0
@@ -119,9 +130,7 @@ object ReportExport {
             res.getString(R.string.cal_income) to money(r.incomeMinor),
             res.getString(R.string.cal_net) to money(r.incomeMinor - r.expenseMinor),
         ).forEach { (label, v) -> text(label, margin, body); text(v, w - margin, body, right = true); y += 16f }
-        r.changePercent?.let {
-            text(res.getString(if (it >= 0) R.string.insights_mom_up else R.string.insights_mom_down, kotlin.math.abs(it)), margin, muted); y += 16f
-        }
+        r.change?.percent?.let { text(res.getString(r.change.sentence(), kotlin.math.abs(it)), margin, muted); y += 16f }
         if (r.unconverted > 0) {
             text(res.getQuantityString(R.plurals.cal_unconverted_note_plural, r.unconverted, r.unconverted), margin, muted); y += 16f
         }
@@ -132,7 +141,7 @@ object ReportExport {
             text(heading, margin, head); y += 18f
             items.forEach { (label, v) ->
                 ensure(16f)
-                val pct = if (r.expenseMinor > 0) " (${Math.round(v * 100.0 / r.expenseMinor)}%)" else ""
+                val pct = if (r.expenseMinor > 0) " (${InsightsCalculator.share(v, r.expenseMinor)})" else ""
                 text(clip(label, body, 330f), margin, body)
                 text(money(v) + pct, w - margin, body, right = true)
                 y += 15f

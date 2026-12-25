@@ -48,8 +48,10 @@ The product spec is `theorder.md` and the approved Phase 0 plan is `PLAN.md`. Wo
 - **Money**: `Money(minor: Long, currency: CurrencyCode)`. Never use Double or Float. Mixing currencies throws `CurrencyMismatchException`, and overflow throws.
   - Format money only with `MoneyFormatter` (ICU), never by hand.
   - Parse user input with `AmountParser`. Evaluate the keypad with `KeypadExpression`.
+  - Fill an amount field with `MoneyFormatter.forEditing` (view models: `context.moneyFormatter(region)`), never `toPlainString()`: with a decimal comma "1.234" dinars would be read back as 1234.
 - **Locales**: formatting uses `LocalFormatting.current`, which combines the UI language with the user's chosen region, so English plus India gives 1,00,000.
 - **Dates**: a transaction stores `dateTime` (UTC millis) plus `zoneId` plus `localDate` (an Int in yyyyMMdd form, from `DayKey`). Calendar and day grouping always use `localDate`.
+  - Today in composables is `LocalToday.current` (`ui/components/Today.kt`): it changes at midnight and on return to the app. A remembered `LocalDate.now()` stays on yesterday, and new entries got the wrong day.
   - Month periods honour `monthStartDay`, which is limited to 1–28 (`Periods`).
 - **Database**: Room schemas are exported to `app/schemas/`.
   - Every version bump needs an entry in `Migrations.ALL` and a step in `androidTest/.../MigrationTest`.
@@ -99,10 +101,11 @@ The product spec is `theorder.md` and the approved Phase 0 plan is `PLAN.md`. Wo
 
 ## Phase 3 structure
 - Stats: `StatsDao`/`StatsRepository` run one filtered query (`StatRow`, LEFT JOIN categories+projects, no transfers, no deleted, no `excludeFromMonthlyStats` projects). All aggregation is pure Kotlin in `domain/InsightsCalculator`, `BudgetMath`, `Recurrence` (unit-tested).
+- "Up/down x%" comes from `InsightsCalculator.change`: a period that isn't over is compared with as many days of the one before, and `Change.soFar` picks the wording ("in the same days").
 - Charts use Vico 3.4 (`com.patrykandpatrick.vico.compose.*`, Compose-only, `rememberM3VicoTheme`). Vico has no pie chart, so the category donut is a Canvas (`insights/Charts.kt`).
 - Insights is one screen with tabs Charts | Budgets | Reports; the tab is hoisted to `MainScaffold` so notification taps can open Budgets/Reports.
 - Background: `work/Workers.kt` (Hilt workers + `WorkScheduler`), logic in `work/BackgroundTasks.kt`. `App` is the `Configuration.Provider`; the WorkManager App Startup initializer is removed in the manifest.
-  - `DailyWorker` (daily + once at app start): recurring catch-up, reminders, budget alerts, period summaries.
+  - `DailyWorker` (daily, and when the app is first opened on a day, also at midnight while it's open: `WorkScheduler.onAppOpened`): recurring catch-up, reminders, budget alerts, period summaries. `catchUp()` runs it at once after saving a rule or a restore. `onAppStart` doesn't: a widget starts the process at midnight, and nobody wants a reminder then.
   - `BudgetCheckWorker`: after each transaction or budget save.
   - `FxRatesWorker`: daily, network-constrained, only while the setting is on. Source: `api.frankfurter.dev` (ECB rates, made for apps, about 30 currencies, no AED); the ECB's own server answers apps with a 503 "Security Check" (seen on the Xiaomi, 2026-12-21) and only stands in. Settings loads them itself (`SettingsViewModel.loadFx`) to show loading, failure and sample rates.
 - Notifications: `notification/Notifications.kt` (channels budget/bills/reports). Taps reach `AppActivity` as `LaunchEvent`s (`ACTION_ADD_FROM_RULE`, `ACTION_OPEN_BUDGETS`, `ACTION_OPEN_REPORTS`). POST_NOTIFICATIONS is asked in context (`rememberNotificationPermission`).
@@ -117,6 +120,7 @@ The product spec is `theorder.md` and the approved Phase 0 plan is `PLAN.md`. Wo
 - **Split with friends** (`domain/Split.kt`, `ui/components/SplitSheet.kt`, `LendRepository.saveSplit`): the entry is only the user's share, each friend's share a LENT loan with `splitTxId` (a friend paid: one BORROWED loan for the user's share). The loans' opening payments use the entry's account, so its balance moves by the whole bill, or not at all. `TransactionRepository.delete`/`restore` take the shares along and the loan queries hide them meanwhile; a share with a repayment stays. `findSimilar` and the import dedupe compare the whole bill. Only for new expenses; editing changes the own share alone. Tell AI reads the people with `SplitReader` (rules, add a `SplitTest` case per wording). Tags: `chip_split`, `smart_split`, `split_sheet|name|add|known|payer|share|mine|result|done|none`, `loan_ask`.
 - Habits: evaluated on the fly from `StatRow`s (no cache). Only MANUAL habits store `habit_checkins`.
 - Widgets: `widget/Widgets.kt` (Glance). Data comes from `WidgetData.changes()` (Room invalidation + prefs flow), so an open Glance session refreshes itself; `WidgetWorker` (`WorkScheduler.refreshWidgets()`) covers closed sessions.
+- A new day: `NewDayReceiver` (`widget/NewDay.kt`) refreshes the widgets just after midnight with an alarm that doesn't wake the phone, set only while a widget is placed.
 - All three wear the app's look (`widget/WidgetLook.kt`): the design's wallpaper as a rounded picture with the `calm` veil, else the theme's colours. `App` refreshes them when the look or region changes, `Widgets.languageChanged` tells open ones about the language. Budget (3x2): month, bar, today and week from 168 dp height. Month (4x4): the app's calendar with `heatColors`, amounts where a cell has room.
 - Draw bars as boxes: `LinearProgressIndicator` ignores its colour below Android 12.
 - The 2x2 widget shows today in large, week and month below (a line each when it's 170 dp high) and a round add button. Below Android 12 corners come from tinted shapes (`rounded`). RemoteViews can't measure text, so `WidgetData.money(minor, widthDp, sp)` estimates and shortens. The picker's pictures are `widget_<today|budget|heatmap>_preview.png`, cut from screenshots: renew them when the design changes.
@@ -216,6 +220,8 @@ The product spec is `theorder.md` and the approved Phase 0 plan is `PLAN.md`. Wo
   - `GroupCard` (titled rounded group) with `NavRow` / `SwitchRow` / `ValueRow(icon=…)` rows separated by `GroupDivider` (inset gradient line); `LabeledDivider` for a text separator.
   - `RowIcon` (emoji in a tonal badge, `Tone`), `FeatureTile` (grid tile), `HeroCard` (gradient banner), `StatusPill`, `AppCard` (28 dp, springs on press via `pressScale`).
   - `MoneyStatTile` (in `MoneyText.kt`) for spent/income/net tiles; `SectionHeader` has an accent bar.
+- The floating "+ Add …" button is `AddButton(label, onClick)`: Material hides the label of an `ExtendedFloatingActionButton` from screen readers and reads only its icon, so a bare one has no name there. Shares are written with `InsightsCalculator.share` ("<1%", never "0%" for something).
+- A tappable card is `AppCard(onClick, …)`; `Modifier.clickable` on a card gives a square ripple. An empty list says so with `EmptyState(emoji, text) { button }`, only once loading is over. `TransactionItem` has no background of its own; `SwipeableRow` needs one (`onSheet`).
 - **Pop-ups** all come from `ui/components/Choices.kt`; don't use Material's `AlertDialog` or radio lists. Choosing: `ChoiceSheet` (badge, hint, `columns`, footer), `OptionDialog` (the same without extras), `MultiOptionDialog`, `MonthDaySheet`, `SearchablePickerDialog`. Asking: `AskDialog` with an `emoji`, `danger` for what can't be undone, and `AskConfirm`/`AskDismiss` as buttons. A label that starts with an emoji gets it as its badge. The choice is applied after the sheet has closed, because a new language or theme rebuilds the screen.
 - Tags: `choice_sheet`, `picker_search`, `month_day_<n>`, `language_more`.
 - Theme shapes are rounder (`AppShapes` in `theme/Type.kt`). Settings, More and AI settings use `LargeTopAppBar` with `exitUntilCollapsedScrollBehavior`.
@@ -290,7 +296,7 @@ The product spec is `theorder.md` and the approved Phase 0 plan is `PLAN.md`. Wo
 - Phase 1: an account's currency is locked after creation, to keep history consistent.
 - Phase 2: the launcher shortcut is dynamic (`ShortcutManagerCompat`), not `shortcuts.xml`, because static shortcuts need a fixed target package and `foss` has a suffix.
 - Phase 2: a foreign-currency expense without a rate is saved with a null base amount. It shows "Not converted" and is left out of totals, with a note in the header. Phase 3 FX rates will fill these in.
-- Phase 2: search matches note, merchant and category name with LIKE. Text starting with `#` searches by tag. FTS is not needed at this scale.
+- Phase 2: search uses LIKE. Text starting with `#` searches by tag. FTS is not needed at this scale. Since 0.2.12 every word has to be found in the note, a name (shop, category, account, project, person), a tag or the amount (`domain/SearchText`); `SearchNames` brings the categories' names on screen, because built-in ones are stored as keys. The results load as the user scrolls, `searchTotals` adds up all of them. Tags: `search_text`, `search_found`.
 - Phase 2: no budget ring on the calendar header yet; that arrives with budgets in Phase 3.
 - Phase 3: no DB migration needed; budgets, recurring rules, rates and merchant rules use the v1 tables.
 - Phase 3: a recurring rule never back-fills: saving schedules from the first occurrence on or after today. Monthly/yearly rules on the 29th–31st clamp to month end.

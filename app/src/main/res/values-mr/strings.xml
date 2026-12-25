@@ -26,7 +26,6 @@
     <string name="picker_currency_title">चलन निवडा</string>
     <string name="picker_region_title">प्रदेश निवडा</string>
     <string name="picker_language_title">भाषा निवडा</string>
-    <string name="picker_suggested">सुचवलेले</string>
     <string name="picker_language_more">तुमची भाषा जोडा किंवा मागा</string>
     <string name="picker_language_more_hint">GitHub वर उघडते</string>
     <string name="picker_nothing">काहीही सापडले नाही</string>
@@ -68,7 +67,6 @@
     <string name="onboarding_keep_accounts">माझी खाती ठेवा आणि पूर्ण करा</string>
     <string name="account_default_cash">रोख</string>
     <string name="checklist_title">सेटअप पूर्ण करा</string>
-    <string name="checklist_subtitle">ऐच्छिक आहे. जे नको ते सोडून द्या.</string>
     <string name="checklist_dismiss">सेटअपची यादी बंद करा</string>
     <string name="checklist_accounts">आणखी खाती आणि कार्डे जोडा</string>
     <string name="checklist_periods">महिन्याची सुरुवात आणि आठवड्याचा पहिला दिवस निवडा</string>
@@ -170,7 +168,6 @@
     <string name="tx_quick_entry_hint">उदा. 250 coffee yesterday card</string>
     <string name="tx_merchant">दुकान किंवा व्यक्ती</string>
     <string name="tx_note">टीप</string>
-    <string name="tx_payment_mode">पेमेंटची पद्धत</string>
     <string name="tx_tags">टॅग</string>
     <string name="tx_tags_hint">स्वल्पविरामाने वेगळे करा</string>
     <string name="tx_rate_to_base">1 %1$s = ? %2$s</string>
@@ -228,7 +225,7 @@
     <string name="cd_collapse">नोंदी लपवा</string>
     <string name="account_no_transactions">अजून व्यवहार नाहीत.</string>
     <string name="account_select_hint">व्यवहार पाहण्यासाठी खाते निवडा.</string>
-    <string name="search_hint">टीप, दुकान किंवा #tag शोधा</string>
+    <string name="search_hint">नाव, रक्कम किंवा #tag शोधा</string>
     <string name="search_accounts">खाती</string>
     <string name="search_categories">कॅटेगरी</string>
     <string name="search_dates">तारखा</string>
@@ -276,6 +273,8 @@
     <string name="insights_trend">उत्पन्न आणि खर्च, मागील 6 महिने</string>
     <string name="insights_mom_up">खर्च मागील महिन्यापेक्षा %1$d%% जास्त</string>
     <string name="insights_mom_down">खर्च मागील महिन्यापेक्षा %1$d%% कमी</string>
+    <string name="insights_mom_days_up">खर्च मागील महिन्याच्या तेवढ्याच दिवसांपेक्षा %1$d%% जास्त</string>
+    <string name="insights_mom_days_down">खर्च मागील महिन्याच्या तेवढ्याच दिवसांपेक्षा %1$d%% कमी</string>
     <string name="insights_weekday">वारानुसार खर्च</string>
     <string name="range_this_month">हा महिना</string>
     <string name="range_last_month">मागील महिना</string>
@@ -326,6 +325,9 @@
     <string name="report_no_previous">मागील कालावधीत खर्च नाही.</string>
     <string name="report_vs_previous_up">मागील कालावधीच्या %2$s पेक्षा %1$d%% जास्त</string>
     <string name="report_vs_previous_down">मागील कालावधीच्या %2$s पेक्षा %1$d%% कमी</string>
+    <string name="report_no_previous_days">मागील कालावधीच्या तेवढ्याच दिवसांत खर्च नाही.</string>
+    <string name="report_vs_days_up">मागील कालावधीच्या तेवढ्याच दिवसांतील %2$s पेक्षा %1$d%% जास्त</string>
+    <string name="report_vs_days_down">मागील कालावधीच्या तेवढ्याच दिवसांतील %2$s पेक्षा %1$d%% कमी</string>
     <string name="report_top_categories">सर्वात मोठ्या कॅटेगरी</string>
     <string name="report_export_csv">CSV सेव्ह करा</string>
     <string name="report_export_pdf">PDF सेव्ह करा</string>
@@ -823,6 +825,7 @@
     <string name="toast_habit_deleted">सवय हटवली</string>
     <string name="toast_project_saved">प्रोजेक्ट सेव्ह झाला</string>
     <string name="toast_project_deleted">प्रोजेक्ट हटवला</string>
+    <string name="toast_project_entry_removed">प्रोजेक्टमधून काढले</string>
     <string name="toast_loan_saved">उधार सेव्ह झाले</string>
     <string name="toast_loan_deleted">उधार हटवले</string>
     <string name="toast_added_expense">खर्च जोडला</string>
@@ -1381,6 +1384,8 @@
     <string name="ai_summary_rules">तुम्ही %1$s खर्च केले आणि %2$s मिळाले.</string>
     <string name="ai_summary_up">खर्च मागील कालावधीपेक्षा %1$d%% जास्त आहे.</string>
     <string name="ai_summary_down">खर्च मागील कालावधीपेक्षा %1$d%% कमी आहे.</string>
+    <string name="ai_summary_days_up">खर्च मागील कालावधीच्या तेवढ्याच दिवसांपेक्षा %1$d%% जास्त आहे.</string>
+    <string name="ai_summary_days_down">खर्च मागील कालावधीच्या तेवढ्याच दिवसांपेक्षा %1$d%% कमी आहे.</string>
     <string name="ai_summary_top">सर्वाधिक %1$s वर गेले.</string>
     <string name="ai_summary_failed">AI सहाय्यक सारांश लिहू शकला नाही; नेहमीचा सारांश दिसत आहे.</string>
     <string name="crash_title">ॲप अचानक बंद झाले</string>

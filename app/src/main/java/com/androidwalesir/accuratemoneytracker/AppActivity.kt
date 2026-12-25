@@ -30,6 +30,8 @@ import com.androidwalesir.accuratemoneytracker.ui.AppUiState
 import com.androidwalesir.accuratemoneytracker.ui.AppViewModel
 import com.androidwalesir.accuratemoneytracker.ui.Formatting
 import com.androidwalesir.accuratemoneytracker.ui.LocalFormatting
+import com.androidwalesir.accuratemoneytracker.ui.components.LocalToday
+import com.androidwalesir.accuratemoneytracker.ui.components.rememberToday
 import com.androidwalesir.accuratemoneytracker.ui.formattingLocale
 import com.androidwalesir.accuratemoneytracker.ui.theme.AppTheme
 import com.androidwalesir.accuratemoneytracker.ui.uiLocale
@@ -61,6 +63,8 @@ class AppActivity : AppCompatActivity() {
             val ready = state as? AppUiState.Ready ?: return@setContent
             val launch by launchEvents.collectAsStateWithLifecycle()
             val locked by AppLock.locked.collectAsStateWithLifecycle()
+            val today = rememberToday()
+            LaunchedEffect(today) { scheduler.onAppOpened(today) }
             val secure = ready.prefs.secureScreen
             LaunchedEffect(secure) {
                 // Blocks screenshots/screen recording and blanks the app in Recents.
@@ -76,7 +80,7 @@ class AppActivity : AppCompatActivity() {
             }
             AppTheme(mode = ready.prefs.theme, dynamicColor = ready.prefs.dynamicColor, design = ready.prefs.design) {
                 val formatting = Formatting(formattingLocale(uiLocale(), ready.prefs.region), ready.prefs.hideAmounts)
-                CompositionLocalProvider(LocalFormatting provides formatting) {
+                CompositionLocalProvider(LocalFormatting provides formatting, LocalToday provides today) {
                     // Exposes testTags as resource ids for UI Automator / accessibility tooling.
                     Box(Modifier.semantics { testTagsAsResourceId = true }) {
                         if (ready.prefs.appLock && locked) { Wallpaper(ready.prefs.design, calm = true); LockScreen() } else AppRoot(ready.prefs, launch)

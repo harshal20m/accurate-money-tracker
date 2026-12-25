@@ -31,6 +31,7 @@ data class CategoriesUiState(
     val type: CategoryType = CategoryType.EXPENSE,
     val tree: List<CategoryNode> = emptyList(),
     val showArchived: Boolean = false,
+    val hasArchived: Boolean = false,
 )
 
 @HiltViewModel
@@ -50,6 +51,7 @@ class CategoriesViewModel @Inject constructor(
             type = t,
             tree = visible.filter { it.parentId == null }.map { CategoryNode(it, children[it.id].orEmpty()) },
             showArchived = arch,
+            hasArchived = all.any { it.type == t && it.isArchived },
         )
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), CategoriesUiState())
 

@@ -56,6 +56,8 @@ data class InsightsUi(
     val result: InsightsResult = InsightsResult(),
     /** Six budget months ending with the current one (same filters). */
     val trend: List<PeriodTotal> = emptyList(),
+    /** This month against the last one. */
+    val change: InsightsCalculator.Change? = null,
     val accounts: Map<Long, AccountEntity> = emptyMap(),
     val categories: Map<Long, CategoryEntity> = emptyMap(),
     val tags: List<TagEntity> = emptyList(),
@@ -96,6 +98,7 @@ class InsightsViewModel @Inject constructor(
                 currency = f.currency?.let(::CurrencyCode) ?: p.baseCurrency,
                 result = InsightsCalculator.compute(rows, range, useBase),
                 trend = InsightsCalculator.perPeriod(rows, trend, useBase),
+                change = InsightsCalculator.change(rows, trend[5], trend[4], today, useBase),
                 firstDay = BudgetRepository.firstDay(p),
             )
         }

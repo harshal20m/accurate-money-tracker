@@ -1,8 +1,11 @@
 package com.androidwalesir.accuratemoneytracker.ui.feature.lending
 
+import com.androidwalesir.accuratemoneytracker.ui.components.AddButton
 import com.androidwalesir.accuratemoneytracker.ui.components.AskDismiss
 import com.androidwalesir.accuratemoneytracker.ui.components.AskConfirm
 import com.androidwalesir.accuratemoneytracker.ui.components.AskDialog
+import com.androidwalesir.accuratemoneytracker.ui.components.EmptyState
+import com.androidwalesir.accuratemoneytracker.ui.components.LocalToday
 import com.androidwalesir.accuratemoneytracker.ui.theme.solidCard
 import com.androidwalesir.accuratemoneytracker.ui.feature.settings.loanRemindLabel
 import com.androidwalesir.accuratemoneytracker.ui.feature.settings.LoanReminderDialog
@@ -26,7 +29,6 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.draw.clip
-import androidx.compose.material3.Surface
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
@@ -55,12 +57,10 @@ import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
-import androidx.compose.material.icons.filled.Add
 import androidx.compose.material3.AssistChip
 import androidx.compose.material3.Button
 import com.androidwalesir.accuratemoneytracker.ui.components.AppCard
 import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.ExtendedFloatingActionButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.LinearProgressIndicator
@@ -110,7 +110,6 @@ import com.androidwalesir.accuratemoneytracker.data.prefs.UserPrefsRepository
 import com.androidwalesir.accuratemoneytracker.data.repo.AccountRepository
 import com.androidwalesir.accuratemoneytracker.data.repo.LendRepository
 import com.androidwalesir.accuratemoneytracker.domain.LoanMath
-import com.androidwalesir.accuratemoneytracker.domain.PersonBalance
 import com.androidwalesir.accuratemoneytracker.ui.LocalFormatting
 import com.androidwalesir.accuratemoneytracker.ui.components.CurrencyPickerDialog
 import com.androidwalesir.accuratemoneytracker.ui.components.DatePickDialog
@@ -210,16 +209,13 @@ fun LendingScreen(onBack: () -> Unit, onOpen: (Long) -> Unit, onAdd: () -> Unit,
             )
         },
         floatingActionButton = {
-            ExtendedFloatingActionButton(onClick = onAdd, icon = { Icon(Icons.Filled.Add, null) }, text = { Text(stringResource(R.string.loan_new)) }, modifier = Modifier.testTag("loan_add"))
+            AddButton(stringResource(R.string.loan_new), onAdd, Modifier.testTag("loan_add"))
         },
     ) { padding ->
         LazyColumn(Modifier.padding(padding).fillMaxSize(), horizontalAlignment = Alignment.CenterHorizontally) {
             val width = Modifier.widthIn(max = 720.dp).fillMaxWidth()
             if (!s.loading && s.open.isEmpty()) item {
-                Text(
-                    stringResource(if (s.settled.isEmpty()) R.string.lending_empty else R.string.lending_all_settled), width.padding(32.dp),
-                    style = MaterialTheme.typography.bodyLarge, color = MaterialTheme.colorScheme.onSurfaceVariant,
-                )
+                EmptyState(if (s.settled.isEmpty()) "🤝" else "🎉", stringResource(if (s.settled.isEmpty()) R.string.lending_empty else R.string.lending_all_settled))
             }
             items(s.totals.entries.toList(), key = { "t${it.key}" }) { (code, t) ->
                 val c = CurrencyCode(code)
@@ -275,7 +271,7 @@ private fun PersonCard(o: LoanMath.Open, onOpen: (Long) -> Unit, onSettle: () ->
     val c = CurrencyCode(o.currency)
     val owed = o.net > 0
     var expanded by rememberSaveable { mutableStateOf(false) }
-    val late = o.overdue(DayKey.of(LocalDate.now()))
+    val late = o.overdue(DayKey.of(LocalToday.current))
     AppCard(modifier.testTag("person_card")) {
         Column(Modifier.animateContentSize()) {
             Row(
@@ -366,7 +362,7 @@ private fun LoanLine(row: LoanRow, showSign: Boolean, onClick: () -> Unit) {
     val c = CurrencyCode(row.loan.currency)
     val lent = row.loan.direction == LendDirection.LENT
     val due = row.loan.dueDate?.let { DayKey.toDate(it) }
-    val late = due != null && due.isBefore(LocalDate.now())
+    val late = due != null && due.isBefore(LocalToday.current)
     Row(
         Modifier.fillMaxWidth().clip(MaterialTheme.shapes.medium).clickable(onClickLabel = stringResource(R.string.loan_details), onClick = onClick).padding(vertical = 8.dp).testTag("loan_row"),
         verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp),
@@ -728,8 +724,9 @@ fun LoanDetailScreen(onBack: () -> Unit, onOpenTx: (Long) -> Unit, vm: LoanDetai
 private fun SettleDialog(owed: Money, name: String, accounts: List<AccountEntity>, fixed: Boolean, onSettle: (Money, Long, LocalDate) -> Unit, onDismiss: () -> Unit) {
     val c = owed.currency
     val left = owed.minor
-    val decimal = LocalFormatting.current.exact.decimalSeparator
-    var text by rememberSaveable { mutableStateOf(Money(left, c).toMajor().stripTrailingZeros().toPlainString()) }
+    val exact = LocalFormatting.current.exact
+    val decimal = exact.decimalSeparator
+    var text by rememberSaveable { mutableStateOf(exact.forEditing(owed)) }
     var accountId by rememberSaveable { mutableStateOf(accounts.firstOrNull()?.id) }
     var date by remember { mutableStateOf(LocalDate.now()) }
     var error by remember { mutableStateOf(false) }

@@ -1,17 +1,16 @@
 package com.androidwalesir.accuratemoneytracker.ui.feature.goals
 
 import androidx.compose.foundation.Canvas
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -23,10 +22,8 @@ import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
-import androidx.compose.material.icons.filled.Add
 import androidx.compose.material3.Button
 import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.ExtendedFloatingActionButton
 import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
@@ -75,11 +72,13 @@ import com.androidwalesir.accuratemoneytracker.data.prefs.UserPrefsRepository
 import com.androidwalesir.accuratemoneytracker.data.repo.GoalRepository
 import com.androidwalesir.accuratemoneytracker.domain.GoalMath
 import com.androidwalesir.accuratemoneytracker.ui.LocalFormatting
+import com.androidwalesir.accuratemoneytracker.ui.components.AddButton
 import com.androidwalesir.accuratemoneytracker.ui.components.AppCard
 import com.androidwalesir.accuratemoneytracker.ui.components.AskConfirm
 import com.androidwalesir.accuratemoneytracker.ui.components.AskDialog
 import com.androidwalesir.accuratemoneytracker.ui.components.AskDismiss
 import com.androidwalesir.accuratemoneytracker.ui.components.DatePickDialog
+import com.androidwalesir.accuratemoneytracker.ui.components.EmptyState
 import com.androidwalesir.accuratemoneytracker.ui.components.ToastCenter
 import com.androidwalesir.accuratemoneytracker.ui.components.ToastKind
 import com.androidwalesir.accuratemoneytracker.ui.feature.addtx.dateLabel
@@ -155,20 +154,11 @@ fun GoalsScreen(onBack: () -> Unit, vm: GoalsViewModel = hiltViewModel()) {
             )
         },
         floatingActionButton = {
-            if (s.base != null) ExtendedFloatingActionButton(
-                onClick = { editing = 0 }, icon = { Icon(Icons.Filled.Add, null) }, text = { Text(stringResource(R.string.goal_new)) },
-                modifier = Modifier.testTag("goal_new"),
-            )
+            if (s.base != null) AddButton(stringResource(R.string.goal_new), { editing = 0 }, Modifier.testTag("goal_new"))
         },
     ) { padding ->
         LazyColumn(Modifier.padding(padding).fillMaxSize(), horizontalAlignment = Alignment.CenterHorizontally) {
-            if (!s.loading && s.goals.isEmpty()) item {
-                Column(Modifier.widthIn(max = 720.dp).padding(32.dp), horizontalAlignment = Alignment.CenterHorizontally) {
-                    Text("🐷", fontSize = 56.sp)
-                    Spacer(Modifier.size(12.dp))
-                    Text(stringResource(R.string.goals_empty), style = MaterialTheme.typography.bodyLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                }
-            }
+            if (!s.loading && s.goals.isEmpty()) item { EmptyState("🐷", stringResource(R.string.goals_empty)) }
             items(s.goals, key = { it.goal.id }) { v ->
                 GoalCard(v, onEdit = { editing = v.goal.id }, onAdd = { money = v.goal.id to false }, onTake = { money = v.goal.id to true })
             }
@@ -196,7 +186,7 @@ fun GoalsScreen(onBack: () -> Unit, vm: GoalsViewModel = hiltViewModel()) {
 private fun GoalCard(v: GoalView, onEdit: () -> Unit, onAdd: () -> Unit, onTake: () -> Unit) {
     val f = LocalFormatting.current.money
     val p = v.plan
-    AppCard(Modifier.widthIn(max = 720.dp).fillMaxWidth().padding(horizontal = 16.dp, vertical = 6.dp).clickable(onClick = onEdit).testTag("goal_card")) {
+    AppCard(onEdit, Modifier.widthIn(max = 720.dp).fillMaxWidth().padding(horizontal = 16.dp, vertical = 6.dp).testTag("goal_card")) {
         Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(16.dp)) {
                 Ring(p.fraction, v.goal.icon, PickerColors.getOrNull(PickerColors.indexOf(v.goal.color))?.let { androidx.compose.ui.graphics.Color(it) } ?: MaterialTheme.colorScheme.primary)
@@ -268,7 +258,7 @@ private fun GoalSheet(goal: GoalEntity?, base: CurrencyCode, onSave: (GoalEntity
     val state = rememberModalBottomSheetState(skipPartiallyExpanded = true)
     ModalBottomSheet(onDismissRequest = onClose, sheetState = state, containerColor = sheetColor()) {
         Column(
-            Modifier.semantics { testTagsAsResourceId = true }.verticalScroll(rememberScrollState()).padding(horizontal = 24.dp).padding(bottom = 24.dp).navigationBarsPadding().testTag("goal_sheet"),
+            Modifier.semantics { testTagsAsResourceId = true }.imePadding().navigationBarsPadding().verticalScroll(rememberScrollState()).padding(horizontal = 24.dp).padding(bottom = 24.dp).testTag("goal_sheet"),
             verticalArrangement = Arrangement.spacedBy(14.dp),
         ) {
             Text(stringResource(if (goal == null) R.string.goal_new else R.string.goal_edit), style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.SemiBold)

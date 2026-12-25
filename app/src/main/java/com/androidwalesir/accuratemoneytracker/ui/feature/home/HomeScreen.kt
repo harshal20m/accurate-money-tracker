@@ -1,6 +1,8 @@
 package com.androidwalesir.accuratemoneytracker.ui.feature.home
 
 import androidx.compose.foundation.BorderStroke
+import androidx.compose.ui.semantics.clearAndSetSemantics
+import com.androidwalesir.accuratemoneytracker.ui.components.AddButton
 import com.androidwalesir.accuratemoneytracker.ui.theme.solidCard
 import com.androidwalesir.accuratemoneytracker.ui.theme.LocalDesign
 import com.androidwalesir.accuratemoneytracker.domain.Notice
@@ -25,6 +27,7 @@ import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.Spring
 import androidx.compose.animation.AnimatedVisibility
 import com.androidwalesir.accuratemoneytracker.ui.components.LiveDot
+import com.androidwalesir.accuratemoneytracker.ui.components.LocalToday
 import com.androidwalesir.accuratemoneytracker.ui.feature.ai.AiDownloadCard
 import com.androidwalesir.accuratemoneytracker.ui.tour.tourTarget
 import com.androidwalesir.accuratemoneytracker.ui.tour.TourTarget
@@ -64,14 +67,10 @@ import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.material.icons.filled.Settings
-import com.androidwalesir.accuratemoneytracker.ui.components.AppCard
-import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.ExtendedFloatingActionButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.ListItem
@@ -105,7 +104,6 @@ import com.androidwalesir.accuratemoneytracker.data.prefs.SetupItem
 import com.androidwalesir.accuratemoneytracker.data.prefs.UserPrefs
 import com.androidwalesir.accuratemoneytracker.domain.CalendarMath
 import com.androidwalesir.accuratemoneytracker.ui.LocalFormatting
-import com.androidwalesir.accuratemoneytracker.ui.components.MoneyText
 import com.androidwalesir.accuratemoneytracker.ui.theme.expenseColor
 import com.androidwalesir.accuratemoneytracker.ui.theme.incomeColor
 import kotlinx.coroutines.launch
@@ -143,7 +141,7 @@ fun HomeScreen(
 ) {
     val settings by vm.settings.collectAsStateWithLifecycle()
     val locale = LocalFormatting.current.locale
-    val today = remember { LocalDate.now() }
+    val today = LocalToday.current
     val thisMonth = YearMonth.from(today)
     val thisWeek = CalendarMath.weekStart(today, settings.firstDayOfWeek)
     var selectedEpoch by rememberSaveable { mutableStateOf(today.toEpochDay()) }
@@ -152,6 +150,15 @@ fun HomeScreen(
     val monthPager = rememberPagerState(initialPage = CENTER) { PAGES }
     val weekPager = rememberPagerState(initialPage = CENTER) { PAGES }
     val scope = rememberCoroutineScope()
+
+    // A new day has begun, or the screen came back from an earlier one: start on it, like after a fresh start.
+    var openedOn by rememberSaveable { mutableStateOf(today.toEpochDay()) }
+    LaunchedEffect(today) {
+        if (openedOn == today.toEpochDay()) return@LaunchedEffect
+        openedOn = today.toEpochDay()
+        selectedEpoch = openedOn
+        if (settings.weekMode) weekPager.scrollToPage(CENTER) else monthPager.scrollToPage(CENTER)
+    }
 
     val shownMonth = thisMonth.plusMonths((monthPager.currentPage - CENTER).toLong())
     val shownWeek = thisWeek.plusWeeks((weekPager.currentPage - CENTER).toLong())
@@ -226,18 +233,20 @@ fun HomeScreen(
         floatingActionButton = {
           Column(Modifier.padding(bottom = LocalNavBarSpace.current), horizontalAlignment = Alignment.End, verticalArrangement = Arrangement.spacedBy(12.dp)) {
             // Describe one or many entries in words; nothing is saved before the user checks them.
+            val tellAi = stringResource(R.string.smart_fab)
             androidx.compose.material3.SmallExtendedFloatingActionButton(
                 onClick = onTellAi,
-                icon = { Text("✨") },
-                text = { Text(stringResource(R.string.smart_fab)) },
+                // Only the icon is read out, see AddButton.
+                icon = { Text("✨", Modifier.clearAndSetSemantics { contentDescription = tellAi }) },
+                text = { Text(tellAi) },
                 containerColor = design?.aiButton ?: MaterialTheme.colorScheme.tertiaryContainer,
                 contentColor = design?.onAiButton ?: MaterialTheme.colorScheme.onTertiaryContainer,
                 modifier = Modifier.testTag("fab_ai").tourTarget(TourTarget.TELL_AI),
             )
-            ExtendedFloatingActionButton(
-                onClick = { onAdd(if (settings.weekMode || YearMonth.from(selected) == shownMonth) selected else if (onCurrent) today else shownMonth.atDay(1)) },
-                icon = { Icon(Icons.Filled.Add, null) },
-                text = { Text(stringResource(R.string.tx_add)) },
+            AddButton(
+                stringResource(R.string.tx_add),
+                // The month doesn't show which day was opened last, so there it means today (the day's own sheet adds to that day).
+                { onAdd(if (settings.weekMode) selected else if (onCurrent) today else if (YearMonth.from(selected) == shownMonth) selected else shownMonth.atDay(1)) },
                 containerColor = design?.addButton ?: MaterialTheme.colorScheme.primaryContainer,
                 contentColor = design?.onAddButton ?: MaterialTheme.colorScheme.onPrimaryContainer,
                 modifier = Modifier.testTag("fab_add").tourTarget(TourTarget.ADD),
@@ -286,7 +295,6 @@ fun HomeScreen(
                     }
                 }
                 val budget by vm.budget.collectAsStateWithLifecycle()
-                val today = LocalDate.now()
                 val showsToday = !today.isBefore(headerFrom) && !today.isAfter(headerTo)
                 settings.baseCurrency?.let { Box(Modifier.tourTarget(TourTarget.TOTALS)) { SummaryHeader(header, it, budget?.takeIf { showsToday }, onConvert = if (settings.converts) null else ({ vm.convertCurrencies() })) { kind -> totalsSheet = kind } } }
                 CalendarModeRow(settings.weekMode, onCurrent, onSwitch = ::switchMode, onToday = ::goToToday)

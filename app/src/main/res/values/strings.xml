@@ -34,7 +34,6 @@
     <string name="picker_currency_title">Choose currency</string>
     <string name="picker_region_title">Choose region</string>
     <string name="picker_language_title">Choose language</string>
-    <string name="picker_suggested">Suggested</string>
     <string name="picker_language_more">Add or request your language</string>
     <string name="picker_language_more_hint">Opens on GitHub</string>
     <string name="translate_url" translatable="false">https://github.com/harshal20m/accurate-money-tracker/blob/master/docs/TRANSLATING.md</string>
@@ -83,7 +82,6 @@
 
     <!-- Home -->
     <string name="checklist_title">Finish setting up</string>
-    <string name="checklist_subtitle">Optional. Skip anything you don\'t need.</string>
     <string name="checklist_dismiss">Dismiss setup checklist</string>
     <string name="checklist_accounts">Add more accounts and cards</string>
     <string name="checklist_periods">Set month start and first day of week</string>
@@ -194,7 +192,6 @@
     <string name="tx_quick_entry_hint">e.g. 250 coffee yesterday card</string>
     <string name="tx_merchant">Merchant or payee</string>
     <string name="tx_note">Note</string>
-    <string name="tx_payment_mode">Payment mode</string>
     <string name="tx_tags">Tags</string>
     <string name="tx_tags_hint">Separate with commas</string>
     <string name="tx_rate_to_base">1 %1$s = ? %2$s</string>
@@ -256,7 +253,7 @@
     <string name="cd_collapse">Hide entries</string>
     <string name="account_no_transactions">No transactions yet.</string>
     <string name="account_select_hint">Select an account to see its transactions.</string>
-    <string name="search_hint">Search notes, merchants or #tag</string>
+    <string name="search_hint">Search name, amount or #tag</string>
     <string name="search_accounts">Accounts</string>
     <string name="search_categories">Categories</string>
     <string name="search_dates">Dates</string>
@@ -305,6 +302,8 @@
     <string name="insights_trend">Income vs expense, last 6 months</string>
     <string name="insights_mom_up">Spending up %1$d%% from last month</string>
     <string name="insights_mom_down">Spending down %1$d%% from last month</string>
+    <string name="insights_mom_days_up">Spending up %1$d%% from the same days last month</string>
+    <string name="insights_mom_days_down">Spending down %1$d%% from the same days last month</string>
     <string name="insights_weekday">Spending by weekday</string>
     <string name="range_this_month">This month</string>
     <string name="range_last_month">Last month</string>
@@ -355,6 +354,9 @@
     <string name="report_no_previous">No spending in the period before.</string>
     <string name="report_vs_previous_up">Up %1$d%% from %2$s the period before</string>
     <string name="report_vs_previous_down">Down %1$d%% from %2$s the period before</string>
+    <string name="report_no_previous_days">No spending in the same days of the period before.</string>
+    <string name="report_vs_days_up">Up %1$d%% from %2$s in the same days of the period before</string>
+    <string name="report_vs_days_down">Down %1$d%% from %2$s in the same days of the period before</string>
     <string name="report_top_categories">Top categories</string>
     <string name="report_export_csv">Export CSV</string>
     <string name="report_export_pdf">Export PDF</string>
@@ -798,6 +800,7 @@
     <string name="toast_habit_deleted">Habit deleted</string>
     <string name="toast_project_saved">Project saved</string>
     <string name="toast_project_deleted">Project deleted</string>
+    <string name="toast_project_entry_removed">Removed from the project</string>
     <string name="toast_loan_saved">Loan saved</string>
     <string name="toast_loan_deleted">Loan deleted</string>
     <string name="toast_added_expense">Expense added</string>
@@ -1565,6 +1568,8 @@
     <string name="ai_summary_rules">You spent %1$s and received %2$s.</string>
     <string name="ai_summary_up">Spending is up %1$d%% on the previous period.</string>
     <string name="ai_summary_down">Spending is down %1$d%% on the previous period.</string>
+    <string name="ai_summary_days_up">Spending is up %1$d%% on the same days of the previous period.</string>
+    <string name="ai_summary_days_down">Spending is down %1$d%% on the same days of the previous period.</string>
     <string name="ai_summary_top">Most went to %1$s.</string>
     <string name="ai_summary_failed">The AI assistant couldn\'t write a summary; showing the standard one.</string>
     <string name="crash_title">The app closed unexpectedly</string>

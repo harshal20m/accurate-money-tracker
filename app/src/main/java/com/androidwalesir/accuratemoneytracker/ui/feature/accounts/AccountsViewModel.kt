@@ -55,7 +55,7 @@ class AccountsViewModel @Inject constructor(
     private val showArchived = MutableStateFlow(false)
 
     val state: StateFlow<AccountsUiState> = combine(
-        showArchived.flatMapLatest { repo.observeWithBalances(it) },
+        repo.observeWithBalances(includeArchived = true),
         prefs.prefs,
         showArchived,
         fx.latest,

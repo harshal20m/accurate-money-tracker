@@ -33,6 +33,7 @@ import com.androidwalesir.accuratemoneytracker.domain.BuildResult
 import com.androidwalesir.accuratemoneytracker.domain.QuickEntryParser
 import com.androidwalesir.accuratemoneytracker.domain.TransactionBuilder
 import com.androidwalesir.accuratemoneytracker.domain.TransactionInput
+import com.androidwalesir.accuratemoneytracker.ui.moneyFormatter
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.channels.Channel
@@ -153,6 +154,7 @@ data class AddTxRefs(
 @OptIn(ExperimentalCoroutinesApi::class)
 @HiltViewModel
 class AddTxViewModel @Inject constructor(
+    @dagger.hilt.android.qualifiers.ApplicationContext private val context: android.content.Context,
     private val saved: SavedStateHandle,
     private val txRepo: TransactionRepository,
     private val accountRepo: AccountRepository,
@@ -297,7 +299,7 @@ class AddTxViewModel @Inject constructor(
                     expr = plain(Money(src.amountMinor, CurrencyCode(src.currency))),
                     accountId = src.accountId,
                     toAccountId = src.toAccountId,
-                    toAmountText = if (src.toAmountMinor != null && toCurrency != null) plain(Money(src.toAmountMinor, toCurrency)) else "",
+                    toAmountText = if (src.toAmountMinor != null && toCurrency != null) context.moneyFormatter(prefs.prefs.first().region).forEditing(Money(src.toAmountMinor, toCurrency)) else "",
                     rateText = if (src.type != TransactionType.TRANSFER) src.fxRate.orEmpty() else "",
                     categoryId = src.categoryId,
                     date = if (editing) DayKey.toDate(src.localDate) else LocalDate.now(clock),
@@ -326,6 +328,7 @@ class AddTxViewModel @Inject constructor(
         }
     }
 
+    /** For the keypad, whose decimal sign is always a point. */
     private fun plain(m: Money) = m.toMajor().stripTrailingZeros().toPlainString()
 
     fun close() {

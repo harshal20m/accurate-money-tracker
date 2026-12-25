@@ -1,5 +1,7 @@
 package com.androidwalesir.accuratemoneytracker.ui.components
 
+import androidx.compose.material.icons.filled.Add
+import androidx.compose.material3.ExtendedFloatingActionButton
 import androidx.compose.ui.graphics.lerp
 import androidx.compose.foundation.BorderStroke
 import com.androidwalesir.accuratemoneytracker.ui.theme.solidSurface
@@ -24,6 +26,7 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -48,8 +51,10 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 
 /*
  * Expressive building blocks shared by the screens: rounded group cards with inset separators,
@@ -317,6 +322,29 @@ fun AppCard(
         onClick, modifier.pressScale(source, 0.98f), enabled = enabled, shape = RoundedCornerShape(28.dp), colors = colors,
         interactionSource = source, content = content,
     )
+}
+
+/** The floating "+ Add …" button of a screen. Material hides [label] from screen readers and reads the icon's description, so that has to say it. */
+@Composable
+fun AddButton(
+    label: String, onClick: () -> Unit, modifier: Modifier = Modifier,
+    containerColor: Color = MaterialTheme.colorScheme.primaryContainer, contentColor: Color = MaterialTheme.colorScheme.onPrimaryContainer,
+) = ExtendedFloatingActionButton(
+    onClick = onClick, icon = { Icon(Icons.Filled.Add, label) }, text = { Text(label) }, modifier = modifier,
+    containerColor = containerColor, contentColor = contentColor,
+)
+
+/** What a list says while there is nothing in it: a large emoji, one or two sentences and, where it helps, a button. */
+@Composable
+fun EmptyState(emoji: String, text: String, modifier: Modifier = Modifier, action: (@Composable () -> Unit)? = null) {
+    Column(
+        modifier.widthIn(max = 720.dp).fillMaxWidth().padding(horizontal = 32.dp, vertical = 40.dp),
+        horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(16.dp),
+    ) {
+        Text(emoji, fontSize = 56.sp)
+        Text(text, style = MaterialTheme.typography.bodyLarge, color = MaterialTheme.colorScheme.onSurfaceVariant, textAlign = TextAlign.Center)
+        action?.invoke()
+    }
 }
 
 /** A small green dot with a ring, at the corner of an icon: something new is waiting there. */

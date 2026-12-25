@@ -1,11 +1,13 @@
 package com.androidwalesir.accuratemoneytracker.ui.feature.budgets
 
+import com.androidwalesir.accuratemoneytracker.ui.components.AddButton
 import com.androidwalesir.accuratemoneytracker.ui.components.AskDismiss
 import com.androidwalesir.accuratemoneytracker.ui.components.AskConfirm
 import com.androidwalesir.accuratemoneytracker.ui.components.AskDialog
+import com.androidwalesir.accuratemoneytracker.ui.components.EmptyState
+import com.androidwalesir.accuratemoneytracker.ui.moneyFormatter
 import com.androidwalesir.accuratemoneytracker.ui.navigation.LocalNavBarSpace
 import com.androidwalesir.accuratemoneytracker.ui.components.ToastCenter
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -25,12 +27,10 @@ import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
-import androidx.compose.material.icons.filled.Add
 import com.androidwalesir.accuratemoneytracker.ui.components.AppCard
 import androidx.compose.material3.DatePickerDialog
 import androidx.compose.material3.DateRangePicker
 import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.ExtendedFloatingActionButton
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -134,22 +134,16 @@ fun BudgetsTab(onEdit: (Long) -> Unit, vm: BudgetsViewModel = hiltViewModel()) {
     val s by vm.state.collectAsStateWithLifecycle()
     val base = s.base ?: return
     Box(Modifier.fillMaxSize()) {
-        if (!s.loading && s.statuses.isEmpty()) {
-            Column(Modifier.fillMaxWidth().padding(32.dp), horizontalAlignment = Alignment.CenterHorizontally) {
-                Text(stringResource(R.string.budgets_empty), style = MaterialTheme.typography.bodyLarge)
-            }
-        }
+        if (!s.loading && s.statuses.isEmpty()) EmptyState("🎯", stringResource(R.string.budgets_empty), Modifier.align(Alignment.TopCenter))
         LazyColumn(Modifier.fillMaxSize(), horizontalAlignment = Alignment.CenterHorizontally) {
             items(s.statuses, key = { it.budget.id }) { st ->
                 BudgetCard(st, base, s.categories, { onEdit(st.budget.id) })
             }
             item { Box(Modifier.height(96.dp + LocalNavBarSpace.current)) }
         }
-        ExtendedFloatingActionButton(
-            onClick = { onEdit(0) },
-            icon = { Icon(Icons.Filled.Add, null) },
-            text = { Text(stringResource(R.string.budget_add)) },
-            modifier = Modifier.align(Alignment.BottomEnd).padding(16.dp).padding(bottom = LocalNavBarSpace.current),
+        AddButton(
+            stringResource(R.string.budget_add), { onEdit(0) },
+            Modifier.align(Alignment.BottomEnd).padding(16.dp).padding(bottom = LocalNavBarSpace.current),
         )
     }
 }
@@ -169,7 +163,8 @@ private fun BudgetCard(st: BudgetStatus, base: CurrencyCode, categories: Map<Lon
     val remainingText = if (over) stringResource(R.string.budget_over_by, f.format(Money(-st.remainingMinor, base)))
     else stringResource(R.string.budget_left, f.format(Money(st.remainingMinor, base)))
     AppCard(
-        Modifier.widthIn(max = 720.dp).fillMaxWidth().padding(horizontal = 16.dp, vertical = 6.dp).clickable(onClick = onClick)
+        onClick,
+        Modifier.widthIn(max = 720.dp).fillMaxWidth().padding(horizontal = 16.dp, vertical = 6.dp)
             .semantics(mergeDescendants = true) { contentDescription = "$name. ${f.formatSpoken(spent)} / ${f.formatSpoken(limit)}. $remainingText" },
     ) {
         Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
@@ -231,6 +226,7 @@ data class BudgetForm(
 
 @HiltViewModel
 class BudgetEditViewModel @Inject constructor(
+    @dagger.hilt.android.qualifiers.ApplicationContext context: android.content.Context,
     handle: SavedStateHandle,
     private val repo: BudgetRepository,
     private val categories: CategoryRepository,
@@ -253,7 +249,7 @@ class BudgetEditViewModel @Inject constructor(
                 loaded = true,
                 id = b?.id ?: 0,
                 categoryId = b?.categoryId,
-                amountText = b?.let { base?.let { c -> Money(it.amountMinor, c).toMajor().stripTrailingZeros().toPlainString() } }.orEmpty(),
+                amountText = b?.let { base?.let { c -> context.moneyFormatter(p.region).forEditing(Money(it.amountMinor, c)) } }.orEmpty(),
                 period = b?.period ?: BudgetPeriod.MONTHLY,
                 custom = b?.let { e -> if (e.customStart != null && e.customEnd != null) DateRange(DayKey.toDate(e.customStart), DayKey.toDate(e.customEnd)) else null },
                 rollover = b?.rollover ?: false,

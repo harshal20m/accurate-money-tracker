@@ -1,5 +1,6 @@
 package com.androidwalesir.accuratemoneytracker.ui.feature.insights
 
+import com.androidwalesir.accuratemoneytracker.export.sentence
 import com.androidwalesir.accuratemoneytracker.ui.navigation.LocalNavBarSpace
 import android.net.Uri
 import androidx.activity.compose.rememberLauncherForActivityResult
@@ -95,12 +96,10 @@ data class ReportsUi(
     val range: DateRange? = null,
     val base: CurrencyCode? = null,
     val current: InsightsResult = InsightsResult(),
-    val previousExpense: Long = 0,
+    val change: InsightsCalculator.Change? = null,
     val categories: Map<Long, CategoryEntity> = emptyMap(),
     val summaryEnabled: Boolean = false,
-) {
-    val changePercent get() = InsightsCalculator.changePercent(current.expenseMinor, previousExpense)
-}
+)
 
 @OptIn(ExperimentalCoroutinesApi::class)
 @HiltViewModel
@@ -147,7 +146,7 @@ class ReportsViewModel @Inject constructor(
             ReportsUi(
                 loading = false, kind = kind, offset = offset, range = range, base = p.baseCurrency,
                 current = InsightsCalculator.compute(rows, range, useBase = true, topMerchants = 5),
-                previousExpense = InsightsCalculator.perPeriod(rows, listOf(prev), true).single().expenseMinor,
+                change = InsightsCalculator.change(rows, range, prev, today, useBase = true),
                 summaryEnabled = p.reportSummaryEnabled,
             )
         }
@@ -168,7 +167,7 @@ class ReportsViewModel @Inject constructor(
         return ReportData(
             title = title, range = range, base = base,
             expenseMinor = s.current.expenseMinor, incomeMinor = s.current.incomeMinor,
-            changePercent = s.changePercent, unconverted = s.current.unconverted,
+            change = s.change, unconverted = s.current.unconverted,
             topCategories = s.current.byCategory.take(8).map { (id, v) -> (id?.let(names::get) ?: uncategorized) to v },
             topMerchants = s.current.topMerchants,
             rows = rows, tags = tags, categoryLabel = names,
@@ -248,12 +247,18 @@ fun ReportsTab(onRequestNotifications: () -> Unit, vm: ReportsViewModel = hiltVi
                     ReportStat(stringResource(R.string.cal_income), Money(s.current.incomeMinor, base), incomeColor())
                     ReportStat(stringResource(R.string.cal_net), Money(s.current.netMinor, base), MaterialTheme.colorScheme.onSurface)
                 }
-                val change = s.changePercent
-                Text(
-                    if (change == null) stringResource(R.string.report_no_previous)
-                    else stringResource(if (change >= 0) R.string.report_vs_previous_up else R.string.report_vs_previous_down, kotlin.math.abs(change), formatting.money.format(Money(s.previousExpense, base))),
-                    style = MaterialTheme.typography.bodyMedium,
-                )
+                s.change?.let { c ->
+                    val percent = c.percent
+                    val before = formatting.money.format(Money(c.previousMinor, base))
+                    Text(
+                        when {
+                            percent == null -> stringResource(if (c.soFar) R.string.report_no_previous_days else R.string.report_no_previous)
+                            c.soFar -> stringResource(if (percent >= 0) R.string.report_vs_days_up else R.string.report_vs_days_down, kotlin.math.abs(percent), before)
+                            else -> stringResource(if (percent >= 0) R.string.report_vs_previous_up else R.string.report_vs_previous_down, kotlin.math.abs(percent), before)
+                        },
+                        style = MaterialTheme.typography.bodyMedium,
+                    )
+                }
                 if (s.current.unconverted > 0) {
                     Text(pluralStringResource(R.plurals.cal_unconverted_note_plural, s.current.unconverted, s.current.unconverted), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 }
@@ -321,16 +326,16 @@ private fun SummaryCard(s: ReportsUi, base: CurrencyCode, width: Modifier, uncat
     }
     val spent = f.money.format(Money(s.current.expenseMinor, base))
     val income = f.money.format(Money(s.current.incomeMinor, base))
-    val change = s.changePercent
+    val change = s.change?.percent
     val rules = buildString {
         append(stringResource(R.string.ai_summary_rules, spent, income))
-        if (change != null) append(" ").append(stringResource(if (change >= 0) R.string.ai_summary_up else R.string.ai_summary_down, kotlin.math.abs(change)))
+        if (change != null) append(" ").append(stringResource(s.change.sentence(), kotlin.math.abs(change)))
         if (top.isNotEmpty()) append(" ").append(stringResource(R.string.ai_summary_top, top.joinToString(", ") { "${it.first} (${it.second})" }))
     }
     val facts = com.androidwalesir.accuratemoneytracker.ai.RulesProvider.MonthFacts(
         month = "${range.start} to ${range.endInclusive}", spent = spent, income = income,
-        previousSpent = if (change != null) f.money.format(Money(s.previousExpense, base)) else null,
-        changePercent = change, topCategories = top,
+        previousSpent = if (change != null) f.money.format(Money(s.change.previousMinor, base)) else null,
+        changePercent = change, soFar = s.change?.soFar == true, topCategories = top,
     ).asText()
     AppCard(width.testTag("report_summary")) {
         Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {

@@ -273,9 +273,6 @@ private fun TrendCard(s: InsightsUi, currency: CurrencyCode) {
     val f = LocalFormatting.current.money
     CardTitle(stringResource(R.string.insights_trend))
     val labels = s.trend.map { it.range.endInclusive.month.getDisplayName(TextStyle.SHORT_STANDALONE, locale) }
-    val cur = s.trend.last()
-    val prev = s.trend.getOrNull(s.trend.size - 2)
-    val change = prev?.let { InsightsCalculator.changePercent(cur.expenseMinor, it.expenseMinor) }
     val spoken = s.trend.joinToString("; ") { t ->
         t.range.endInclusive.month.getDisplayName(TextStyle.FULL_STANDALONE, locale) + ": " +
             f.formatSpoken(Money(t.expenseMinor, currency)) + " / " + f.formatSpoken(Money(t.incomeMinor, currency))
@@ -291,11 +288,13 @@ private fun TrendCard(s: InsightsUi, currency: CurrencyCode) {
         Text("■ " + stringResource(R.string.cal_spent), color = expenseColor(), style = MaterialTheme.typography.labelMedium)
         Text("■ " + stringResource(R.string.cal_income), color = incomeColor(), style = MaterialTheme.typography.labelMedium)
     }
-    if (change != null) {
-        Text(
-            stringResource(if (change >= 0) R.string.insights_mom_up else R.string.insights_mom_down, kotlin.math.abs(change)),
-            style = MaterialTheme.typography.bodyMedium,
-        )
+    s.change?.let { c ->
+        val percent = c.percent ?: return@let
+        val text = when {
+            c.soFar -> if (percent >= 0) R.string.insights_mom_days_up else R.string.insights_mom_days_down
+            else -> if (percent >= 0) R.string.insights_mom_up else R.string.insights_mom_down
+        }
+        Text(stringResource(text, kotlin.math.abs(percent)), style = MaterialTheme.typography.bodyMedium)
     }
 }
 

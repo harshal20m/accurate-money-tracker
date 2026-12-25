@@ -1,5 +1,7 @@
 package com.androidwalesir.accuratemoneytracker.ui.navigation
 
+import androidx.compose.foundation.layout.fillMaxHeight
+import com.androidwalesir.accuratemoneytracker.ui.components.EmptyState
 import com.androidwalesir.accuratemoneytracker.ui.feature.settings.DesignScreen
 import com.androidwalesir.accuratemoneytracker.data.prefs.AppDesign
 import com.androidwalesir.accuratemoneytracker.ui.theme.Wallpaper
@@ -63,7 +65,6 @@ import com.androidwalesir.accuratemoneytracker.ui.feature.projects.ProjectDetail
 import com.androidwalesir.accuratemoneytracker.ui.feature.projects.ProjectEditScreen
 import com.androidwalesir.accuratemoneytracker.ui.feature.projects.ProjectsScreen
 import androidx.compose.material3.Icon
-import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Text
@@ -314,7 +315,7 @@ fun MainScaffold(prefs: UserPrefs, launch: LaunchEvent? = null) {
                                     AccountsScreen(onOpen = { selected = it }, onAdd = { nav.navigate(AccountEditRoute()) }, selectedId = selected)
                                 }
                                 VerticalDivider()
-                                Box(Modifier.weight(1.3f)) {
+                                Box(Modifier.weight(1.3f).fillMaxHeight()) {
                                     if (selected != 0L) {
                                         AccountDetailScreen(
                                             accountId = selected,
@@ -327,11 +328,7 @@ fun MainScaffold(prefs: UserPrefs, launch: LaunchEvent? = null) {
                                             onDeleteTx = deleteTx,
                                         )
                                     } else {
-                                        Text(
-                                            stringResource(R.string.account_select_hint),
-                                            modifier = Modifier.align(Alignment.Center).padding(24.dp),
-                                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                        )
+                                        EmptyState("🏦", stringResource(R.string.account_select_hint), Modifier.align(Alignment.Center))
                                     }
                                 }
                             }

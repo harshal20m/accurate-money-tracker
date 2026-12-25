@@ -56,6 +56,10 @@ fun formattingLocale(ui: Locale, region: String): Locale = runCatching {
     }.build()
 }.getOrDefault(ui)
 
+/** Amounts as the screens write them, for view models (composables have [LocalFormatting]). */
+fun android.content.Context.moneyFormatter(region: String) =
+    com.androidwalesir.accuratemoneytracker.core.money.MoneyFormatter(formattingLocale(inAppLanguage().resources.configuration.locales[0], region))
+
 /**
  * This context in the app's chosen language. Before Android 13 only activities get it by themselves; widgets,
  * notifications and workers need it from here, also when no activity has run yet.

@@ -11,9 +11,7 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
-import androidx.compose.material.icons.filled.Add
 import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.ExtendedFloatingActionButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.ListItem
@@ -35,6 +33,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.androidwalesir.accuratemoneytracker.R
 import com.androidwalesir.accuratemoneytracker.data.db.entity.CategoryEntity
 import com.androidwalesir.accuratemoneytracker.data.db.entity.CategoryType
+import com.androidwalesir.accuratemoneytracker.ui.components.AddButton
 import com.androidwalesir.accuratemoneytracker.ui.components.IconBadge
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -53,18 +52,14 @@ fun CategoriesScreen(
                 title = { Text(stringResource(R.string.categories_title)) },
                 navigationIcon = { IconButton(onClick = onBack) { Icon(Icons.AutoMirrored.Filled.ArrowBack, stringResource(R.string.action_back)) } },
                 actions = {
-                    TextButton(onClick = vm::toggleArchived) {
+                    if (s.hasArchived) TextButton(onClick = vm::toggleArchived) {
                         Text(stringResource(if (s.showArchived) R.string.accounts_hide_archived else R.string.accounts_show_archived))
                     }
                 },
             )
         },
         floatingActionButton = {
-            ExtendedFloatingActionButton(
-                onClick = { onAdd(income, 0) },
-                icon = { Icon(Icons.Filled.Add, null) },
-                text = { Text(stringResource(R.string.category_add)) },
-            )
+            AddButton(stringResource(R.string.category_add), { onAdd(income, 0) })
         },
     ) { padding ->
         Column(Modifier.padding(padding).fillMaxSize()) {

@@ -28,6 +28,8 @@ What cost time before:
 - The keyboard autocorrects typed text ("lent" became "let"): `keyboard off` first, `keyboard on` before instrumented tests.
 - The sample data is an old database version on purpose, so every start also tests the migrations. Its dates are around 20 December 2026: set the emulator's date near that, or this month looks empty.
 - Toasts go after 4 to 6 seconds, and reading the screen waits until it is still: tap Undo by coordinates.
+- A new day while the app is open: `"$ADB" root`, `settings put global auto_time 0`, then `"$ADB" shell "date 122523592026.40"` (MMDDhhmmYYYY.ss) and half a minute of patience. Set the clock back afterwards.
+- While Gradle compiles, the emulator can show a black app for ten seconds. That's the PC, not the app.
 - Regular expressions differ between a PC and Android 10. Try text features on `api29`, not only in unit tests.
 - Crashes that only happen in release builds come from R8: `tools/rehearse.sh` tries the signed one.
 

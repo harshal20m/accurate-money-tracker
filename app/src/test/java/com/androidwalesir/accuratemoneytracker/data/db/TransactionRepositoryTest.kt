@@ -7,8 +7,15 @@ import com.androidwalesir.accuratemoneytracker.data.db.entity.AccountEntity
 import com.androidwalesir.accuratemoneytracker.data.db.entity.AccountType
 import com.androidwalesir.accuratemoneytracker.data.db.entity.CategoryEntity
 import com.androidwalesir.accuratemoneytracker.data.db.entity.CategoryType
+import com.androidwalesir.accuratemoneytracker.data.db.dao.FoundTotals
+import com.androidwalesir.accuratemoneytracker.data.db.entity.LendBorrowEntity
+import com.androidwalesir.accuratemoneytracker.data.db.entity.LendDirection
+import com.androidwalesir.accuratemoneytracker.data.db.entity.PersonEntity
+import com.androidwalesir.accuratemoneytracker.data.db.entity.ProjectEntity
+import com.androidwalesir.accuratemoneytracker.data.db.entity.ProjectType
 import com.androidwalesir.accuratemoneytracker.data.db.entity.TransactionEntity
 import com.androidwalesir.accuratemoneytracker.data.db.entity.TransactionType
+import com.androidwalesir.accuratemoneytracker.data.repo.SearchNames
 import com.androidwalesir.accuratemoneytracker.data.repo.TransactionFilter
 import com.androidwalesir.accuratemoneytracker.data.repo.TransactionRepository
 import kotlinx.coroutines.flow.first
@@ -103,6 +110,40 @@ class TransactionRepositoryTest {
         assertEquals(2, n(TransactionFilter(fromDay = 20261210, toDay = 20261215)))
         assertEquals(1, n(TransactionFilter(tag = "WORK")))
         assertEquals(listOf("Morning", "work"), repo.tagsFor(repo.search(TransactionFilter(tag = "work")).first().single().tx.id))
+    }
+
+    @Test fun searchFindsWhatAnEntryShows() = runTest {
+        // A built-in category is a key in the table; only the screen knows what it's called.
+        val rides = db.categoryDao().insert(CategoryEntity(name = "public_transport", nameResKey = "public_transport", icon = "", color = 0, type = CategoryType.EXPENSE))
+        val trip = db.projectDao().insert(ProjectEntity(name = "Goa trip", type = ProjectType.TRIP, icon = "", color = 0, startDate = 20261201, createdAt = 0, updatedAt = 0))
+        val raj = db.lendDao().insertPerson(PersonEntity(name = "Raj"))
+        val loan = db.lendDao().insertLoan(LendBorrowEntity(personId = raj, direction = LendDirection.LENT, amountMinor = 40_000, currency = "INR", localDate = 20261203))
+        val metro = repo.save(tx(TransactionType.EXPENSE, 3_200, 20261201, 3_200, rides, note = "Metro"))
+        val hotel = repo.save(tx(TransactionType.EXPENSE, 125_050, 20261202, 125_050, food, note = "Hotel 100%").copy(projectId = trip), listOf("Beach holiday"))
+        val lent = repo.save(tx(TransactionType.EXPENSE, 40_000, 20261203, 40_000, note = "Dinner").copy(lendBorrowId = loan))
+        val yen = repo.save(tx(TransactionType.EXPENSE, 1_250, 20261204, null, coffee, acct = usdCash).copy(currency = "JPY"))
+        val moved = repo.save(tx(TransactionType.TRANSFER, 700_000, 20261205, 700_000, to = usdCash))
+        val names = SearchNames(mapOf(rides to "सार्वजनिक परिवहन", food to "Food & drink", coffee to "Coffee"))
+
+        suspend fun ids(text: String, n: SearchNames = names) = repo.search(TransactionFilter(text = text), n).first().map { it.tx.id }
+        assertEquals("the name on screen, in any language", listOf(metro), ids("परिवहन"))
+        assertEquals("a main category and what is below it", listOf(yen, hotel), ids("food & drink"))
+        assertEquals("a person", listOf(lent), ids("raj"))
+        assertEquals("every word, in any order", listOf(lent), ids("dinner raj"))
+        assertEquals("but each of them", emptyList<Long>(), ids("raj hotel"))
+        assertEquals("a project", listOf(hotel), ids("goa"))
+        assertEquals("a tag without its sign", listOf(hotel), ids("holiday"))
+        assertEquals("where a transfer went", listOf(moved), ids("dollars").filter { it == moved })
+        assertEquals("an amount, whatever decimals the currency has", listOf(yen, hotel), ids("1,250"))
+        assertEquals(listOf(hotel), ids("1250.5"))
+        assertEquals(listOf(hotel), ids("1.250,50", names.copy(decimal = ',')))
+        assertEquals("a % is no wildcard", listOf(hotel), ids("100%"))
+        assertEquals(emptyList<Long>(), ids("m_tro"))
+        assertEquals("a tag while it's being typed", listOf(hotel), repo.search(TransactionFilter(tag = "beach h")).first().map { it.tx.id })
+
+        assertEquals("loans and transfers are found but don't count", FoundTotals(5, 128_250, 0), repo.searchTotals(TransactionFilter(), names).first())
+        assertEquals(FoundTotals(1, 3_200, 0), repo.searchTotals(TransactionFilter(text = "metro"), names).first())
+        assertEquals(2, repo.search(TransactionFilter(), limit = 2).first().size)
     }
 
     @Test fun recentCategoriesNewestFirst() = runTest {

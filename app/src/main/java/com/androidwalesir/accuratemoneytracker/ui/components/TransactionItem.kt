@@ -54,8 +54,12 @@ fun TransactionItem(
     onClick: () -> Unit,
     onLongClick: (() -> Unit)? = null,
     modifier: Modifier = Modifier,
+    /** What a long press does, for screen readers. */
+    longClickLabel: String = stringResource(R.string.action_duplicate),
     /** In an account's own list, a transfer is outgoing or incoming relative to that account. */
     perspectiveAccountId: Long? = null,
+    /** Off in a project's own list, where every row would repeat its name. */
+    showProject: Boolean = true,
 ) {
     val tx = row.tx
     val f = LocalFormatting.current.money
@@ -73,7 +77,7 @@ fun TransactionItem(
     val amountText = when (sign) { 1 -> "+" + f.format(shown); -1 -> "−" + f.format(shown); else -> f.format(shown) }
     val accountOnly = if (tx.type == TransactionType.TRANSFER) "${row.accountName} → ${row.toAccountName.orEmpty()}" else row.accountName
     // A small project marker so trip/event entries are recognisable in the normal lists.
-    val place = row.projectName?.let { "$accountOnly · ${row.projectIcon.orEmpty()} $it".replace("  ", " ") } ?: accountOnly
+    val place = row.projectName?.takeIf { showProject }?.let { "$accountOnly · ${row.projectIcon.orEmpty()} $it".replace("  ", " ") } ?: accountOnly
     // Whose money it is: the shares of a split bill all carry the bill's name.
     val person = row.personName?.takeIf { tx.lendBorrowId != null && (tx.note != null || tx.merchant != null) }
     val account = if (person != null) stringResource(R.string.loan_payment_with, person) + " · " + place else place
@@ -104,9 +108,10 @@ fun TransactionItem(
                 }
             }
         },
+        colors = rowColors(),
         modifier = modifier
             .testTag("tx_row")
-            .combinedClickable(onClick = onClick, onLongClick = onLongClick, onLongClickLabel = onLongClick?.let { stringResource(R.string.action_duplicate) })
+            .combinedClickable(onClick = onClick, onLongClick = onLongClick, onLongClickLabel = longClickLabel.takeIf { onLongClick != null })
             .semantics(mergeDescendants = true) { contentDescription = spoken },
     )
 }

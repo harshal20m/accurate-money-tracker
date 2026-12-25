@@ -1,5 +1,7 @@
 package com.androidwalesir.accuratemoneytracker.ui.feature.accounts
 
+import com.androidwalesir.accuratemoneytracker.ui.components.AddButton
+import com.androidwalesir.accuratemoneytracker.ui.components.mediumDate
 import com.androidwalesir.accuratemoneytracker.ui.tour.tourTarget
 import com.androidwalesir.accuratemoneytracker.ui.tour.TourTarget
 import com.androidwalesir.accuratemoneytracker.ui.navigation.LocalNavBarSpace
@@ -20,19 +22,12 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.items
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Add
-import com.androidwalesir.accuratemoneytracker.ui.components.AppCard
 import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.ExtendedFloatingActionButton
-import androidx.compose.material3.Icon
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.ListItem
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -48,7 +43,6 @@ import com.androidwalesir.accuratemoneytracker.data.db.entity.AccountType
 import com.androidwalesir.accuratemoneytracker.data.db.entity.AccountWithBalance
 import com.androidwalesir.accuratemoneytracker.ui.components.IconBadge
 import com.androidwalesir.accuratemoneytracker.ui.components.MoneyText
-import com.androidwalesir.accuratemoneytracker.ui.components.SectionHeader
 import com.androidwalesir.accuratemoneytracker.ui.theme.expenseColor
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -58,10 +52,11 @@ fun AccountsScreen(onOpen: (Long) -> Unit, onAdd: () -> Unit, selectedId: Long =
     Scaffold(
         topBar = { TopAppBar(title = { Text(stringResource(R.string.nav_accounts)) }) },
         floatingActionButton = {
-            ExtendedFloatingActionButton(onClick = onAdd, icon = { Icon(Icons.Filled.Add, null) }, text = { Text(stringResource(R.string.account_add)) }, modifier = Modifier.padding(bottom = LocalNavBarSpace.current))
+            AddButton(stringResource(R.string.account_add), onAdd, Modifier.padding(bottom = LocalNavBarSpace.current))
         },
     ) { padding ->
         LazyColumn(Modifier.padding(padding).fillMaxSize()) {
+            if (s.loading) return@LazyColumn
             item {
                 HeroCard(Modifier.fillMaxWidth().padding(16.dp).tourTarget(TourTarget.ACCOUNTS), Tone.PRIMARY) {
                     Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
@@ -78,9 +73,10 @@ fun AccountsScreen(onOpen: (Long) -> Unit, onAdd: () -> Unit, selectedId: Long =
                             )
                         }
                         val total = s.netWorthConverted
-                        if (total != null && s.fxDate != null) {
+                        val day = s.fxDate
+                        if (total != null && day != null) {
                             Text(
-                                stringResource(R.string.accounts_converted_total, f.format(total), s.fxDate.toString()),
+                                stringResource(R.string.accounts_converted_total, f.format(total), mediumDate(day)),
                                 style = MaterialTheme.typography.bodyMedium,
                             )
                         } else if (s.otherCurrencyTotals.isNotEmpty()) {
@@ -100,7 +96,7 @@ fun AccountsScreen(onOpen: (Long) -> Unit, onAdd: () -> Unit, selectedId: Long =
                     }
                 }
             }
-            item {
+            if (archived.isNotEmpty()) item {
                 FilledTonalButton(onClick = vm::toggleArchived, modifier = Modifier.padding(horizontal = 16.dp, vertical = 12.dp)) {
                     Text("🗄️  " + stringResource(if (s.showArchived) R.string.accounts_hide_archived else R.string.accounts_show_archived))
                 }
@@ -140,7 +136,7 @@ private fun AccountRow(item: AccountWithBalance, selected: Boolean, onOpen: (Lon
                 }
             }
         },
-        trailingContent = { MoneyText(balance, color = if (balance.isNegative) expenseColor() else androidx.compose.ui.graphics.Color.Unspecified) },
+        trailingContent = { MoneyText(balance, style = MaterialTheme.typography.titleMedium, color = if (balance.isNegative) expenseColor() else androidx.compose.ui.graphics.Color.Unspecified) },
         colors = if (selected) androidx.compose.material3.ListItemDefaults.colors(containerColor = MaterialTheme.colorScheme.secondaryContainer)
             else rowColors(),
         modifier = Modifier.clickable { onOpen(a.id) },

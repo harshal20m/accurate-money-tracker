@@ -35,6 +35,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.androidwalesir.accuratemoneytracker.core.money.CurrencyCode
 import com.androidwalesir.accuratemoneytracker.core.money.Money
+import com.androidwalesir.accuratemoneytracker.domain.InsightsCalculator
 import com.androidwalesir.accuratemoneytracker.ui.LocalFormatting
 import com.patrykandpatrick.vico.compose.cartesian.CartesianChartHost
 import com.patrykandpatrick.vico.compose.cartesian.CartesianMeasuringContext
@@ -134,15 +135,15 @@ fun ShareRow(label: String, minor: Long, total: Long, currency: CurrencyCode, co
     val f = LocalFormatting.current.money
     val money = Money(minor, currency)
     val share = if (total > 0) minor.toFloat() / total else 0f
-    val pct = Math.round(share * 100)
+    val percent = InsightsCalculator.share(minor, total)
     Column(
         modifier.fillMaxWidth().padding(vertical = 4.dp)
-            .semantics(mergeDescendants = true) { contentDescription = "$label, ${f.formatSpoken(money)}, $pct%" },
+            .semantics(mergeDescendants = true) { contentDescription = "$label, ${f.formatSpoken(money)}, $percent" },
     ) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             Box(Modifier.size(10.dp).clip(CircleShape).background(color))
             Text(label, Modifier.weight(1f).padding(start = 8.dp), maxLines = 1, overflow = TextOverflow.Ellipsis, style = MaterialTheme.typography.bodyMedium)
-            Text("$pct%", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(end = 8.dp))
+            Text(percent, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(end = 8.dp))
             Text(f.format(money), style = MaterialTheme.typography.bodyMedium)
         }
         LinearProgressIndicator(

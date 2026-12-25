@@ -1,14 +1,17 @@
 package com.androidwalesir.accuratemoneytracker.ui.feature.projects
 
+import com.androidwalesir.accuratemoneytracker.ui.components.AddButton
 import com.androidwalesir.accuratemoneytracker.ui.components.AskDismiss
 import com.androidwalesir.accuratemoneytracker.ui.components.AskConfirm
 import com.androidwalesir.accuratemoneytracker.ui.components.AskDialog
 import androidx.compose.foundation.layout.width
+import com.androidwalesir.accuratemoneytracker.ui.components.EmptyState
+import com.androidwalesir.accuratemoneytracker.ui.components.ToastKind
+import com.androidwalesir.accuratemoneytracker.ui.moneyFormatter
 import com.androidwalesir.accuratemoneytracker.ui.navigation.LocalNavBarSpace
 import com.androidwalesir.accuratemoneytracker.ui.components.ToastCenter
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -29,7 +32,6 @@ import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
-import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material.icons.filled.MoreVert
 import androidx.compose.material3.AssistChip
@@ -38,7 +40,6 @@ import androidx.compose.material3.Checkbox
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.ExtendedFloatingActionButton
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -160,19 +161,12 @@ fun ProjectsScreen(onBack: (() -> Unit)?, onOpen: (Long) -> Unit, onAdd: () -> U
             )
         },
         floatingActionButton = {
-            ExtendedFloatingActionButton(onClick = onAdd, icon = { Icon(Icons.Filled.Add, null) }, text = { Text(stringResource(R.string.project_new)) }, modifier = Modifier.padding(bottom = LocalNavBarSpace.current))
+            AddButton(stringResource(R.string.project_new), onAdd, Modifier.padding(bottom = LocalNavBarSpace.current))
         },
     ) { padding ->
         val base = s.base
-        if (!s.loading && s.projects.isEmpty()) {
-            Text(
-                stringResource(R.string.projects_empty),
-                Modifier.padding(padding).padding(32.dp),
-                style = MaterialTheme.typography.bodyLarge,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-            )
-        }
         LazyColumn(Modifier.padding(padding).fillMaxSize(), horizontalAlignment = Alignment.CenterHorizontally) {
+            if (!s.loading && s.projects.isEmpty()) item { EmptyState("🧳", stringResource(R.string.projects_empty)) }
             items(s.projects, key = { it.project.id }) { p ->
                 if (base != null) ProjectCard(p, base, { onOpen(p.project.id) })
             }
@@ -185,9 +179,7 @@ fun ProjectsScreen(onBack: (() -> Unit)?, onOpen: (Long) -> Unit, onAdd: () -> U
 private fun ProjectCard(s: ProjectSummary, base: CurrencyCode, onClick: () -> Unit) {
     val p = s.project
     val f = LocalFormatting.current.money
-    AppCard(
-        Modifier.widthIn(max = 720.dp).fillMaxWidth().padding(horizontal = 16.dp, vertical = 6.dp).clickable(onClick = onClick).testTag("project_card"),
-    ) {
+    AppCard(onClick, Modifier.widthIn(max = 720.dp).fillMaxWidth().padding(horizontal = 16.dp, vertical = 6.dp).testTag("project_card")) {
         Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                 IconBadge(p.icon, p.color)
@@ -243,6 +235,7 @@ data class ProjectForm(
 
 @HiltViewModel
 class ProjectEditViewModel @Inject constructor(
+    @dagger.hilt.android.qualifiers.ApplicationContext context: android.content.Context,
     handle: SavedStateHandle,
     private val repo: ProjectRepository,
     private val prefs: UserPrefsRepository,
@@ -254,12 +247,13 @@ class ProjectEditViewModel @Inject constructor(
 
     init {
         viewModelScope.launch {
-            val base = prefs.prefs.first().baseCurrency
+            val user = prefs.prefs.first()
+            val base = user.baseCurrency
             val p = if (id != 0L) repo.get(id) else null
             _state.value = if (p == null) ProjectForm(loaded = true, base = base) else ProjectForm(
                 loaded = true, id = p.id, name = p.name, type = p.type, icon = p.icon, color = p.color,
                 start = DayKey.toDate(p.startDate), end = p.endDate?.let(DayKey::toDate),
-                budgetText = p.budgetMinor?.let { b -> base?.let { Money(b, it).toMajor().stripTrailingZeros().toPlainString() } }.orEmpty(),
+                budgetText = p.budgetMinor?.let { b -> base?.let { context.moneyFormatter(user.region).forEditing(Money(b, it)) } }.orEmpty(),
                 exclude = p.excludeFromMonthlyStats, notes = p.notes.orEmpty(), status = p.status, createdAt = p.createdAt, base = base,
             )
         }
@@ -445,7 +439,10 @@ class ProjectDetailViewModel @Inject constructor(
         done()
     }
     fun duplicate(name: String, start: LocalDate, done: (Long) -> Unit) = viewModelScope.launch { repo.duplicate(id, name, start)?.let(done) }
-    fun remove(txId: Long) = viewModelScope.launch { repo.assign(listOf(txId), null) }
+    fun remove(txId: Long) = viewModelScope.launch {
+        repo.assign(listOf(txId), null)
+        toasts.show(ToastKind.DELETED, R.string.toast_project_entry_removed, onUndo = { repo.assign(listOf(txId), id) })
+    }
 
     /** Income/expense entries in the project's dates that aren't in it yet. */
     suspend fun candidates(): List<TransactionRow> {
@@ -468,7 +465,7 @@ class ProjectDetailViewModel @Inject constructor(
         val names = s.categories.mapValues { labels(it.value) }
         return ReportData(
             title = p.name, range = range, base = base,
-            expenseMinor = s.result.expenseMinor, incomeMinor = s.result.incomeMinor, changePercent = null,
+            expenseMinor = s.result.expenseMinor, incomeMinor = s.result.incomeMinor, change = null,
             unconverted = s.result.unconverted,
             topCategories = s.result.byCategory.take(8).map { (cid, v) -> (cid?.let(names::get) ?: uncategorized) to v },
             topMerchants = s.result.topMerchants, rows = rows, tags = tags.filterKeys { k -> rows.any { it.tx.id == k } },
@@ -589,7 +586,10 @@ fun ProjectDetailScreen(
                 }
             }
             items(s.transactions, key = { it.tx.id }) { row ->
-                TransactionItem(row, base, onClick = { onOpenTx(row.tx.id) }, onLongClick = { vm.remove(row.tx.id) }, modifier = Modifier.widthIn(max = 720.dp))
+                TransactionItem(
+                    row, base, onClick = { onOpenTx(row.tx.id) }, onLongClick = { vm.remove(row.tx.id) },
+                    longClickLabel = stringResource(R.string.project_remove_from), modifier = Modifier.widthIn(max = 720.dp), showProject = false,
+                )
             }
             if (s.transactions.isNotEmpty()) item {
                 Text(
