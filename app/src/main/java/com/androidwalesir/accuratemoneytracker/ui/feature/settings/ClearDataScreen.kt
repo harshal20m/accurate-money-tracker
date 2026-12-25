@@ -1,9 +1,13 @@
 package com.androidwalesir.accuratemoneytracker.ui.feature.settings
 
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.selection.toggleable
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.role
+import androidx.compose.ui.semantics.toggleableState
 import com.androidwalesir.accuratemoneytracker.ui.components.AskDismiss
 import com.androidwalesir.accuratemoneytracker.ui.components.AskDialog
 import com.androidwalesir.accuratemoneytracker.ui.theme.sheetColor
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -297,11 +301,13 @@ fun ClearDataScreen(onBack: () -> Unit, vm: ClearDataViewModel = hiltViewModel()
                 val n = g.days.count { it in s.selected }
                 val check = if (n == 0) ToggleableState.Off else if (n == g.days.size) ToggleableState.On else ToggleableState.Indeterminate
                 AppCard(
-                    { vm.toggle(g) }, width.padding(horizontal = 16.dp, vertical = 4.dp).testTag("clear_group"),
+                    // The card is the tick box, for screen readers too: they say its text and state together.
+                    { vm.toggle(g) },
+                    width.padding(horizontal = 16.dp, vertical = 4.dp).testTag("clear_group").semantics { toggleableState = check; role = Role.Checkbox },
                     colors = CardDefaults.cardColors(containerColor = if (n > 0) MaterialTheme.colorScheme.errorContainer else MaterialTheme.colorScheme.surfaceContainerLow),
                 ) {
                     Row(Modifier.fillMaxWidth().padding(start = 4.dp, end = 16.dp, top = 6.dp, bottom = 6.dp), verticalAlignment = Alignment.CenterVertically) {
-                        TriStateCheckbox(check, onClick = { vm.toggle(g) })
+                        TriStateCheckbox(check, onClick = null, Modifier.padding(12.dp))
                         Column(Modifier.weight(1f)) {
                             Text(groupTitle(g, s.by), style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold)
                             Text(pluralStringResource(R.plurals.clear_entries, g.count, g.count), style = MaterialTheme.typography.bodySmall)
@@ -384,8 +390,8 @@ private fun ReviewSheet(r: ClearReview, busy: Boolean, vm: ClearDataViewModel) {
             if (r.cloud) Effect("☁️", stringResource(R.string.clear_effect_cloud))
             Effect("✅", stringResource(R.string.clear_effect_stays))
             BackupFirstButton()
-            Row(Modifier.fillMaxWidth().clickable { sure = !sure }, verticalAlignment = Alignment.CenterVertically) {
-                Checkbox(sure, { sure = it }, Modifier.testTag("clear_sure"))
+            Row(Modifier.fillMaxWidth().toggleable(sure, role = Role.Checkbox) { sure = it }.testTag("clear_sure"), verticalAlignment = Alignment.CenterVertically) {
+                Checkbox(sure, null, Modifier.padding(12.dp))
                 Text(stringResource(R.string.clear_sure), style = MaterialTheme.typography.bodyMedium)
             }
             Button(
@@ -399,9 +405,12 @@ private fun ReviewSheet(r: ClearReview, busy: Boolean, vm: ClearDataViewModel) {
 
 @Composable
 private fun Toggle(label: String, on: Boolean, tag: String, onChange: (Boolean) -> Unit) =
-    Row(Modifier.fillMaxWidth().clickable { onChange(!on) }, verticalAlignment = Alignment.CenterVertically) {
+    Row(
+        Modifier.fillMaxWidth().toggleable(on, role = Role.Switch, onValueChange = onChange).heightIn(min = 48.dp).testTag(tag),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
         Text(label, Modifier.weight(1f).padding(end = 12.dp), style = MaterialTheme.typography.titleSmall)
-        Switch(on, onChange, Modifier.testTag(tag))
+        Switch(on, null)
     }
 
 /** Erasing everything needs a typed word, so no quick tap can do it. */

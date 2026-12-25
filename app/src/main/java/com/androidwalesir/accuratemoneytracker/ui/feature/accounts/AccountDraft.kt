@@ -34,6 +34,13 @@ data class AccountDraft(
         icon = if (icon == defaultIcon(type)) defaultIcon(t) else icon,
     )
 
+    /** The typed opening balance, 0 when empty, null while it can't be read. */
+    fun openingMinor(decimalSeparator: Char): Long? = when (val r = AmountParser.parse(opening, currency, decimalSeparator)) {
+        is AmountParser.Result.Ok -> r.money.minor
+        is AmountParser.Result.Empty -> 0
+        else -> null
+    }
+
     sealed interface Validation {
         data class Ok(val entity: AccountEntity) : Validation
         data class Error(@StringRes val nameError: Int? = null, @StringRes val openingError: Int? = null, @StringRes val limitError: Int? = null) : Validation

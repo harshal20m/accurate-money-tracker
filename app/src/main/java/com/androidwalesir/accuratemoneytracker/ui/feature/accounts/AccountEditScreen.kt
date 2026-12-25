@@ -73,6 +73,7 @@ fun AccountEditScreen(onBack: () -> Unit, vm: AccountEditViewModel = hiltViewMod
                 errors = s.errors,
                 suggestedCurrencies = s.suggestedCurrencies,
                 linkableAccounts = s.linkable,
+                entriesMinor = s.entriesMinor,
                 modifier = Modifier.padding(padding).fillMaxSize().imePadding().verticalScroll(rememberScrollState()).padding(16.dp),
             )
         }

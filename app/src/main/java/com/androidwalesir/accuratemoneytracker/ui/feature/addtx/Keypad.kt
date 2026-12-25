@@ -21,6 +21,7 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.androidwalesir.accuratemoneytracker.R
 import com.androidwalesir.accuratemoneytracker.core.money.KeypadExpression
@@ -33,7 +34,7 @@ private val OPS = setOf(KeypadExpression.TIMES, KeypadExpression.MINUS, KeypadEx
  */
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
-fun Keypad(minorUnits: Int, decimalSeparator: Char, onKey: (Char) -> Unit, onClear: () -> Unit) {
+fun Keypad(minorUnits: Int, decimalSeparator: Char, onKey: (Char) -> Unit, onClear: () -> Unit, keyHeight: Dp = 52.dp) {
     val rows = listOf(
         listOf('7', '8', '9', KeypadExpression.TIMES),
         listOf('4', '5', '6', KeypadExpression.MINUS),
@@ -46,7 +47,7 @@ fun Keypad(minorUnits: Int, decimalSeparator: Char, onKey: (Char) -> Unit, onCle
         rows.forEach { row ->
             Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                 row.forEach { k ->
-                    Box(Modifier.weight(1f).height(52.dp)) {
+                    Box(Modifier.weight(1f).height(keyHeight)) {
                         if (k != null) {
                             val accent = k in OPS || k == '⌫'
                             Surface(
@@ -54,7 +55,7 @@ fun Keypad(minorUnits: Int, decimalSeparator: Char, onKey: (Char) -> Unit, onCle
                                 color = if (accent) MaterialTheme.colorScheme.secondaryContainer else MaterialTheme.colorScheme.surfaceContainerHigh,
                                 modifier = Modifier
                                     .fillMaxWidth()
-                                    .height(52.dp)
+                                    .height(keyHeight)
                                     .combinedClickable(onClick = { onKey(k) }, onLongClick = if (k == '⌫') onClear else null)
                                     .testTag("key_$k")
                                     .semantics {

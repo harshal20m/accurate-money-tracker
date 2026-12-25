@@ -1,5 +1,10 @@
 package com.androidwalesir.accuratemoneytracker.ui.feature.importer
 
+import androidx.compose.foundation.selection.toggleable
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
+import androidx.lifecycle.SavedStateHandle
+import com.androidwalesir.accuratemoneytracker.data.db.entity.AccountType
 import com.androidwalesir.accuratemoneytracker.ui.components.rowColors
 import com.androidwalesir.accuratemoneytracker.ui.components.AskDismiss
 import com.androidwalesir.accuratemoneytracker.ui.components.AskConfirm
@@ -145,12 +150,14 @@ data class ImportUi(
 @HiltViewModel
 class ImportViewModel @Inject constructor(
     @ApplicationContext private val context: Context,
+    /** Holds the chosen account: Android may close the app behind the file picker, and the entries must not land in another one. */
+    private val handle: SavedStateHandle,
     private val repo: ImportRepository,
     private val ai: AiEngine,
     accounts: AccountDao,
     private val prefs: UserPrefsRepository,
 ) : ViewModel() {
-    private val _state = MutableStateFlow(ImportUi())
+    private val _state = MutableStateFlow(ImportUi(accountId = handle["account"]))
     val state: StateFlow<ImportUi> = _state.asStateFlow()
     val batches: StateFlow<List<ImportBatchEntity>> = repo.batches().stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
 
@@ -161,7 +168,9 @@ class ImportViewModel @Inject constructor(
     init {
         viewModelScope.launch {
             accounts.observeActive().collect { list ->
-                _state.update { s -> s.copy(accounts = list, accountId = s.accountId?.takeIf { id -> list.any { it.id == id } } ?: list.firstOrNull()?.id) }
+                // Cash has no bank statement.
+                val first = list.firstOrNull { it.type != AccountType.CASH } ?: list.firstOrNull()
+                _state.update { s -> s.copy(accounts = list, accountId = s.accountId?.takeIf { id -> list.any { it.id == id } } ?: first?.id) }
             }
         }
         viewModelScope.launch {
@@ -180,12 +189,16 @@ class ImportViewModel @Inject constructor(
         return pattern.indexOf('d') < pattern.indexOf('M')
     }
 
-    fun selectAccount(id: Long) = _state.update { it.copy(accountId = id) }
+    fun selectAccount(id: Long) {
+        handle["account"] = id
+        _state.update { it.copy(accountId = id) }
+    }
 
     fun open(uri: Uri, password: String? = null) {
         this.uri = uri
         _state.update { it.copy(busy = true, error = null, noRows = false, password = null) }
         viewModelScope.launch {
+            _state.first { it.accounts.isNotEmpty() } // not read yet after such a restart
             when (val f = repo.load(uri, password)) {
                 is LoadedFile.Failed -> _state.update { it.copy(busy = false, error = f.reason) }
                 is LoadedFile.NeedsPassword -> _state.update { it.copy(busy = false, password = f) }
@@ -523,9 +536,9 @@ private fun MappingStep(s: ImportUi, width: Modifier, vm: ImportViewModel) {
                 },
             )
             ListItem(
-                modifier = width.clickable { save = !save },
+                modifier = width.toggleable(save, role = Role.Checkbox) { save = it },
                 headlineContent = { Text(stringResource(R.string.import_save_template)) },
-                leadingContent = { Checkbox(save, { save = it }) },
+                leadingContent = { Checkbox(save, null, Modifier.padding(12.dp)) },
             )
             if (save) OutlinedTextField(name, { name = it }, width.padding(horizontal = 16.dp), label = { Text(stringResource(R.string.import_template_name)) }, singleLine = true)
             if (s.noRows) Text(stringResource(R.string.import_no_rows_mapping), width.padding(16.dp), color = MaterialTheme.colorScheme.error)
@@ -566,6 +579,7 @@ private fun PreviewStep(s: ImportUi, width: Modifier, vm: ImportViewModel) {
     LazyColumn(Modifier.fillMaxSize(), horizontalAlignment = Alignment.CenterHorizontally) {
         item {
             s.reconciliation?.let { r -> ReconciliationCard(r, currency, width) }
+            Text("${account.icon} ${account.name}", width.padding(horizontal = 16.dp), style = MaterialTheme.typography.titleMedium)
             Text(
                 listOfNotNull(s.templateName ?: stringResource(R.string.import_template_generic), s.fileName).joinToString(" · "),
                 width.padding(horizontal = 16.dp), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
@@ -594,7 +608,7 @@ private fun PreviewStep(s: ImportUi, width: Modifier, vm: ImportViewModel) {
             val cat = s.categories.firstOrNull { it.id == r.categoryId }
             ListItem(
                 modifier = width.clickable { editing = r }.testTag("import_row"),
-                leadingContent = { Checkbox(r.include, { vm.toggle(r.index) }) },
+                leadingContent = { Checkbox(r.include, { vm.toggle(r.index) }, Modifier.semantics { contentDescription = r.merchant }) },
                 headlineContent = { Text((if (r.aiSuggested) "✨ " else "") + r.merchant, maxLines = 1, overflow = TextOverflow.Ellipsis) },
                 supportingContent = {
                     Text(
@@ -603,7 +617,10 @@ private fun PreviewStep(s: ImportUi, width: Modifier, vm: ImportViewModel) {
                     )
                 },
                 trailingContent = {
-                    Text(f.money.format(Money(r.amountMinor, currency), signed = true), color = if (r.amountMinor > 0) incomeColor() else expenseColor())
+                    Text(
+                        f.money.format(Money(r.amountMinor, currency), signed = true),
+                        color = if (r.amountMinor > 0) incomeColor() else expenseColor(), style = MaterialTheme.typography.titleSmall,
+                    )
                 },
             )
         }

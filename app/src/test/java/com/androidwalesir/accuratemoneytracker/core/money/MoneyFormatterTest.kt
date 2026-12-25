@@ -96,6 +96,8 @@ class MoneyFormatterTest {
         // Fewer decimals for tight spaces; English in Pakistan also uses lakh/crore.
         assertEquals("$55.6M", clean(fmt("en-US").formatCompactCurrency(Money(55_565_905_05, CurrencyCode("USD")), 1)))
         assertEquals("$56M", clean(fmt("en-US").formatCompactCurrency(Money(55_565_905_05, CurrencyCode("USD")), 0)))
+        assertEquals("₹976.40", clean(fmt("en-IN").formatCompactCurrency(Money(976_40, CurrencyCode("INR")), 0)))
+        assertEquals("₹976", clean(fmt("en-IN").formatWhole(Money(976_40, CurrencyCode("INR")))))
         assertEquals("Rs 1.5L", c("en-PK", 1_50_000_00, "PKR"))
         assertEquals("5.6Cr", clean(fmt("en-IN").formatCompact(Money(5_55_65_905_05, CurrencyCode("INR")))))
         assertEquals(MoneyFormatter.MASK, MoneyFormatter(Locale.US, hidden = true).formatCompactCurrency(Money(1_500_000_00, CurrencyCode("USD"))))

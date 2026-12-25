@@ -289,7 +289,7 @@ private fun PersonCard(o: LoanMath.Open, onOpen: (Long) -> Unit, onSettle: () ->
                         if (late) stringResource(R.string.lending_late)
                         else stringResource(if (o.net == 0L) R.string.lending_even else if (owed) R.string.lending_owes_label else R.string.lending_you_owe_label) +
                             " · " + (o.loans.singleOrNull()?.loan?.note ?: pluralStringResource(R.plurals.lending_loans_count, o.loans.size, o.loans.size)),
-                        style = MaterialTheme.typography.bodySmall, color = if (late) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis,
+                        style = MaterialTheme.typography.bodySmall, color = if (late) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 2, overflow = TextOverflow.Ellipsis,
                     )
                 }
                 FilledTonalButton(onClick = onSettle, contentPadding = PaddingValues(horizontal = 14.dp), modifier = Modifier.testTag("person_settle")) { Text(stringResource(R.string.loan_settle_up)) }

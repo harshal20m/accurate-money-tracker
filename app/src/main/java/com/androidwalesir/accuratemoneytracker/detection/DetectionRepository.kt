@@ -47,6 +47,8 @@ sealed interface AddResult {
 /** Tells the user about a new detection; the real one posts a notification, tests use a fake. */
 interface DetectionNotifier {
     suspend fun detected(d: DetectedTransactionEntity, quickAdd: Boolean)
+    /** Another message told more about [d]: rewrites its notification without a sound, unless the user has cleared it. */
+    suspend fun updated(d: DetectedTransactionEntity, quickAdd: Boolean)
     fun dismiss(id: Long)
 }
 
@@ -149,7 +151,9 @@ class DetectionRepository @Inject constructor(
             categoryId = item.categoryId ?: message.categoryId.takeIf { item.type == message.type },
             refNo = item.refNo ?: message.refNo, confidence = maxOf(item.confidence, message.confidence),
         )
-        if (fuller != item) dao.update(fuller)
+        if (fuller == item) return
+        dao.update(fuller)
+        if (fuller.status == DetectionStatus.PENDING) notifier.updated(fuller, canQuickAdd(fuller))
     }
 
     /** The user says the merged messages were other payments after all: each becomes an item again. */

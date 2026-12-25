@@ -40,6 +40,7 @@
     <string name="field_opening_balance">शुरुआती बैलेंस</string>
     <string name="field_opening_balance_card">शुरुआती बैलेंस (बकाया हो तो माइनस में)</string>
     <string name="field_opening_balance_hint">इस खाते में आज कितना है। शून्य के लिए खाली छोड़ें।</string>
+    <string name="field_opening_balance_before">पहली एंट्री से पहले इसमें कितना था। सभी एंट्री के साथ बैलेंस: %1$s</string>
     <string name="field_credit_limit">क्रेडिट लिमिट</string>
     <string name="field_statement_day">स्टेटमेंट का दिन</string>
     <string name="field_due_day">भुगतान की आखिरी तारीख</string>
@@ -48,6 +49,7 @@
     <string name="field_last4_hint">कार्ड पहचानने में मदद करता है, और बैंक के अलर्ट को इस खाते से जोड़ता है।</string>
     <string name="field_linked_account">जुड़ा हुआ बैंक खाता</string>
     <string name="field_parent_category">मुख्य कैटेगरी</string>
+    <string name="category_type_locked">यह इस्तेमाल में है, इसलिए खर्च और आमदनी के बीच बदल नहीं सकती।</string>
     <string name="error_name_required">कृपया नाम लिखें</string>
     <string name="error_amount_invalid">रकम सही नहीं है</string>
     <string name="error_amount_decimals">इस मुद्रा के लिए दशमलव के बाद बहुत ज़्यादा अंक हैं</string>
@@ -443,6 +445,7 @@
     <string name="project_delete_text">इसकी एंट्री बनी रहेंगी; बस किसी प्रोजेक्ट में नहीं होंगी।</string>
     <string name="project_add_existing">मौजूदा जोड़ें</string>
     <string name="project_add_new">नई जोड़ें</string>
+    <string name="project_no_entries">अभी कुछ नहीं है। प्रोजेक्ट के दिनों में आप जो एंट्री जोड़ेंगे, वे अपने आप इसमें आ जाएँगी। पुरानी एंट्री “मौजूदा जोड़ें” से लाएँ।</string>
     <string name="project_no_candidates">इस प्रोजेक्ट की तारीखों में और कोई एंट्री नहीं।</string>
     <string name="project_long_press_hint">प्रोजेक्ट से निकालने के लिए एंट्री को दबाए रखें।</string>
     <string name="project_none">कोई प्रोजेक्ट नहीं</string>
@@ -535,6 +538,11 @@
     <string name="loan_settle_error">जितना बाकी है उतनी ही या उससे कम रकम लिखें।</string>
     <string name="loan_payments">भुगतान</string>
     <string name="loan_payment_with">उधार · %1$s</string>
+    <string name="loan_back_from">%1$s ने पैसे लौटाए</string>
+    <string name="loan_back_to">%1$s को पैसे लौटाए</string>
+    <string name="loan_edit_note">उधार खर्च या आमदनी में नहीं गिना जाता।</string>
+    <string name="loan_edit_follows">यहाँ रकम या तारीख ठीक करने पर उधार भी बदल जाता है।</string>
+    <string name="loan_stays">उधार की सूची में यह बना रहता है।</string>
     <string name="loan_delete_title">यह उधार हटाएँ?</string>
     <string name="loan_delete_text">इसके भुगतान भी हट जाएँगे।</string>
     <string name="notif_loan_lent">%1$s से आपको %2$s लेने हैं</string>
@@ -663,6 +671,7 @@
     <string name="backup_error_newer">यह बैकअप ऐप के नए वर्शन का है। पहले ऐप अपडेट करें।</string>
     <string name="backup_error_corrupt">बैकअप खराब है; कुछ नहीं बदला गया</string>
     <string name="backup_error_io">फ़ाइल पढ़ी या लिखी नहीं जा सकी</string>
+    <string name="backup_error_interrupted">बीच में ऐप बंद हो गया था। फिर से कोशिश करें।</string>
     <string name="cloud_title">Google Drive पर बैकअप</string>
     <string name="cloud_off_hint">तय समय पर एक एन्क्रिप्टेड कॉपी, आपके Google Drive के छिपे हुए ऐप फ़ोल्डर में</string>
     <string name="cloud_on_summary">%1$s · %2$s</string>

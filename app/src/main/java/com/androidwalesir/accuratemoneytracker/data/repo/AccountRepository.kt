@@ -31,8 +31,8 @@ class AccountRepository @Inject constructor(
         }
     }
 
-    /** Accounts with transactions can only be archived, never deleted (keeps history intact). */
-    suspend fun canDelete(id: Long) = dao.transactionCount(id) == 0
+    /** Accounts with transactions can only be archived, never deleted (keeps history intact); so can those a recurring payment uses. */
+    suspend fun canDelete(id: Long) = dao.useCount(id) == 0
 
     suspend fun delete(id: Long): Boolean {
         if (!canDelete(id)) return false

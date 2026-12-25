@@ -42,6 +42,7 @@ class App : Application(), Configuration.Provider {
         // First, so even a crash while the app starts leaves a report.
         com.androidwalesir.accuratemoneytracker.core.crash.CrashReports.install(this)
         super.onCreate()
+        fontScale = resources.configuration.fontScale
         Notifications.createChannels(inAppLanguage())
         scheduler.onAppStart()
         // Schedule or cancel the optional reference-rate refresh when the setting changes.
@@ -73,6 +74,17 @@ class App : Application(), Configuration.Provider {
         appScope.launch { com.androidwalesir.accuratemoneytracker.widget.NewDayReceiver.arm(this@App) }
         // Sets, moves or cancels the daily reminder's alarm (also at start, in case it was lost).
         appScope.launch { prefs.prefs.map { it.reminder }.distinctUntilChanged().collect(reminders::schedule) }
+    }
+
+    /** What has room in a widget depends on the phone's text size. */
+    private var fontScale = 0f
+
+    override fun onConfigurationChanged(newConfig: android.content.res.Configuration) {
+        super.onConfigurationChanged(newConfig)
+        if (newConfig.fontScale == fontScale) return
+        fontScale = newConfig.fontScale
+        com.androidwalesir.accuratemoneytracker.widget.Widgets.languageChanged.tryEmit(Unit)
+        scheduler.refreshWidgets()
     }
 
     private companion object { const val UPDATE_CHECK_AGE_MS = 6 * 60 * 60 * 1000L }

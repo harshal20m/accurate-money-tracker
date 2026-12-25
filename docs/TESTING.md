@@ -24,9 +24,13 @@ stop_emulator
 What cost time before:
 - Start the emulator as its own background task: a script with a time limit takes it down when it ends.
 - `api37` has no root, so `load_sample` and `set_pref` fail there: write the files with `run-as` (test app only). Its launcher adds a widget with a tap on it and then "Add".
+- Large text on a small phone: `settings put system font_scale 1.3` and `wm density 480` (360 dp wide); back with `1.0` and `wm density reset`. Dark: `cmd uimode night yes`. Sideways on Android 17: `wm user-rotation lock 1`.
+- Closing the app behind a file picker: `am kill <package>`, repeated until `pidof` finds nothing (Android 17 only does it once the app is idle).
+- Floating buttons and icons have their name in the content description: `_tap content-desc "Add account"`.
 - `cmd locale set-app-locales <package> --user 0 --locales mr` changes the language like the phone's own settings (Android 13 and up).
 - The keyboard autocorrects typed text ("lent" became "let"): `keyboard off` first, `keyboard on` before instrumented tests.
 - The sample data is an old database version on purpose, so every start also tests the migrations. Its dates are around 20 December 2026: set the emulator's date near that, or this month looks empty.
+- `say` types only while the app is in front (`front`): after one `back` too many the words would land in the launcher's web search.
 - Toasts go after 4 to 6 seconds, and reading the screen waits until it is still: tap Undo by coordinates.
 - A new day while the app is open: `"$ADB" root`, `settings put global auto_time 0`, then `"$ADB" shell "date 122523592026.40"` (MMDDhhmmYYYY.ss) and half a minute of patience. Set the clock back afterwards.
 - While Gradle compiles, the emulator can show a black app for ten seconds. That's the PC, not the app.

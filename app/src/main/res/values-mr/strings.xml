@@ -40,6 +40,7 @@
     <string name="field_opening_balance">सुरुवातीची शिल्लक</string>
     <string name="field_opening_balance_card">सुरुवातीची शिल्लक (देणे असल्यास मायनसमध्ये)</string>
     <string name="field_opening_balance_hint">या खात्यात आज किती आहे. शून्य असल्यास रिकामे ठेवा.</string>
+    <string name="field_opening_balance_before">पहिल्या नोंदीआधी यात किती होते. सर्व नोंदींसह शिल्लक: %1$s</string>
     <string name="field_credit_limit">क्रेडिट लिमिट</string>
     <string name="field_statement_day">स्टेटमेंटचा दिवस</string>
     <string name="field_due_day">पेमेंटची शेवटची तारीख</string>
@@ -48,6 +49,7 @@
     <string name="field_last4_hint">कार्ड ओळखायला मदत होते, आणि बँकेचे अलर्ट या खात्याशी जोडले जातात.</string>
     <string name="field_linked_account">जोडलेले बँक खाते</string>
     <string name="field_parent_category">मुख्य कॅटेगरी</string>
+    <string name="category_type_locked">ही वापरात आहे, त्यामुळे खर्च आणि उत्पन्न यांत बदलता येत नाही.</string>
     <string name="error_name_required">कृपया नाव लिहा</string>
     <string name="error_amount_invalid">रक्कम बरोबर नाही</string>
     <string name="error_amount_decimals">या चलनासाठी दशांशानंतर खूप जास्त अंक आहेत</string>
@@ -443,6 +445,7 @@
     <string name="project_delete_text">त्याच्या नोंदी तशाच राहतील; फक्त कोणत्याही प्रोजेक्टमध्ये नसतील.</string>
     <string name="project_add_existing">आधीची जोडा</string>
     <string name="project_add_new">नवीन जोडा</string>
+    <string name="project_no_entries">अजून काही नाही. प्रोजेक्टच्या दिवसांत तुम्ही जोडलेल्या नोंदी आपोआप यात येतील. जुन्या नोंदी “आधीची जोडा” वापरून आणा.</string>
     <string name="project_no_candidates">या प्रोजेक्टच्या तारखांमध्ये आणखी नोंदी नाहीत.</string>
     <string name="project_long_press_hint">प्रोजेक्टमधून काढण्यासाठी नोंद दाबून ठेवा.</string>
     <string name="project_none">प्रोजेक्ट नाही</string>
@@ -535,6 +538,11 @@
     <string name="loan_settle_error">जितके बाकी आहे तितकी किंवा कमी रक्कम लिहा.</string>
     <string name="loan_payments">पेमेंट</string>
     <string name="loan_payment_with">उधार · %1$s</string>
+    <string name="loan_back_from">%1$s ने पैसे परत केले</string>
+    <string name="loan_back_to">%1$s ला पैसे परत दिले</string>
+    <string name="loan_edit_note">उधार खर्च किंवा उत्पन्नात धरले जात नाही.</string>
+    <string name="loan_edit_follows">इथे रक्कम किंवा तारीख दुरुस्त केली की उधारही बदलते.</string>
+    <string name="loan_stays">उधारच्या यादीत ते राहते.</string>
     <string name="loan_delete_title">हे उधार हटवायचे?</string>
     <string name="loan_delete_text">त्याची पेमेंटही हटवली जातील.</string>
     <string name="notif_loan_lent">%1$s कडून तुम्हाला %2$s येणे आहेत</string>
@@ -663,6 +671,7 @@
     <string name="backup_error_newer">हा बॅकअप ॲपच्या नवीन आवृत्तीचा आहे. आधी ॲप अपडेट करा.</string>
     <string name="backup_error_corrupt">बॅकअप खराब आहे; काहीही बदलले नाही</string>
     <string name="backup_error_io">फाइल वाचता किंवा लिहिता आली नाही</string>
+    <string name="backup_error_interrupted">मध्येच ॲप बंद झाले. पुन्हा प्रयत्न करा.</string>
     <string name="cloud_title">Google Drive वर बॅकअप</string>
     <string name="cloud_off_hint">ठरलेल्या वेळी एक एन्क्रिप्टेड कॉपी, तुमच्या Google Drive च्या लपलेल्या ॲप फोल्डरमध्ये</string>
     <string name="cloud_on_summary">%1$s · %2$s</string>

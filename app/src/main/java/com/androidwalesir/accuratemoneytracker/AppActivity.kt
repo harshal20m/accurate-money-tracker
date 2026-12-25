@@ -1,5 +1,6 @@
 package com.androidwalesir.accuratemoneytracker
 
+import com.androidwalesir.accuratemoneytracker.ui.StartPicture
 import com.androidwalesir.accuratemoneytracker.ui.withLatinDigits
 import com.androidwalesir.accuratemoneytracker.data.prefs.AppDesign
 import androidx.core.view.WindowCompat
@@ -53,7 +54,8 @@ class AppActivity : AppCompatActivity() {
     override fun attachBaseContext(newBase: android.content.Context) = super.attachBaseContext(newBase.withLatinDigits())
 
     override fun onCreate(savedInstanceState: Bundle?) {
-        installSplashScreen().setKeepOnScreenCondition { viewModel.state.value is AppUiState.Loading }
+        StartPicture.reset()
+        installSplashScreen().setKeepOnScreenCondition { viewModel.state.value is AppUiState.Loading || StartPicture.stays() }
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
         if (savedInstanceState == null) handleIntent(intent)

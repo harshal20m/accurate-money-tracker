@@ -18,7 +18,7 @@ object MerchantNames {
             s = id.split('.', '_', '-').filterNot { it.lowercase() in HANDLE_NOISE }.joinToString(" ").replace(Regex("\\d+$"), "")
         }
         s = s.replace(GATEWAY, "").replace(TITLE, "").replace(Regex("(?i)^www\\."), "")
-        BRANDS.firstOrNull { (pattern, _) -> pattern.containsMatchIn(s) }?.let { return it.second }
+        brand(s)?.let { return it.name }
         s = s.replace(Regex("(?i)\\.(com|in|co\\.in|net|org)\\b.*$"), "")
             .replace(Regex("[*_|]+"), " ")
             .replace(Regex("\\s+#?\\d{3,}$"), "")
@@ -27,7 +27,12 @@ object MerchantNames {
     }
 
     /** A well-known shop or service named in the user's own words. */
-    fun brandIn(text: String): String? = BRANDS.firstOrNull { (p, _) -> p.containsMatchIn(text) }?.second
+    fun brandIn(text: String): String? = brand(text)?.name
+
+    /** Where payments to a well-known brand usually belong: the `nameResKey` of a built-in category. */
+    fun categoryKey(merchant: String): String? = brand(merchant)?.category
+
+    private fun brand(text: String): Brand? = BRANDS.firstOrNull { it.pattern.containsMatchIn(text) }
 
     private fun finish(s: String): String? {
         if (s.count(Char::isLetter) < 2) return null
@@ -49,17 +54,28 @@ object MerchantNames {
     private val TITLE = Regex("(?i)^(mr|mrs|ms|m/s|shri|smt|sri)\\.?\\s+(?=[A-Za-z]{2})")
     private val COMPANY = Regex("(?i)\\s+(pvt\\.?|private|ltd\\.?|limited|llp|llc|inc\\.?|plc|gmbh|p)$")
 
-    /** Well-known names, including the company behind them when the bank writes that. First match wins. */
-    private val BRANDS: List<Pair<Regex, String>> = listOf(
-        "swiggy instamart|instamart" to "Swiggy Instamart", "swiggy|bundl tech" to "Swiggy", "zomato" to "Zomato",
-        "blinkit|grofers|blink commerce" to "Blinkit", "zepto|kiranakart" to "Zepto", "bigbasket|big basket|innovative retail" to "BigBasket",
-        "amazon pay|amazonpay" to "Amazon Pay", "amazon prime|prime video" to "Amazon Prime", "amazon|amzn" to "Amazon",
-        "flipkart" to "Flipkart", "myntra" to "Myntra", "meesho|fashnear" to "Meesho", "nykaa" to "Nykaa", "ajio\\b" to "AJIO",
-        "uber ?eats" to "Uber Eats", "uber\\b" to "Uber", "olacabs|ola cabs|ani technologies" to "Ola", "rapido|roppen" to "Rapido",
-        "irctc" to "IRCTC", "makemytrip" to "MakeMyTrip", "redbus" to "redBus", "bookmyshow|bigtree ent" to "BookMyShow",
-        "netflix" to "Netflix", "spotify" to "Spotify", "hotstar" to "Hotstar", "youtube" to "YouTube", "google play" to "Google Play",
-        "apple\\.com|itunes" to "Apple", "airtel" to "Airtel", "reliance jio|jio\\b" to "Jio", "vodafone|vi prepaid" to "Vi",
-        "d ?mart|avenue supermart" to "DMart", "starbucks" to "Starbucks", "mcdonald|hardcastle rest" to "McDonald's",
-        "domino" to "Domino's", "decathlon" to "Decathlon", "ikea\\b" to "IKEA",
-    ).map { (p, name) -> Regex("(?i)\\b($p)") to name }
+    /**
+     * Well-known names, including the company behind them when the bank writes that. First match wins. [category] is the
+     * built-in category (`nameResKey`) most of its payments belong to; none for a wallet, which can pay for anything.
+     */
+    private class Brand(pattern: String, val name: String, val category: String? = null) { val pattern = Regex("(?i)\\b($pattern)") }
+
+    private val BRANDS = listOf(
+        Brand("swiggy instamart|instamart", "Swiggy Instamart", "groceries"), Brand("swiggy|bundl tech", "Swiggy", "food_delivery"),
+        Brand("zomato", "Zomato", "food_delivery"), Brand("blinkit|grofers|blink commerce", "Blinkit", "groceries"),
+        Brand("zepto|kiranakart", "Zepto", "groceries"), Brand("bigbasket|big basket|innovative retail", "BigBasket", "groceries"),
+        Brand("amazon pay|amazonpay", "Amazon Pay"), Brand("amazon prime|prime video", "Amazon Prime", "subscriptions"),
+        Brand("amazon|amzn", "Amazon", "shopping"), Brand("flipkart", "Flipkart", "shopping"), Brand("myntra", "Myntra", "shopping"),
+        Brand("meesho|fashnear", "Meesho", "shopping"), Brand("nykaa", "Nykaa", "personal_care"), Brand("ajio\\b", "AJIO", "shopping"),
+        Brand("uber ?eats", "Uber Eats", "food_delivery"), Brand("uber\\b", "Uber", "taxi"),
+        Brand("olacabs|ola cabs|ani technologies", "Ola", "taxi"), Brand("rapido|roppen", "Rapido", "taxi"),
+        Brand("irctc", "IRCTC", "travel"), Brand("makemytrip", "MakeMyTrip", "travel"), Brand("redbus", "redBus", "travel"),
+        Brand("bookmyshow|bigtree ent", "BookMyShow", "entertainment"), Brand("netflix", "Netflix", "subscriptions"),
+        Brand("spotify", "Spotify", "subscriptions"), Brand("hotstar", "Hotstar", "subscriptions"), Brand("youtube", "YouTube", "subscriptions"),
+        Brand("google play", "Google Play", "subscriptions"), Brand("apple\\.com|itunes", "Apple", "subscriptions"),
+        Brand("airtel", "Airtel", "phone_internet"), Brand("reliance jio|jio\\b", "Jio", "phone_internet"),
+        Brand("vodafone|vi prepaid", "Vi", "phone_internet"), Brand("d ?mart|avenue supermart", "DMart", "groceries"),
+        Brand("starbucks", "Starbucks", "coffee"), Brand("mcdonald|hardcastle rest", "McDonald's", "restaurants"),
+        Brand("domino", "Domino's", "restaurants"), Brand("decathlon", "Decathlon", "shopping"), Brand("ikea\\b", "IKEA", "shopping"),
+    )
 }

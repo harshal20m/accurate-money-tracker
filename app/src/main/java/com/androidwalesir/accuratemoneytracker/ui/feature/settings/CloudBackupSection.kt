@@ -136,7 +136,8 @@ class CloudBackupViewModel @Inject constructor(
     private fun authorize(action: Action) = work { handle(action, repo.token()) }
 
     fun onConsent(data: Intent?) {
-        val action = waiting ?: return
+        // Android closed the app behind Google's screen: the password is gone, so say it instead of just staying off.
+        val action = waiting ?: return work { events.send(CloudEvent.Message(R.string.backup_error_interrupted)) }
         waiting = null
         work { handle(action, repo.fromIntent(data)) }
     }

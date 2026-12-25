@@ -46,8 +46,8 @@ class CategoryRepository @Inject constructor(
         }
     }
 
-    /** Categories used by transactions can only be archived. */
-    suspend fun canDelete(id: Long) = dao.transactionCount(id) == 0
+    /** Categories in use can only be archived, and stay an expense or income category. */
+    suspend fun canDelete(id: Long) = dao.useCount(id) == 0
 
     suspend fun delete(id: Long): Boolean {
         if (!canDelete(id)) return false

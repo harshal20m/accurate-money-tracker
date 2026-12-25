@@ -220,7 +220,7 @@ data class ProjectForm(
     val nameError: Boolean = false,
     val type: ProjectType = ProjectType.TRIP,
     val icon: String = "🧳",
-    val color: Int = 0xFF26A69A.toInt(),
+    val color: Int = 0xFF4DB6AC.toInt(), // one of PickerColors, so the form shows it as chosen
     val start: LocalDate = LocalDate.now(),
     val end: LocalDate? = null,
     val budgetText: String = "",
@@ -591,7 +591,8 @@ fun ProjectDetailScreen(
                     longClickLabel = stringResource(R.string.project_remove_from), modifier = Modifier.widthIn(max = 720.dp), showProject = false,
                 )
             }
-            if (s.transactions.isNotEmpty()) item {
+            if (s.transactions.isEmpty()) item { EmptyState("🧾", stringResource(R.string.project_no_entries)) }
+            else item {
                 Text(
                     stringResource(R.string.project_long_press_hint),
                     style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,

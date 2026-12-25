@@ -1,5 +1,6 @@
 package com.androidwalesir.accuratemoneytracker.detection
 
+import android.app.NotificationManager
 import com.androidwalesir.accuratemoneytracker.ui.inAppLanguage
 import kotlinx.coroutines.withContext
 import android.widget.Toast
@@ -170,6 +171,11 @@ class AndroidDetectionNotifier @Inject constructor(
     private val categories: CategoryDao,
 ) : DetectionNotifier {
 
+    override suspend fun updated(d: DetectedTransactionEntity, quickAdd: Boolean) {
+        val shown = context.getSystemService(NotificationManager::class.java).activeNotifications
+        if (shown.any { it.id == Notifications.detectionId(d.id) }) detected(d, quickAdd)
+    }
+
     override suspend fun detected(d: DetectedTransactionEntity, quickAdd: Boolean) {
         if (!Notifications.canPost(context)) return
         val p = prefs.prefs.first()
@@ -205,6 +211,7 @@ class AndroidDetectionNotifier @Inject constructor(
             .setContentText(text)
             .setContentIntent(open)
             .setAutoCancel(true)
+            .setOnlyAlertOnce(true)
             // Amounts stay off the lock screen.
             .setVisibility(NotificationCompat.VISIBILITY_PRIVATE)
             .setPublicVersion(public)

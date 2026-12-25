@@ -5,6 +5,9 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.ArrowDropDown
+import androidx.compose.material3.Icon
 import androidx.compose.material3.ListItem
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -53,6 +56,8 @@ fun ValueRow(
         leadingContent = icon?.let { { RowIcon(it, tone) } },
         headlineContent = { Text(label, fontWeight = if (icon != null) androidx.compose.ui.text.font.FontWeight.Medium else null) },
         supportingContent = value.takeIf { it.isNotEmpty() }?.let { { Text(it) } },
+        // In a form it would look like plain text otherwise; settings rows have their badge.
+        trailingContent = if (icon == null && enabled) ({ Icon(Icons.Filled.ArrowDropDown, null) }) else null,
         colors = rowColors(),
         modifier = modifier.heightIn(min = if (icon != null) 64.dp else 56.dp).clickable(enabled = enabled, onClick = onClick),
     )

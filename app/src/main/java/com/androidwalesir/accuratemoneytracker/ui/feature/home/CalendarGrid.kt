@@ -1,5 +1,10 @@
 package com.androidwalesir.accuratemoneytracker.ui.feature.home
 
+import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.runtime.remember
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.text.rememberTextMeasurer
+import com.androidwalesir.accuratemoneytracker.ui.components.fitting
 import com.androidwalesir.accuratemoneytracker.ui.theme.heatColors
 import com.androidwalesir.accuratemoneytracker.ui.theme.LocalDesign
 import androidx.compose.foundation.background
@@ -73,17 +78,48 @@ fun MonthGrid(
     modifier: Modifier = Modifier,
 ) {
     val max = totals.maxExpense
-    Column(modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-        cells.chunked(7).forEach { week ->
-            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-                week.forEach { date ->
-                    Box(Modifier.weight(1f)) {
-                        if (date != null) {
-                            DayCell(date, totals.byDay[date], max, base, date == today, date == selected, 60.dp, false) { onDayClick(date) }
+    BoxWithConstraints(modifier.fillMaxWidth()) {
+        val look = cellLook(totals, base, maxWidth, minHeight = 60.dp, income = false)
+        Column(verticalArrangement = Arrangement.spacedBy(CELL_GAP)) {
+            cells.chunked(7).forEach { week ->
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(CELL_GAP)) {
+                    week.forEach { date ->
+                        Box(Modifier.weight(1f)) {
+                            if (date != null) {
+                                DayCell(date, totals.byDay[date], max, base, date == today, date == selected, look, false) { onDayClick(date) }
+                            }
                         }
                     }
                 }
             }
+        }
+    }
+}
+
+private val CELL_GAP = 4.dp
+private val CELL_PADDING = 4.dp
+
+/** The same for all cells of a month or week, also with the phone's large text: room for every line, and no amount cut. */
+private class CellLook(val height: Dp, val amount: androidx.compose.ui.text.TextStyle)
+
+@Composable
+private fun cellLook(totals: RangeTotals, base: CurrencyCode?, gridWidth: Dp, minHeight: Dp, income: Boolean): CellLook {
+    val money = LocalFormatting.current.money
+    val small = MaterialTheme.typography.labelSmall
+    val number = MaterialTheme.typography.labelLarge
+    val measurer = rememberTextMeasurer()
+    val density = LocalDensity.current
+    return remember(totals, base, gridWidth, money, small, number, density) {
+        val amounts = if (base == null) emptyList() else totals.byDay.values.flatMap { t ->
+            listOfNotNull(
+                t.expenseMinor.takeIf { it > 0 }?.let { money.formatCompact(Money(it, base)) },
+                t.incomeMinor.takeIf { it > 0 && income }?.let { "+" + money.formatCompact(Money(it, base)) },
+            )
+        }
+        with(density) {
+            // The number, the amounts, and a line for the dots.
+            val lines = measurer.measure("0", number).size.height + (if (income) 3 else 2) * measurer.measure("0", small).size.height
+            CellLook(maxOf(minHeight, lines.toDp() + CELL_PADDING * 2), measurer.fitting(amounts, small, ((gridWidth - CELL_GAP * 6) / 7 - CELL_PADDING * 2).toPx()))
         }
     }
 }
@@ -98,10 +134,13 @@ fun WeekRow(
     selected: LocalDate?,
     onDayClick: (LocalDate) -> Unit,
 ) {
-    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-        (0L..6L).map { start.plusDays(it) }.forEach { date ->
-            Box(Modifier.weight(1f)) {
-                DayCell(date, totals.byDay[date], totals.maxExpense, base, date == today, date == selected, 84.dp, true) { onDayClick(date) }
+    BoxWithConstraints(Modifier.fillMaxWidth()) {
+        val look = cellLook(totals, base, maxWidth, minHeight = 84.dp, income = true)
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(CELL_GAP)) {
+            (0L..6L).map { start.plusDays(it) }.forEach { date ->
+                Box(Modifier.weight(1f)) {
+                    DayCell(date, totals.byDay[date], totals.maxExpense, base, date == today, date == selected, look, true) { onDayClick(date) }
+                }
             }
         }
     }
@@ -115,7 +154,7 @@ private fun DayCell(
     base: CurrencyCode?,
     isToday: Boolean,
     isSelected: Boolean,
-    height: Dp,
+    look: CellLook,
     showIncome: Boolean,
     onClick: () -> Unit,
 ) {
@@ -136,7 +175,7 @@ private fun DayCell(
     Column(
         Modifier
             .fillMaxWidth()
-            .heightIn(min = height)
+            .heightIn(min = look.height)
             .clip(shape)
             .background(bg)
             .then(
@@ -149,7 +188,7 @@ private fun DayCell(
             .clickable(onClick = onClick)
             .semantics(mergeDescendants = true) { contentDescription = spoken; role = Role.Button }
             .testTag("day_${DayKey.of(date)}")
-            .padding(4.dp),
+            .padding(CELL_PADDING),
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.SpaceBetween,
     ) {
@@ -162,7 +201,7 @@ private fun DayCell(
         if (base != null && expense > 0) {
             Text(
                 f.money.formatCompact(Money(expense, base)),
-                style = MaterialTheme.typography.labelSmall,
+                style = look.amount,
                 color = textColor,
                 maxLines = 1,
                 overflow = TextOverflow.Clip,
@@ -171,7 +210,7 @@ private fun DayCell(
         if (showIncome && base != null && (total?.incomeMinor ?: 0) > 0) {
             Text(
                 "+" + f.money.formatCompact(Money(total!!.incomeMinor, base)),
-                style = MaterialTheme.typography.labelSmall,
+                style = look.amount,
                 color = incomeColor(),
                 maxLines = 1,
             )

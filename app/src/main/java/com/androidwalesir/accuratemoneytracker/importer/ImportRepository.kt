@@ -190,7 +190,7 @@ class ImportRepository @Inject constructor(
         }
     }
 
-    /** Learned merchant category of the right type, else "Other expense"/"Other income", else the first one. */
+    /** The category learned for the merchant or usual for a known brand, if it has the right type, else "Other expense"/"Other income", else the first one. */
     suspend fun categoryFor(merchant: String, income: Boolean, cats: List<CategoryEntity>): Long? {
         val type = if (income) CategoryType.INCOME else CategoryType.EXPENSE
         transactions.suggestCategory(merchant)?.let { id -> if (cats.any { it.id == id && it.type == type }) return id }

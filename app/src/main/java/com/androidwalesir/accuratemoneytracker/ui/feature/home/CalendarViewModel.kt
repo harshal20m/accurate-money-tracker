@@ -30,13 +30,18 @@ import com.androidwalesir.accuratemoneytracker.domain.BudgetStatus
 import kotlinx.coroutines.flow.map
 import javax.inject.Inject
 
+/** [known] is false until the first read, here and in [HeaderBudget]. */
 data class CalendarSettings(
+    val known: Boolean = false,
     val firstDayOfWeek: DayOfWeek = DayOfWeek.MONDAY,
     val baseCurrency: CurrencyCode? = null,
     val weekMode: Boolean = false,
     /** Entries in other currencies are converted by themselves. */
     val converts: Boolean = false,
 )
+
+/** The overall monthly budget for the current period, if one is set (header ring). */
+data class HeaderBudget(val known: Boolean = false, val status: BudgetStatus? = null)
 
 /** Totals for a range, keyed by day, plus the range sums (base currency). */
 data class RangeTotals(
@@ -56,13 +61,17 @@ class CalendarViewModel @Inject constructor(
 ) : ViewModel() {
     private val weekMode = MutableStateFlow(false)
 
-    /** The overall monthly budget for the current period, if one is set (header ring). */
-    val budget: StateFlow<BudgetStatus?> = budgets.observeStatuses()
-        .map { list -> list.firstOrNull { it.budget.categoryId == null && it.budget.period == BudgetPeriod.MONTHLY } }
-        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), null)
+    val budget: StateFlow<HeaderBudget> = budgets.observeStatuses()
+        .map { list -> HeaderBudget(true, list.firstOrNull { it.budget.categoryId == null && it.budget.period == BudgetPeriod.MONTHLY }) }
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), HeaderBudget())
+
+    /** What each range showed last: coming back to the calendar starts with that, not with zeros. */
+    private val lastTotals = HashMap<Pair<LocalDate, LocalDate>, RangeTotals>()
+    fun lastTotals(from: LocalDate, to: LocalDate): RangeTotals? = lastTotals[from to to]
 
     val settings: StateFlow<CalendarSettings> = combine(prefs.prefs, weekMode) { p, w ->
         CalendarSettings(
+            known = true,
             firstDayOfWeek = p.firstDayOfWeek ?: RegionDefaults.firstDayOfWeekFor(p.region.ifEmpty { "US" }),
             baseCurrency = p.baseCurrency,
             weekMode = w,
@@ -82,7 +91,7 @@ class CalendarViewModel @Inject constructor(
                 expenseMinor = list.sumOf { it.expenseMinor },
                 incomeMinor = list.sumOf { it.incomeMinor },
                 unconverted = list.sumOf { it.unconverted },
-            )
+            ).also { lastTotals[from to to] = it }
         }
 
     fun monthTotals(month: YearMonth) = totals(month.atDay(1), month.atEndOfMonth())

@@ -1,5 +1,7 @@
 package com.androidwalesir.accuratemoneytracker.ui.feature.accounts
 
+import com.androidwalesir.accuratemoneytracker.core.money.Money
+import com.androidwalesir.accuratemoneytracker.ui.LocalFormatting
 import com.androidwalesir.accuratemoneytracker.ui.components.MonthDaySheet
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -39,9 +41,12 @@ fun AccountForm(
     linkableAccounts: List<AccountEntity>,
     modifier: Modifier = Modifier,
     namePlaceholder: String? = null,
+    /** What the entries of an existing account add up to; null while it has none. */
+    entriesMinor: Long? = null,
 ) {
     var dialog by rememberSaveable { mutableStateOf<String?>(null) }
     val locale = uiLocale()
+    val exact = LocalFormatting.current.exact
 
     Column(modifier, verticalArrangement = Arrangement.spacedBy(8.dp)) {
         OutlinedTextField(
@@ -67,7 +72,15 @@ fun AccountForm(
             label = { Text(stringResource(if (draft.type == AccountType.CREDIT_CARD) R.string.field_opening_balance_card else R.string.field_opening_balance)) },
             suffix = { Text(draft.currency.code) },
             isError = errors.opening != null,
-            supportingText = { Text(stringResource(errors.opening ?: R.string.field_opening_balance_hint)) },
+            supportingText = {
+                Text(
+                    when {
+                        errors.opening != null -> stringResource(errors.opening)
+                        entriesMinor == null -> stringResource(R.string.field_opening_balance_hint)
+                        else -> stringResource(R.string.field_opening_balance_before, draft.openingMinor(exact.decimalSeparator)?.let { exact.format(Money(it + entriesMinor, draft.currency)) } ?: "–")
+                    }
+                )
+            },
             keyboardOptions = KeyboardOptions(keyboardType = if (draft.currency.minorUnits == 0) KeyboardType.Number else KeyboardType.Decimal),
             singleLine = true,
             modifier = Modifier.fillMaxWidth(),

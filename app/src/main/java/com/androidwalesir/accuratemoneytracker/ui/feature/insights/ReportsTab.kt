@@ -1,5 +1,7 @@
 package com.androidwalesir.accuratemoneytracker.ui.feature.insights
 
+import androidx.compose.foundation.layout.FlowRow
+import androidx.lifecycle.SavedStateHandle
 import com.androidwalesir.accuratemoneytracker.export.sentence
 import com.androidwalesir.accuratemoneytracker.ui.navigation.LocalNavBarSpace
 import android.net.Uri
@@ -104,6 +106,7 @@ data class ReportsUi(
 @OptIn(ExperimentalCoroutinesApi::class)
 @HiltViewModel
 class ReportsViewModel @Inject constructor(
+    handle: SavedStateHandle,
     private val stats: StatsRepository,
     private val transactions: TransactionRepository,
     categories: CategoryRepository,
@@ -111,7 +114,10 @@ class ReportsViewModel @Inject constructor(
     private val clock: Clock,
     private val ai: com.androidwalesir.accuratemoneytracker.ai.AiEngine,
 ) : ViewModel() {
-    private val selection = MutableStateFlow(ReportKind.MONTH to 0)
+    // Saved: Android may close the app behind the file picker, and November's file must not get this month's report.
+    private val weekly = handle.getMutableStateFlow("weekly", false)
+    private val offset = handle.getMutableStateFlow("offset", 0)
+    private val selection = combine(weekly, offset) { w, o -> (if (w) ReportKind.WEEK else ReportKind.MONTH) to o }
 
     /** The AI-written summary for one period ([AiSummary.key]); the rules summary shows otherwise. */
     data class AiSummary(val available: Boolean = false, val working: Boolean = false, val key: String? = null, val text: String? = null, val failed: Boolean = false)
@@ -153,8 +159,8 @@ class ReportsViewModel @Inject constructor(
     }.combine(categories.observeAll(includeArchived = true)) { s, c -> s.copy(categories = c.associateBy { it.id }) }
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), ReportsUi())
 
-    fun setKind(k: ReportKind) = selection.update { k to 0 }
-    fun step(by: Int) = selection.update { (k, o) -> k to (o + by).coerceAtMost(0) }
+    fun setKind(k: ReportKind) { offset.value = 0; weekly.value = k == ReportKind.WEEK }
+    fun step(by: Int) = offset.update { (it + by).coerceAtMost(0) }
     fun setSummary(on: Boolean) = viewModelScope.launch { prefs.setReportSummary(on) }
 
     /** Collects everything the export needs for the period on screen. */
@@ -242,7 +248,7 @@ fun ReportsTab(onRequestNotifications: () -> Unit, vm: ReportsViewModel = hiltVi
         }
         AppCard(width) {
             Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                FlowRow(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     ReportStat(stringResource(R.string.cal_spent), Money(s.current.expenseMinor, base), expenseColor())
                     ReportStat(stringResource(R.string.cal_income), Money(s.current.incomeMinor, base), incomeColor())
                     ReportStat(stringResource(R.string.cal_net), Money(s.current.netMinor, base), MaterialTheme.colorScheme.onSurface)
@@ -304,7 +310,7 @@ fun ReportsTab(onRequestNotifications: () -> Unit, vm: ReportsViewModel = hiltVi
 
 @Composable
 private fun ReportStat(label: String, value: Money, color: androidx.compose.ui.graphics.Color) {
-    Column {
+    Column(Modifier.padding(end = 12.dp)) {
         Text(label, style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
         MoneyText(value, style = MaterialTheme.typography.titleMedium, color = color)
     }

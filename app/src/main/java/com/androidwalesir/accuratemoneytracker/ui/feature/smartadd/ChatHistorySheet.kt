@@ -1,5 +1,9 @@
 package com.androidwalesir.accuratemoneytracker.ui.feature.smartadd
 
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.role
+import androidx.compose.ui.semantics.toggleableState
+import androidx.compose.ui.state.ToggleableState
 import com.androidwalesir.accuratemoneytracker.ui.components.AskDismiss
 import com.androidwalesir.accuratemoneytracker.ui.components.AskConfirm
 import com.androidwalesir.accuratemoneytracker.ui.components.AskDialog
@@ -224,10 +228,11 @@ private fun ChatRowItem(
     val hidden = LocalFormatting.current.hideAmounts
     Row(
         modifier.fillMaxWidth().combinedClickable(onLongClickLabel = stringResource(R.string.history_select), onLongClick = onSelect, onClick = onClick)
+            .then(if (selecting) Modifier.semantics { toggleableState = ToggleableState(checked); role = Role.Checkbox } else Modifier)
             .padding(start = if (selecting) 12.dp else 24.dp, top = 10.dp, bottom = 10.dp, end = 8.dp).testTag("history_row"),
         verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp),
     ) {
-        if (selecting) Checkbox(checked, { onSelect() })
+        if (selecting) Checkbox(checked, null, Modifier.padding(12.dp))
         Column(Modifier.weight(1f)) {
             Text(
                 (if (row.chat.isPinned) "📌 " else "") + row.chat.title, style = MaterialTheme.typography.titleSmall, maxLines = 1, overflow = TextOverflow.Ellipsis,

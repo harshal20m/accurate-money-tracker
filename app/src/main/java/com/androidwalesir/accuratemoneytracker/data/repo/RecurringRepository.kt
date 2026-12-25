@@ -69,7 +69,8 @@ class RecurringRepository @Inject constructor(
         for (rule in dao.due(DayKey.of(today))) {
             val due = Recurrence.due(rule, today)
             when (rule.mode) {
-                RecurringMode.AUTO_CREATE -> due.dates.forEach { date -> create(rule, date, base, zone, now) }
+                // A rule that lost its category can't make an entry: ask for it instead of skipping it silently.
+                RecurringMode.AUTO_CREATE -> due.dates.filterNot { create(rule, it, base, zone, now) }.lastOrNull()?.let { reminders += Reminder(rule, it) }
                 // One reminder for the latest due date is enough after a gap.
                 RecurringMode.REMIND -> due.dates.lastOrNull()?.let { reminders += Reminder(rule, it) }
             }
@@ -84,8 +85,9 @@ class RecurringRepository @Inject constructor(
         reminders
     }
 
-    private suspend fun create(rule: RecurringRuleEntity, date: LocalDate, base: CurrencyCode, zone: ZoneId, now: ZonedDateTime) {
-        if (transactions.countForRule(rule.id, DayKey.of(date)) > 0) return
+    /** True when the day has its entry, new or from before. */
+    private suspend fun create(rule: RecurringRuleEntity, date: LocalDate, base: CurrencyCode, zone: ZoneId, now: ZonedDateTime): Boolean {
+        if (transactions.countForRule(rule.id, DayKey.of(date)) > 0) return true
         val input = TransactionInput(
             type = rule.type,
             amount = Money(rule.amountMinor, CurrencyCode(rule.currency)),
@@ -96,11 +98,12 @@ class RecurringRepository @Inject constructor(
             date = date,
             source = TransactionSource.RECURRING,
         )
-        val built = TransactionBuilder.build(input, base, zone, now) as? BuildResult.Ok ?: return
+        val built = TransactionBuilder.build(input, base, zone, now) as? BuildResult.Ok ?: return false
         // The bank message or the user may have been first: link that entry instead of adding a second one.
         // A daily rule needs the exact day, or yesterday's entry would stand in for today's.
-        if (transactions.adoptForRule(built.entity, rule.id, slackDays = if (rule.frequency == Frequency.DAILY) 0 else 1)) return
+        if (transactions.adoptForRule(built.entity, rule.id, slackDays = if (rule.frequency == Frequency.DAILY) 0 else 1)) return true
         transactions.save(built.entity.copy(recurringRuleId = rule.id))
+        return true
     }
 
     companion object {

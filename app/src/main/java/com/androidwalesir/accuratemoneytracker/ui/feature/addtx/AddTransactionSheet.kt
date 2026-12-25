@@ -1,5 +1,11 @@
 package com.androidwalesir.accuratemoneytracker.ui.feature.addtx
 
+import androidx.compose.foundation.layout.wrapContentHeight
+import androidx.compose.material3.BottomSheetDefaults
+import androidx.compose.material3.HorizontalDivider
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalWindowInfo
+import com.androidwalesir.accuratemoneytracker.data.repo.LoanLink
 import com.androidwalesir.accuratemoneytracker.ui.components.LocalToday
 import com.androidwalesir.accuratemoneytracker.ui.theme.sheetColor
 import com.androidwalesir.accuratemoneytracker.ui.components.splitLabel
@@ -120,122 +126,34 @@ fun AddTransactionSheet(vm: AddTxViewModel) {
     val currency = vm.currencyOf(form.accountId)
     val toCurrency = vm.currencyOf(form.toAccountId)
     val transfer = form.type == TransactionType.TRANSFER
+    val otherCurrency = transfer && toCurrency != null && currency != null && toCurrency != currency
 
-    ModalBottomSheet(containerColor = sheetColor(), onDismissRequest = vm::close, sheetState = sheetState, modifier = Modifier.testTag("add_sheet")) {
+    // Save stays in sight on small phones and with large text, and so does the keypad while there's no text to type.
+    // A phone held sideways has no room for that: there everything scrolls.
+    val density = LocalDensity.current
+    val windowHeight = with(density) { LocalWindowInfo.current.containerSize.height.toDp() }
+    val tall = windowHeight >= 560.dp
+    val keypadStays = tall && !form.showMore && !otherCurrency
+    // Little room: a flatter grip and lower keys, so that the chips down to "More" fit above the keypad.
+    val tight = windowHeight / density.fontScale < 700.dp
+
+    ModalBottomSheet(
+        containerColor = sheetColor(), onDismissRequest = vm::close, sheetState = sheetState, modifier = Modifier.testTag("add_sheet"),
+        dragHandle = { Box(if (tight) Modifier.height(24.dp).wrapContentHeight(unbounded = true) else Modifier) { BottomSheetDefaults.DragHandle() } },
+    ) {
         if (!form.ready) {
             Box(Modifier.height(200.dp)); return@ModalBottomSheet
         }
-        Column(
-            Modifier.semantics { testTagsAsResourceId = true }
-                .fillMaxWidth()
-                .imePadding()
-                .navigationBarsPadding()
-                .verticalScroll(rememberScrollState())
-                .padding(horizontal = 16.dp),
-            verticalArrangement = Arrangement.spacedBy(8.dp),
-        ) {
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                SingleChoiceSegmentedButtonRow(Modifier.weight(1f)) {
-                    TransactionType.entries.forEachIndexed { i, t ->
-                        SegmentedButton(
-                            selected = form.type == t,
-                            onClick = { vm.setType(t) },
-                            shape = SegmentedButtonDefaults.itemShape(i, TransactionType.entries.size),
-                        ) { Text(stringResource(t.labelRes()), maxLines = 1) }
-                    }
-                }
-                if (form.id != 0L) {
-                    IconButton(onClick = vm::delete) { Icon(Icons.Filled.Delete, stringResource(R.string.action_delete)) }
-                }
-            }
-
-            if (form.restored) Surface(shape = MaterialTheme.shapes.large, color = MaterialTheme.colorScheme.tertiaryContainer, modifier = Modifier.fillMaxWidth().testTag("draft_restored")) {
-                Row(Modifier.padding(start = 16.dp, end = 4.dp), verticalAlignment = Alignment.CenterVertically) {
-                    Text("📝 " + stringResource(R.string.tx_draft_restored), Modifier.weight(1f), style = MaterialTheme.typography.bodyMedium)
-                    TextButton(onClick = vm::startOver, modifier = Modifier.testTag("draft_clear")) { Text(stringResource(R.string.tx_draft_clear)) }
-                }
-            }
-
-            AmountDisplay(form.expr, currency)
-
-            if (!transfer) {
-                CategoryGrid(refs.categories.filterNot { it.isArchived }, form.categoryId, refs.showSwipeHint, vm::swipeSeen, vm::setCategory)
-                PaymentModes(refs.paymentModes, form.paymentMode) { m -> vm.update { it.copy(paymentMode = m) } }
-            }
-
-            if (form.splitWith.isNotEmpty()) Text(
-                "👥 " + stringResource(R.string.split_edit_note, form.splitWith.joinToString(", ")), Modifier.testTag("split_note"),
-                style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
-            )
-            // The whole bill, once an amount is typed.
-            val whole = currency?.let { c -> KeypadExpression.evaluate(form.expr, c) }?.takeIf { it.minor > 0 }
-            FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                val from = refs.accounts.firstOrNull { it.id == form.accountId }
-                val fromLabel = from?.let { "${it.icon} ${it.name}" } ?: stringResource(R.string.tx_choose_account)
-                AssistChip(
-                    onClick = { dialog = "from" },
-                    label = { Text(if (transfer) stringResource(R.string.tx_from, fromLabel) else fromLabel) },
-                    modifier = Modifier.testTag("chip_account"),
-                )
-                if (transfer) {
-                    val to = refs.accounts.firstOrNull { it.id == form.toAccountId }
-                    AssistChip(
-                        onClick = { dialog = "to" },
-                        label = { Text(to?.let { stringResource(R.string.tx_to, "${it.icon} ${it.name}") } ?: stringResource(R.string.tx_choose_to_account)) },
-                        modifier = Modifier.testTag("chip_to_account"),
-                    )
-                }
-                AssistChip(onClick = { dialog = "date" }, label = { Text(dateLabel(form.date)) })
-                val project = refs.projects.firstOrNull { it.id == form.projectId }
-                if (!transfer && form.projectId != null) {
-                    InputChip(
-                        selected = true,
-                        onClick = { dialog = "project" },
-                        label = { Text(project?.let { "${it.icon} ${it.name}" } ?: stringResource(R.string.project_title)) },
-                        trailingIcon = {
-                            Icon(
-                                Icons.Filled.Close, stringResource(R.string.project_remove_from),
-                                Modifier.size(InputChipDefaults.IconSize).clickable { vm.update { it.copy(projectId = null) } },
-                            )
-                        },
-                        modifier = Modifier.testTag("chip_project"),
-                    )
-                }
-                if (form.id == 0L && form.type == TransactionType.EXPENSE) FilterChip(
-                    selected = form.split != null,
-                    onClick = { dialog = "split" },
-                    enabled = whole != null,
-                    label = { Text(splitLabel(whole, form.split), maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis) },
-                    modifier = Modifier.testTag("chip_split"),
-                )
-                AssistChip(
-                    onClick = { vm.update { it.copy(showMore = !it.showMore) } },
-                    label = { Text(stringResource(R.string.tx_more)) },
-                    trailingIcon = { Icon(if (form.showMore) Icons.Filled.KeyboardArrowUp else Icons.Filled.KeyboardArrowDown, null) },
-                )
-            }
-
-            if (transfer && toCurrency != null && currency != null && toCurrency != currency) {
-                OutlinedTextField(
-                    value = form.toAmountText,
-                    onValueChange = { v -> vm.update { it.copy(toAmountText = v) } },
-                    label = { Text(stringResource(R.string.tx_amount_received, toCurrency.code)) },
-                    supportingText = { Text(stringResource(R.string.tx_amount_received_hint)) },
-                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
-                    singleLine = true,
-                    modifier = Modifier.fillMaxWidth(),
-                )
-            }
-
-            AnimatedVisibility(form.showMore) {
-                MoreFields(vm, form, refs, currency, transfer, onPickProject = { dialog = "project" })
-            }
-
-            if (form.splitError) Text(stringResource(R.string.split_error), color = MaterialTheme.colorScheme.error)
-            form.error?.let { Text(stringResource(it.messageRes()), color = MaterialTheme.colorScheme.error) }
-
+        val problems: @Composable () -> Unit = {
+            val read = Modifier.semantics { liveRegion = LiveRegionMode.Polite }
+            if (form.splitError) Text(stringResource(R.string.split_error), read, color = MaterialTheme.colorScheme.error)
+            form.error?.let { Text(stringResource(it.messageRes()), read, color = MaterialTheme.colorScheme.error) }
+        }
+        val keypad: @Composable () -> Unit = {
+            Keypad(minorUnits = currency?.minorUnits ?: 2, decimalSeparator = separator, onKey = vm::key, onClear = vm::clearAmount, keyHeight = if (tight) 48.dp else 52.dp)
+        }
+        val save: @Composable () -> Unit = {
             val label = refs.categories.firstOrNull { it.id == form.categoryId }?.let { categoryName(it) }
-            Keypad(minorUnits = currency?.minorUnits ?: 2, decimalSeparator = separator, onKey = vm::key, onClear = vm::clearAmount)
             Button(
                 onClick = {
                     // Names of built-in categories are string resources, so the sheet supplies them.
@@ -244,7 +162,124 @@ fun AddTransactionSheet(vm: AddTxViewModel) {
                 },
                 modifier = Modifier.fillMaxWidth().heightIn(min = 56.dp).testTag("save_tx"),
             ) { Text(stringResource(R.string.action_save)) }
-            Box(Modifier.height(8.dp))
+        }
+        val scroll = rememberScrollState()
+        Column(Modifier.semantics { testTagsAsResourceId = true }.fillMaxWidth().imePadding().navigationBarsPadding()) {
+            Column(
+                Modifier.weight(1f, fill = false).verticalScroll(scroll).padding(horizontal = 16.dp),
+                verticalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    val loan = form.loan
+                    if (loan != null) LoanHeader(form.type, loan, Modifier.weight(1f))
+                    else SingleChoiceSegmentedButtonRow(Modifier.weight(1f)) {
+                        TransactionType.entries.forEachIndexed { i, t ->
+                            SegmentedButton(
+                                selected = form.type == t,
+                                onClick = { vm.setType(t) },
+                                shape = SegmentedButtonDefaults.itemShape(i, TransactionType.entries.size),
+                            ) { Text(stringResource(t.labelRes()), maxLines = 1) }
+                        }
+                    }
+                    if (form.id != 0L) {
+                        IconButton(onClick = vm::delete) { Icon(Icons.Filled.Delete, stringResource(R.string.action_delete)) }
+                    }
+                }
+
+                if (form.restored) Surface(shape = MaterialTheme.shapes.large, color = MaterialTheme.colorScheme.tertiaryContainer, modifier = Modifier.fillMaxWidth().testTag("draft_restored")) {
+                    Row(Modifier.padding(start = 16.dp, end = 4.dp), verticalAlignment = Alignment.CenterVertically) {
+                        Text("📝 " + stringResource(R.string.tx_draft_restored), Modifier.weight(1f), style = MaterialTheme.typography.bodyMedium)
+                        TextButton(onClick = vm::startOver, modifier = Modifier.testTag("draft_clear")) { Text(stringResource(R.string.tx_draft_clear)) }
+                    }
+                }
+
+                AmountDisplay(form.expr, currency)
+
+                if (!transfer) {
+                    if (form.loan == null) CategoryGrid(refs.categories.filterNot { it.isArchived }, form.categoryId, refs.showSwipeHint, vm::swipeSeen, vm::setCategory)
+                    PaymentModes(refs.paymentModes, form.paymentMode) { m -> vm.update { it.copy(paymentMode = m) } }
+                }
+
+                if (form.splitWith.isNotEmpty()) Text(
+                    "👥 " + stringResource(R.string.split_edit_note, form.splitWith.joinToString(", ")), Modifier.testTag("split_note"),
+                    style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+                // The whole bill, once an amount is typed.
+                val whole = currency?.let { c -> KeypadExpression.evaluate(form.expr, c) }?.takeIf { it.minor > 0 }
+                FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    val from = refs.accounts.firstOrNull { it.id == form.accountId }
+                    val fromLabel = from?.let { "${it.icon} ${it.name}" } ?: stringResource(R.string.tx_choose_account)
+                    AssistChip(
+                        onClick = { dialog = "from" },
+                        label = { Text(if (transfer) stringResource(R.string.tx_from, fromLabel) else fromLabel) },
+                        modifier = Modifier.testTag("chip_account"),
+                    )
+                    if (transfer) {
+                        val to = refs.accounts.firstOrNull { it.id == form.toAccountId }
+                        AssistChip(
+                            onClick = { dialog = "to" },
+                            label = { Text(to?.let { stringResource(R.string.tx_to, "${it.icon} ${it.name}") } ?: stringResource(R.string.tx_choose_to_account)) },
+                            modifier = Modifier.testTag("chip_to_account"),
+                        )
+                    }
+                    AssistChip(onClick = { dialog = "date" }, label = { Text(dateLabel(form.date)) })
+                    val project = refs.projects.firstOrNull { it.id == form.projectId }
+                    if (!transfer && form.projectId != null) {
+                        InputChip(
+                            selected = true,
+                            onClick = { dialog = "project" },
+                            label = { Text(project?.let { "${it.icon} ${it.name}" } ?: stringResource(R.string.project_title)) },
+                            trailingIcon = {
+                                Icon(
+                                    Icons.Filled.Close, stringResource(R.string.project_remove_from),
+                                    Modifier.size(InputChipDefaults.IconSize).clickable { vm.update { it.copy(projectId = null) } },
+                                )
+                            },
+                            modifier = Modifier.testTag("chip_project"),
+                        )
+                    }
+                    if (form.id == 0L && form.type == TransactionType.EXPENSE) FilterChip(
+                        selected = form.split != null,
+                        onClick = { dialog = "split" },
+                        enabled = whole != null,
+                        label = { Text(splitLabel(whole, form.split), maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis) },
+                        modifier = Modifier.testTag("chip_split"),
+                    )
+                    AssistChip(
+                        onClick = { vm.update { it.copy(showMore = !it.showMore) } },
+                        label = { Text(stringResource(R.string.tx_more)) },
+                        trailingIcon = { Icon(if (form.showMore) Icons.Filled.KeyboardArrowUp else Icons.Filled.KeyboardArrowDown, null) },
+                    )
+                }
+
+                if (otherCurrency && toCurrency != null) {
+                    OutlinedTextField(
+                        value = form.toAmountText,
+                        onValueChange = { v -> vm.update { it.copy(toAmountText = v) } },
+                        label = { Text(stringResource(R.string.tx_amount_received, toCurrency.code)) },
+                        supportingText = { Text(stringResource(R.string.tx_amount_received_hint)) },
+                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
+                        singleLine = true,
+                        modifier = Modifier.fillMaxWidth(),
+                    )
+                }
+
+                AnimatedVisibility(form.showMore) {
+                    MoreFields(vm, form, refs, currency, transfer, onPickProject = { dialog = "project" })
+                }
+
+                if (!tall) problems()
+                if (!keypadStays) keypad()
+                if (!tall) { save(); Box(Modifier.height(8.dp)) }
+            }
+            if (tall) {
+                if (scroll.canScrollForward) HorizontalDivider()
+                Column(Modifier.padding(horizontal = 16.dp, vertical = 8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    problems()
+                    if (keypadStays) keypad()
+                    save()
+                }
+            }
         }
     }
 
@@ -258,7 +293,8 @@ fun AddTransactionSheet(vm: AddTxViewModel) {
             val isFrom = dialog == "from"
             OptionDialog(
                 stringResource(R.string.tx_choose_account),
-                refs.accounts,
+                // A loan is counted in one currency.
+                refs.accounts.filter { form.loan == null || it.currency == form.original?.currency },
                 refs.accounts.firstOrNull { it.id == if (isFrom) form.accountId else form.toAccountId },
                 { a: AccountEntity -> "${a.icon} ${a.name} · ${a.currency}" },
                 { a -> vm.update { if (isFrom) it.copy(accountId = a.id) else it.copy(toAccountId = a.id) } },
@@ -304,6 +340,20 @@ fun dateLabel(date: LocalDate): String {
         today -> stringResource(R.string.date_today)
         today.minusDays(1) -> stringResource(R.string.date_yesterday)
         else -> DateTimeFormatter.ofLocalizedDate(FormatStyle.MEDIUM).withLocale(LocalFormatting.current.locale).format(date)
+    }
+}
+
+/** A loan's entry can't become an ordinary one: where the types are otherwise, it says what it is. */
+@Composable
+private fun LoanHeader(type: TransactionType, loan: LoanLink, modifier: Modifier) {
+    val out = type == TransactionType.EXPENSE
+    val title = if (loan.opens) { if (out) R.string.loan_lent_to else R.string.loan_borrowed_from } else if (out) R.string.loan_back_to else R.string.loan_back_from
+    Column(modifier.testTag("loan_entry")) {
+        Text("🤝 " + stringResource(title, loan.person), style = MaterialTheme.typography.titleLarge)
+        Text(
+            stringResource(R.string.loan_edit_note) + if (loan.opens) " " + stringResource(R.string.loan_edit_follows) else "",
+            style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
     }
 }
 
@@ -418,7 +468,7 @@ private fun MoreFields(vm: AddTxViewModel, form: AddTxForm, refs: AddTxRefs, cur
     val base = refs.baseCurrency
     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
         if (!transfer) {
-            OutlinedTextField(
+            if (form.loan == null) OutlinedTextField(
                 value = quick,
                 onValueChange = { quick = it },
                 label = { Text(stringResource(R.string.tx_quick_entry)) },

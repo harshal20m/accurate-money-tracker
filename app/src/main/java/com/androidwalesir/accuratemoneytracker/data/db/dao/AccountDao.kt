@@ -41,8 +41,14 @@ interface AccountDao {
     @Query("SELECT COALESCE(MAX(sortOrder), -1) + 1 FROM accounts")
     suspend fun nextSortOrder(): Int
 
-    @Query("SELECT COUNT(*) FROM transactions WHERE accountId = :id OR toAccountId = :id")
-    suspend fun transactionCount(id: Long): Int
+    /** Entries (deleted ones too) and recurring payments with this account. */
+    @Query(
+        """
+        SELECT (SELECT COUNT(*) FROM transactions WHERE accountId = :id OR toAccountId = :id)
+             + (SELECT COUNT(*) FROM recurring_rules WHERE accountId = :id)
+        """
+    )
+    suspend fun useCount(id: Long): Int
 
     @Insert
     suspend fun insert(account: AccountEntity): Long

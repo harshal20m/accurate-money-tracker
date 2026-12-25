@@ -49,6 +49,10 @@ class MoneyFormatter(private val locale: Locale, private val hidden: Boolean = f
         return compactNumber(major, 1)
     }
 
+    /** Without decimals, for places too tight for anything else: "₹976". */
+    fun formatWhole(money: Money): String =
+        if (hidden) MASK else currencyFormat(money.currency).apply { minimumFractionDigits = 0; maximumFractionDigits = 0 }.format(money.toMajor())
+
     /**
      * Short form with the currency symbol, using the region's own units: "$1.5M", "$2.3B" (en-US),
      * "₹1.5L", "₹2.3Cr" (en-IN), "1,5 Mio. €" (de-DE). Under 1,000 the full amount is shown.

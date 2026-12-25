@@ -1,5 +1,6 @@
 package com.androidwalesir.accuratemoneytracker.widget
 
+import android.util.TypedValue
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.Dispatchers
 import androidx.compose.runtime.produceState
@@ -119,24 +120,32 @@ data class WidgetData(
     fun money(minor: Long) = base?.let { f.format(Money(minor, it)) } ?: ""
 
     /** The largest font from [sp] down to [min] in which the whole amount fits, or [sp] when it has to be shortened anyway. */
-    fun fontFor(minor: Long, widthDp: Float, sp: Int, min: Int): Int = (sp downTo min).firstOrNull { textWidth(money(minor)) * it <= widthDp } ?: sp
+    fun fontFor(minor: Long, widthDp: Float, sp: Int, min: Int): Int = (sp downTo min).firstOrNull { width(money(minor), it) <= widthDp } ?: sp
 
-    /** The whole amount if it fits [widthDp] in bold [sp] text, else shortened: "₹1.85L", "₹1.9L", "₹2L". */
+    /** The whole amount if it fits [widthDp] in bold [sp] text, else shortened: "₹1.85L", "₹1.9L", "₹2L", or "₹976". */
     fun money(minor: Long, widthDp: Float, sp: Int): String {
         val full = money(minor)
-        val b = base ?: return full
-        val tries = listOf(full) + (2 downTo 0).map { f.formatCompactCurrency(Money(minor, b), it) }
-        return tries.firstOrNull { textWidth(it) * sp <= widthDp } ?: tries.last()
+        val m = Money(minor, base ?: return full)
+        val tries = listOf(full) + (2 downTo 0).map { f.formatCompactCurrency(m, it) } + f.formatWhole(m)
+        return tries.firstOrNull { width(it, sp) <= widthDp } ?: tries.minBy { it.length }
     }
 
-    /** Widgets can't measure text; this is close for bold Roboto, in parts of the font size. */
-    private fun textWidth(t: String): Float = t.sumOf { ch ->
+    /** Widgets can't measure text; this is close for bold Roboto. */
+    fun width(t: String, sp: Int): Float = dp(sp) * t.sumOf { ch ->
         when {
             ch.isDigit() -> 0.58
             ch.isWhitespace() || ch in ".,'" -> 0.29
+            ch.category == CharCategory.NON_SPACING_MARK -> 0.0
+            ch.category == CharCategory.COMBINING_SPACING_MARK -> 0.3
             else -> 0.68
         }
     }.toFloat()
+
+    /** How large text of [sp] really is: the phone's text size counts in widgets too. */
+    fun dp(sp: Int): Float = ctx.resources.displayMetrics.let { TypedValue.applyDimension(TypedValue.COMPLEX_UNIT_SP, sp.toFloat(), it) / it.density }
+
+    /** The height of one line in each of these sizes together. */
+    fun lines(vararg sp: Int): Float = sp.map { dp(it) }.sum() * 1.35f
 
     companion object {
         suspend fun load(context: Context): WidgetData {
@@ -182,7 +191,7 @@ data class WidgetData(
 }
 
 object Widgets {
-    /** The language isn't in the app's settings, so an open widget has to be told. */
+    /** The language (or the phone's text size) isn't in the app's settings, so an open widget has to be told. */
     val languageChanged = MutableSharedFlow<Unit>(extraBufferCapacity = 1)
 
     /** Midnight has passed ([NewDayReceiver]). */
@@ -248,11 +257,14 @@ private fun AddButton(context: Context, d: WidgetData, size: Dp) =
         contentAlignment = Alignment.Center,
     ) { Text("+", style = TextStyle(color = GlanceTheme.colors.onPrimary, fontSize = 22.sp, fontWeight = FontWeight.Medium)) }
 
+private fun monthFont(d: WidgetData, wide: Float) = d.fontFor(d.monthSpent, wide - 48, 26, 18)
+private fun monthHeaderHeight(d: WidgetData, wide: Float) = maxOf(40f, d.lines(13, monthFont(d, wide)))
+
 /** This month in large with the add button beside it: the top of the two wider widgets. */
 @Composable
 private fun MonthHeader(context: Context, d: WidgetData, wide: Float) {
     val room = wide - 48
-    val font = d.fontFor(d.monthSpent, room, 26, 18)
+    val font = monthFont(d, wide)
     Row(GlanceModifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
         Column(GlanceModifier.defaultWeight()) {
             Text(d.ctx.getString(R.string.widget_this_month), maxLines = 1, style = TextStyle(color = GlanceTheme.colors.onSurfaceVariant, fontSize = 13.sp, fontWeight = FontWeight.Medium))
@@ -262,10 +274,13 @@ private fun MonthHeader(context: Context, d: WidgetData, wide: Float) {
     }
 }
 
+/** Above and below the two lines of a [Part]. */
+private const val PART_PADDING = 12
+
 /** A small tile: what it is, and the amount below. */
 @Composable
 private fun Part(label: String, amount: String, modifier: GlanceModifier) =
-    Column(modifier.rounded(GlanceTheme.colors.secondaryContainer, 14.dp, R.drawable.widget_tile).padding(horizontal = 8.dp, vertical = 6.dp)) {
+    Column(modifier.rounded(GlanceTheme.colors.secondaryContainer, 14.dp, R.drawable.widget_tile).padding(horizontal = 8.dp, vertical = (PART_PADDING / 2).dp)) {
         Text(label, style = TextStyle(color = GlanceTheme.colors.onSecondaryContainer, fontSize = 11.sp), maxLines = 1)
         Text(amount, style = TextStyle(color = GlanceTheme.colors.onSecondaryContainer, fontSize = 13.sp, fontWeight = FontWeight.Bold), maxLines = 1)
     }
@@ -288,13 +303,20 @@ class TodayWidget : GlanceAppWidget() {
         val wide = size.width.value - 28
         val high = size.height.value
         val big = if (high >= 150) d.fontFor(d.todaySpent, wide, 28, 20) else d.fontFor(d.todaySpent, wide, 22, 18)
+        val button = if (high >= 150) 40 else 34
+        // What the day leaves for the week and the month: a line each, so the amounts can be written out, else two tiles,
+        // or with large text one line for the month.
+        val left = high - 28 - maxOf(button.toFloat(), d.lines(15)) - d.lines(big)
+        val linePadding = listOf(8, 5).firstOrNull { left >= 2 * (d.lines(14) + 2 * it) + 6 }
+        val each = (wide - 6) / 2 - 16
+        val tiles = left >= PART_PADDING + d.lines(11, 13) && listOf(d.weekSpent, d.monthSpent).all { d.width(d.money(it, each, 13), 13) <= each }
         Column(GlanceModifier.fillMaxSize()) {
             Row(GlanceModifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                 Text(
                     d.ctx.getString(R.string.widget_today), maxLines = 1, modifier = GlanceModifier.defaultWeight(),
                     style = TextStyle(color = GlanceTheme.colors.onSurfaceVariant, fontSize = 15.sp, fontWeight = FontWeight.Medium),
                 )
-                AddButton(context, d, if (high >= 150) 40.dp else 34.dp)
+                AddButton(context, d, button.dp)
             }
             Text(
                 d.money(d.todaySpent, wide, big), maxLines = 1,
@@ -303,23 +325,22 @@ class TodayWidget : GlanceAppWidget() {
             Spacer(GlanceModifier.defaultWeight())
             val week = d.ctx.getString(R.string.widget_week)
             val month = d.ctx.getString(R.string.widget_month)
-            if (high >= 170) {
-                // Room below: a line each, so the amounts can be written out.
-                Line(week, d.money(d.weekSpent, wide - 56, 14))
+            val room = wide - 20 - 3 * d.dp(12)
+            if (linePadding != null) {
+                Line(week, d.money(d.weekSpent, room, 14), linePadding)
                 Spacer(GlanceModifier.height(6.dp))
-                Line(month, d.money(d.monthSpent, wide - 56, 14))
-            } else Row(GlanceModifier.fillMaxWidth()) {
-                val each = (wide - 6) / 2 - 16
+                Line(month, d.money(d.monthSpent, room, 14), linePadding)
+            } else if (tiles) Row(GlanceModifier.fillMaxWidth()) {
                 Part(week, d.money(d.weekSpent, each, 13), GlanceModifier.defaultWeight())
                 Spacer(GlanceModifier.width(6.dp))
                 Part(month, d.money(d.monthSpent, each, 13), GlanceModifier.defaultWeight())
-            }
+            } else if (left >= d.lines(14) + 10) Line(month, d.money(d.monthSpent, room, 14), 5)
         }
     }
 
     @Composable
-    private fun Line(label: String, amount: String) =
-        Row(GlanceModifier.fillMaxWidth().rounded(GlanceTheme.colors.secondaryContainer, 14.dp, R.drawable.widget_tile).padding(horizontal = 10.dp, vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+    private fun Line(label: String, amount: String, padding: Int) =
+        Row(GlanceModifier.fillMaxWidth().rounded(GlanceTheme.colors.secondaryContainer, 14.dp, R.drawable.widget_tile).padding(horizontal = 10.dp, vertical = padding.dp), verticalAlignment = Alignment.CenterVertically) {
             Text(label, style = TextStyle(color = GlanceTheme.colors.onSecondaryContainer, fontSize = 12.sp), maxLines = 1, modifier = GlanceModifier.defaultWeight())
             Text(amount, style = TextStyle(color = GlanceTheme.colors.onSecondaryContainer, fontSize = 14.sp, fontWeight = FontWeight.Bold), maxLines = 1)
         }
@@ -354,19 +375,24 @@ class BudgetWidget : GlanceAppWidget() {
                     if (b.fraction > 0f) Box(GlanceModifier.width(part.dp).height(10.dp).rounded(state, 5.dp, R.drawable.widget_circle)) {}
                 }
                 Spacer(GlanceModifier.height(5.dp))
+                val share = d.percent(b.fraction)
                 Row(GlanceModifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                    // What the percentage and the words (thinner than the bold amounts) leave for each of the two.
+                    val each = minOf(wide / 3, (wide - d.width(share, 13) - d.width(d.ctx.getString(R.string.widget_left_of, "", ""), 12) * 0.8f) / 2)
                     Text(
                         if (over) d.ctx.getString(R.string.budget_over_by, d.money(-b.remainingMinor))
-                        else d.ctx.getString(R.string.widget_left_of, d.money(b.remainingMinor, wide / 3, 12), d.money(b.limitMinor, wide / 3, 12)),
+                        else d.ctx.getString(R.string.widget_left_of, d.money(b.remainingMinor, each, 12), d.money(b.limitMinor, each, 12)),
                         style = label(if (over) GlanceTheme.colors.error else GlanceTheme.colors.onSurfaceVariant), maxLines = 1, modifier = GlanceModifier.defaultWeight(),
                     )
-                    Text(d.percent(b.fraction), style = TextStyle(color = state, fontSize = 13.sp, fontWeight = FontWeight.Bold), maxLines = 1)
+                    Text(share, style = TextStyle(color = state, fontSize = 13.sp, fontWeight = FontWeight.Bold), maxLines = 1)
                 }
             } else Text(
                 d.ctx.getString(R.string.widget_no_budget) + "  \u203A", maxLines = 2, style = label(GlanceTheme.colors.primary, 13),
                 modifier = GlanceModifier.clickable(actionStartActivity(budgetsIntent(context))),
             )
-            if (size.height.value >= 168) {
+            // The bar with its line, or the words that there's no budget.
+            val middle = if (b != null) 15 + d.lines(13) else d.lines(13, 13)
+            if (size.height.value >= 28 + monthHeaderHeight(d, wide) + middle + 10 + PART_PADDING + d.lines(11, 13)) {
                 Spacer(GlanceModifier.height(10.dp))
                 val each = (wide - 6) / 2 - 16
                 Row(GlanceModifier.fillMaxWidth()) {
@@ -400,7 +426,7 @@ class HeatmapWidget : GlanceAppWidget() {
         val weeks = ((java.time.temporal.ChronoUnit.DAYS.between(gridStart, d.month.endInclusive) / 7) + 1).toInt()
         val max = d.dayExpense.values.maxOrNull() ?: 0
         val cellWide = wide / 7 - 4
-        val cellHigh = (size.height.value - 28 - 52 - 8 - 18) / weeks - 4
+        val cellHigh = (size.height.value - 28 - monthHeaderHeight(d, wide) - 8 - d.lines(11) - 3) / weeks - 4
         Column(GlanceModifier.fillMaxSize()) {
             MonthHeader(context, d, wide)
             Spacer(GlanceModifier.height(8.dp))
@@ -433,7 +459,7 @@ class HeatmapWidget : GlanceAppWidget() {
             ) {
                 Text(day.dayOfMonth.toString(), maxLines = 1, style = TextStyle(color = c.text, fontSize = 12.sp, fontWeight = if (today) FontWeight.Bold else FontWeight.Medium))
                 // Only where the amount fits below the day.
-                if (spent > 0 && high >= 34 && wide >= 29) Text(d.compact(spent), maxLines = 1, style = TextStyle(color = c.text, fontSize = 9.sp))
+                if (spent > 0 && high >= d.lines(12, 9) + 5 && wide >= 3.2f * d.dp(9)) Text(d.compact(spent), maxLines = 1, style = TextStyle(color = c.text, fontSize = 9.sp))
             }
         }
         // Widgets have no borders: today is a cell inside a slightly bigger one.

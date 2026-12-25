@@ -1,7 +1,10 @@
 package com.androidwalesir.accuratemoneytracker.ui.feature.home
 
 import androidx.compose.foundation.BorderStroke
+import androidx.compose.runtime.SideEffect
+import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.semantics.clearAndSetSemantics
+import com.androidwalesir.accuratemoneytracker.ui.StartPicture
 import com.androidwalesir.accuratemoneytracker.ui.components.AddButton
 import com.androidwalesir.accuratemoneytracker.ui.theme.solidCard
 import com.androidwalesir.accuratemoneytracker.ui.theme.LocalDesign
@@ -164,7 +167,12 @@ fun HomeScreen(
     val shownWeek = thisWeek.plusWeeks((weekPager.currentPage - CENTER).toLong())
     val headerFrom = if (settings.weekMode) shownWeek else shownMonth.atDay(1)
     val headerTo = if (settings.weekMode) shownWeek.plusDays(6) else shownMonth.atEndOfMonth()
-    val header by remember(headerFrom, headerTo) { vm.totals(headerFrom, headerTo) }.collectAsState(RangeTotals())
+    val headerRead by remember(headerFrom, headerTo) { vm.totals(headerFrom, headerTo) }.collectAsState(vm.lastTotals(headerFrom, headerTo))
+    val header = headerRead ?: RangeTotals()
+    val budget by vm.budget.collectAsStateWithLifecycle()
+    // Nothing is shown before it's read: zeros would be wrong figures, and the calendar would jump when the budget comes.
+    val figuresRead = settings.known && headerRead != null && budget.known
+    if (figuresRead) SideEffect { StartPicture.figuresAreThere() } else StartPicture.waitForFigures()
     var totalsSheet by rememberSaveable { mutableStateOf<TotalKind?>(null) }
     var monthSheet by rememberSaveable { mutableStateOf(false) }
     fun goToMonth(m: YearMonth) {
@@ -255,7 +263,7 @@ fun HomeScreen(
         },
     ) { padding ->
         Column(
-            Modifier.padding(padding).fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 12.dp),
+            Modifier.padding(padding).fillMaxSize().alpha(if (figuresRead) 1f else 0f).verticalScroll(rememberScrollState()).padding(horizontal = 12.dp),
             horizontalAlignment = Alignment.CenterHorizontally,
         ) {
             Column(Modifier.widthIn(max = 720.dp).fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(12.dp)) {
@@ -294,16 +302,15 @@ fun HomeScreen(
                         }
                     }
                 }
-                val budget by vm.budget.collectAsStateWithLifecycle()
                 val showsToday = !today.isBefore(headerFrom) && !today.isAfter(headerTo)
-                settings.baseCurrency?.let { Box(Modifier.tourTarget(TourTarget.TOTALS)) { SummaryHeader(header, it, budget?.takeIf { showsToday }, onConvert = if (settings.converts) null else ({ vm.convertCurrencies() })) { kind -> totalsSheet = kind } } }
+                settings.baseCurrency?.let { Box(Modifier.tourTarget(TourTarget.TOTALS)) { SummaryHeader(header, it, budget.status?.takeIf { showsToday }, onConvert = if (settings.converts) null else ({ vm.convertCurrencies() })) { kind -> totalsSheet = kind } } }
                 CalendarModeRow(settings.weekMode, onCurrent, onSwitch = ::switchMode, onToday = ::goToToday)
                 WeekdayHeader(settings.firstDayOfWeek)
 
                 if (!settings.weekMode) {
                     HorizontalPager(monthPager, Modifier.tourTarget(TourTarget.CALENDAR), beyondViewportPageCount = 1, verticalAlignment = Alignment.Top) { page ->
                         val month = thisMonth.plusMonths((page - CENTER).toLong())
-                        val totals by remember(month) { vm.monthTotals(month) }.collectAsState(RangeTotals())
+                        val totals by remember(month) { vm.monthTotals(month) }.collectAsState(vm.lastTotals(month.atDay(1), month.atEndOfMonth()) ?: RangeTotals())
                         MonthGrid(
                             cells = remember(month, settings.firstDayOfWeek) { CalendarMath.monthCells(month, settings.firstDayOfWeek) },
                             totals = totals,
@@ -317,13 +324,14 @@ fun HomeScreen(
                 } else {
                     HorizontalPager(weekPager, verticalAlignment = Alignment.Top) { page ->
                         val start = thisWeek.plusWeeks((page - CENTER).toLong())
-                        val totals by remember(start) { vm.totals(start, start.plusDays(6)) }.collectAsState(RangeTotals())
+                        val totals by remember(start) { vm.totals(start, start.plusDays(6)) }.collectAsState(vm.lastTotals(start, start.plusDays(6)) ?: RangeTotals())
                         WeekRow(start, totals, settings.baseCurrency, today, selected) { d -> selectedEpoch = d.toEpochDay() }
                     }
+                    val dayRows by remember(selected) { vm.day(selected) }.collectAsState(null)
                     // Text needs a quiet ground below the week.
                     Surface(shape = RoundedCornerShape(28.dp), color = if (design != null) solidCard() else Color.Transparent) { DayContent(
                         date = selected,
-                        vm = vm,
+                        read = dayRows,
                         base = settings.baseCurrency,
                         onOpenTx = onOpenTx,
                         onDuplicateTx = onDuplicateTx,

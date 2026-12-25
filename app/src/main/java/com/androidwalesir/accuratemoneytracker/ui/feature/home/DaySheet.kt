@@ -72,6 +72,9 @@ fun DaySheet(
     onDeleteTx: (Long) -> Unit,
     onAdd: () -> Unit,
 ) {
+    // Opens once the day is read: entries arriving during the opening animation would make it jump.
+    val read by remember(date) { vm.day(date) }.collectAsState(null)
+    val rows = read ?: return
     val sheet = rememberModalBottomSheetState()
     // If the content resizes while the sheet is closing (a row was just deleted), Material cancels its closing
     // animation and never calls onDismissRequest, leaving an invisible window that swallows the next touch.
@@ -83,7 +86,7 @@ fun DaySheet(
         Box(Modifier.semantics { testTagsAsResourceId = true }) {
             Column(Modifier.navigationBarsPadding().verticalScroll(rememberScrollState())) {
                 DayContent(
-                    date, vm, base,
+                    date, rows, base,
                     onOpenTx = { onDismiss(); onOpenTx(it) },
                     onDuplicateTx = { onDismiss(); onDuplicateTx(it) },
                     onDeleteTx = onDeleteTx,
@@ -97,11 +100,11 @@ fun DaySheet(
     }
 }
 
-/** A day's transactions with totals; used in the day sheet and inline in week view. */
+/** A day's transactions with totals; used in the day sheet and inline in week view. [read] is null until they're there. */
 @Composable
 fun DayContent(
     date: LocalDate,
-    vm: CalendarViewModel,
+    read: List<TransactionRow>?,
     base: CurrencyCode?,
     onOpenTx: (Long) -> Unit,
     onDuplicateTx: (Long) -> Unit,
@@ -109,7 +112,7 @@ fun DayContent(
     onAdd: () -> Unit,
     inline: Boolean,
 ) {
-    val rows by remember(date) { vm.day(date) }.collectAsState(emptyList())
+    val rows = read.orEmpty()
     val f = LocalFormatting.current
     // Loan payments move money but aren't spending or income, matching the calendar totals.
     val counted = rows.filter { it.tx.lendBorrowId == null }
@@ -137,7 +140,7 @@ fun DayContent(
                 Text(stringResource(R.string.day_add))
             }
         }
-        if (rows.isEmpty()) {
+        if (read?.isEmpty() == true) {
             Text(
                 stringResource(R.string.day_empty),
                 style = MaterialTheme.typography.bodyMedium,

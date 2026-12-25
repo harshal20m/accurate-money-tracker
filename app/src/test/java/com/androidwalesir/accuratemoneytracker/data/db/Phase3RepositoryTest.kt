@@ -20,6 +20,8 @@ import com.androidwalesir.accuratemoneytracker.data.db.entity.RecurringRuleEntit
 import com.androidwalesir.accuratemoneytracker.data.db.entity.TransactionEntity
 import com.androidwalesir.accuratemoneytracker.data.db.entity.TransactionSource
 import com.androidwalesir.accuratemoneytracker.data.db.entity.TransactionType
+import com.androidwalesir.accuratemoneytracker.data.repo.AccountRepository
+import com.androidwalesir.accuratemoneytracker.data.repo.CategoryRepository
 import com.androidwalesir.accuratemoneytracker.data.repo.RecurringRepository
 import com.androidwalesir.accuratemoneytracker.data.repo.StatsFilter
 import com.androidwalesir.accuratemoneytracker.data.repo.StatsRepository
@@ -158,6 +160,41 @@ class Phase3RepositoryTest {
         // Re-saving a rule whose start is in the past schedules from today without back-filling.
         val again = repo.save(db.recurringDao().get(id)!!.copy(startDate = 20260131))
         assertEquals(20261231, db.recurringDao().get(again)!!.nextDueLocalDate)
+    }
+
+    @Test fun aPaymentNeverStopsSilently() = runTest {
+        val repo = RecurringRepository(db.recurringDao(), txRepo, clock)
+        val today = LocalDate.now(clock)
+        val id = db.recurringDao().insert(
+            RecurringRuleEntity(
+                kind = RecurringKind.RENT, type = TransactionType.EXPENSE, amountMinor = 25_000_00, currency = "INR", accountId = usd,
+                categoryId = coffee, frequency = Frequency.WEEKLY, startDate = DayKey.of(today.minusDays(8)),
+                mode = RecurringMode.AUTO_CREATE, nextDueLocalDate = DayKey.of(today.minusDays(8)),
+            )
+        )
+        // Its category, the one above and its account can't be deleted, though they have no entries.
+        val categories = CategoryRepository(db, db.categoryDao())
+        val accounts = AccountRepository(db.accountDao(), clock)
+        assertEquals(listOf(false, false, true), listOf(coffee, food, rent).map { categories.canDelete(it) })
+        assertEquals(listOf(true, false), listOf(bank, usd).map { accounts.canDelete(it) })
+
+        // One that lost its category in an earlier version asks for the entry, once for the time that passed.
+        db.recurringDao().update(db.recurringDao().get(id)!!.copy(categoryId = null))
+        val reminders = repo.processDue(CurrencyCode("INR"), ZoneOffset.UTC)
+        assertEquals(listOf(today.minusDays(1)), reminders.map { it.date })
+        assertEquals(emptyList<Any>(), txRepo.search(TransactionFilter()).first())
+        assertEquals(DayKey.of(today.plusDays(6)), db.recurringDao().get(id)!!.nextDueLocalDate)
+    }
+
+    @Test fun knownBrandsBringTheirCategory() = runTest {
+        assertNull("no such category here", txRepo.suggestCategory("Swiggy"))
+        val delivery = db.categoryDao().insert(CategoryEntity(name = "food_delivery", nameResKey = "food_delivery", parentId = food, icon = "", color = 0, type = CategoryType.EXPENSE))
+        assertEquals(delivery, txRepo.suggestCategory("Swiggy"))
+        txRepo.save(tx(100, 20261205, coffee, merchant = "Swiggy"))
+        assertEquals("what the user chose comes first", coffee, txRepo.suggestCategory("swiggy"))
+        assertEquals(delivery, txRepo.suggestCategory("Zomato"))
+        db.categoryDao().update(db.categoryDao().get(delivery)!!.copy(isArchived = true))
+        assertNull(txRepo.suggestCategory("Zomato"))
     }
 
     @Test fun learnsMerchantCategoriesFromEdits() = runTest {

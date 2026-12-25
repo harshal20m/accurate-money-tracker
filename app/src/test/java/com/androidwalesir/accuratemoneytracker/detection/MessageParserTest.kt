@@ -1,5 +1,6 @@
 package com.androidwalesir.accuratemoneytracker.detection
 
+import com.androidwalesir.accuratemoneytracker.core.locale.DefaultCategories
 import org.junit.Assert.assertNull
 import com.androidwalesir.accuratemoneytracker.core.money.CurrencyCode
 import com.androidwalesir.accuratemoneytracker.data.db.entity.TransactionType
@@ -87,6 +88,19 @@ class MessageParserTest {
             "rahul.sharma92@okaxis" to "Rahul Sharma", "Mr RAVI KUMAR" to "Ravi Kumar", "Pret A Manger" to "Pret A Manger", "UBEROI HOTELS" to "Uberoi Hotels",
             "paytmqr28100505@paytm" to null, "9876543210@ybl" to null, "BHARATPE.90012345@fbpe" to null,
         ).forEach { (raw, want) -> assertEquals(raw, want, MerchantNames.tidy(raw)) }
+    }
+
+    /** Every brand names a category the app really starts with. */
+    @Test fun brandsKnowTheirCategory() {
+        assertEquals("food_delivery", MerchantNames.categoryKey("PAYU*SWIGGY BANGALORE"))
+        assertEquals("groceries", MerchantNames.categoryKey("Swiggy Instamart"))
+        assertEquals("food_delivery", MerchantNames.categoryKey("Uber Eats"))
+        assertEquals("taxi", MerchantNames.categoryKey("UBER INDIA"))
+        assertNull("a wallet pays for anything", MerchantNames.categoryKey("Amazon Pay"))
+        assertNull(MerchantNames.categoryKey("Sharma Stores"))
+        val known = DefaultCategories.forRegion("IN").flatMap { listOf(it.key) + it.children.map { c -> c.key } }.toSet()
+        listOf("Swiggy", "Blinkit", "Amazon", "Amazon Prime", "Nykaa", "Uber", "IRCTC", "BookMyShow", "Jio", "Starbucks", "Domino's")
+            .forEach { assertTrue(it, MerchantNames.categoryKey(it) in known) }
     }
 
     @Test fun referenceNumbers() {

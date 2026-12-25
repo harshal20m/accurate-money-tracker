@@ -34,7 +34,9 @@ tapid(){ _tap resource-id "$1" "$2"; }   # by Compose test tag (they are listed 
 scroll_to(){ local i; for i in $(seq 1 12); do has "$1" && return 0; "$ADB" shell input swipe 540 1900 540 700 200; sleep 0.5; done; echo "not found: $1"; return 1; }
 # The on-screen keyboard autocorrects typed text; switched off, text arrives as written. Instrumented tests need it back on.
 keyboard(){ local k; for k in $("$ADB" shell ime list $([ "$1" = on ] && echo -a) -s | tr -d '\r'); do "$ADB" shell ime $([ "$1" = on ] && echo enable || echo disable) "$k" >/dev/null; done; }
-say(){ "$ADB" shell "input text '$(echo "$1" | sed 's/ /%s/g')'"; sleep 0.5; }
+front(){ "$ADB" shell dumpsys activity activities | grep -i -m1 resumedactivity | grep -q "$P/"; }
+# Types only into the app: after one "back" too many the words would land in the launcher's web search.
+say(){ front || { echo "not typed, the app isn't in front"; return 1; }; "$ADB" shell "input text '$(echo "$1" | sed 's/ /%s/g')'"; sleep 0.5; }
 ask_ai(){ tapid smart_input; say "$1"; tapid smart_understand; }   # on the Tell AI screen
 crashes(){ "$ADB" logcat -b crash -d | grep -E "FATAL|>>> $P" -A3 | head -8; }
 

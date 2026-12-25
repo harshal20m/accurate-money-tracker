@@ -91,6 +91,8 @@ data class AccountEditUiState(
     val suggestedCurrencies: List<CurrencyCode> = emptyList(),
     val linkable: List<AccountEntity> = emptyList(),
     val canDelete: Boolean = false,
+    /** What the entries add up to, without the opening balance; null without entries. */
+    val entriesMinor: Long? = null,
     val done: Boolean = false,
 )
 
@@ -119,6 +121,8 @@ class AccountEditViewModel @Inject constructor(
                 suggestedCurrencies = listOf(base, RegionDefaults.currencyFor(p.region)),
                 linkable = repo.observeActive().first(),
                 canDelete = existing != null && repo.canDelete(id),
+                entriesMinor = repo.observeWithBalances(includeArchived = true).first()
+                    .firstOrNull { it.account.id == id && it.transactionCount > 0 }?.let { it.balanceMinor - it.account.openingBalanceMinor },
             )
         }
     }

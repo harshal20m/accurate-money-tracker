@@ -3,6 +3,7 @@ package com.androidwalesir.accuratemoneytracker.data.repo
 import com.androidwalesir.accuratemoneytracker.data.db.dao.AccountMonth
 import com.androidwalesir.accuratemoneytracker.data.db.dao.FoundTotals
 import com.androidwalesir.accuratemoneytracker.data.db.dao.MonthTotal
+import com.androidwalesir.accuratemoneytracker.detection.MerchantNames
 import kotlinx.coroutines.flow.first
 import java.time.LocalDate
 import com.androidwalesir.accuratemoneytracker.core.money.CurrencyCode
@@ -144,9 +145,12 @@ class TransactionRepository @Inject constructor(
         merchantRules.upsert(MerchantRuleEntity(key, category, hits, clock.millis()))
     }
 
-    /** The category last used with this merchant, if any. */
-    suspend fun suggestCategory(merchant: String): Long? =
-        merchant.takeIf { it.isNotBlank() }?.let { merchantRules.get(InsightsCalculator.merchantKey(it))?.categoryId }
+    /** The category last used with this merchant, else where a well-known brand belongs ("Swiggy": food delivery). Check its type: it may not fit. */
+    suspend fun suggestCategory(merchant: String): Long? {
+        if (merchant.isBlank()) return null
+        merchantRules.get(InsightsCalculator.merchantKey(merchant))?.let { return it.categoryId }
+        return MerchantNames.categoryKey(merchant)?.let { db.categoryDao().idByKey(it) }
+    }
 
     /** Another entry of the same kind and amount on the same day, or null. */
     suspend fun sameDayTwin(tx: TransactionEntity, exceptId: Long = tx.id): TransactionRow? =

@@ -1,5 +1,6 @@
 package com.androidwalesir.accuratemoneytracker.ui.feature.categories
 
+import androidx.compose.material3.MaterialTheme
 import com.androidwalesir.accuratemoneytracker.ui.components.AskDismiss
 import com.androidwalesir.accuratemoneytracker.ui.components.AskConfirm
 import com.androidwalesir.accuratemoneytracker.ui.components.AskDialog
@@ -95,7 +96,8 @@ fun CategoryEditScreen(onBack: () -> Unit, vm: CategoryEditViewModel = hiltViewM
                 singleLine = true,
                 modifier = Modifier.fillMaxWidth(),
             )
-            val typeLocked = s.parentId != null
+            val inUse = s.id != 0L && !s.canDelete // its entries would be left with a category of the other kind
+            val typeLocked = s.parentId != null || inUse
             SingleChoiceSegmentedButtonRow(Modifier.fillMaxWidth()) {
                 CategoryType.entries.forEachIndexed { i, t ->
                     SegmentedButton(
@@ -106,6 +108,10 @@ fun CategoryEditScreen(onBack: () -> Unit, vm: CategoryEditViewModel = hiltViewM
                     ) { Text(stringResource(if (t == CategoryType.EXPENSE) R.string.type_expense else R.string.type_income)) }
                 }
             }
+            if (inUse) Text(
+                stringResource(R.string.category_type_locked), Modifier.padding(horizontal = 16.dp),
+                style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
             ValueRow(
                 stringResource(R.string.field_parent_category),
                 s.parentId?.let { names[it] } ?: stringResource(R.string.value_none_top_level),

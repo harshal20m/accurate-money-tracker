@@ -161,6 +161,16 @@ interface LendDao {
     )
     suspend fun due(day: Int): List<LoanRow>
 
+    /** The entry that recorded the loan itself: the money that left (LENT) or came in (BORROWED). */
+    @Query(
+        """
+        SELECT t.id FROM transactions t JOIN lend_borrow lb ON lb.id = t.lendBorrowId
+        WHERE lb.id = :loanId AND t.isDeleted = 0 AND t.type = CASE lb.direction WHEN 'LENT' THEN 'EXPENSE' ELSE 'INCOME' END
+        ORDER BY t.id LIMIT 1
+        """
+    )
+    suspend fun openingEntry(loanId: Long): Long?
+
     /** The people a split entry is shared with. */
     @Query("SELECT pe.name FROM lend_borrow lb JOIN people pe ON pe.id = lb.personId WHERE lb.splitTxId = :txId ORDER BY lb.id")
     suspend fun splitWith(txId: Long): List<String>

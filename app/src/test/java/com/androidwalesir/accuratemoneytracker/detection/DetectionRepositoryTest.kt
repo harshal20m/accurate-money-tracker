@@ -53,8 +53,10 @@ class DetectionRepositoryTest {
 
     private class FakeNotifier : DetectionNotifier {
         val posted = mutableListOf<Pair<DetectedTransactionEntity, Boolean>>()
+        val updated = mutableListOf<Pair<DetectedTransactionEntity, Boolean>>()
         val dismissed = mutableListOf<Long>()
         override suspend fun detected(d: DetectedTransactionEntity, quickAdd: Boolean) { posted += d to quickAdd }
+        override suspend fun updated(d: DetectedTransactionEntity, quickAdd: Boolean) { updated += d to quickAdd }
         override fun dismiss(id: Long) { dismissed += id }
     }
 
@@ -124,6 +126,13 @@ class DetectionRepositoryTest {
         // SMS needs its own switch.
         assertNull(repo.ingest(swiggy, "VM-HDFCBK", TransactionSource.SMS, t))
         assertTrue(notifier.posted.isEmpty())
+    }
+
+    @Test fun aKnownBrandCanBeAddedWithOneTap() = runBlocking {
+        val delivery = db.categoryDao().insert(CategoryEntity(name = "food_delivery", nameResKey = "food_delivery", icon = "", color = 0, type = CategoryType.EXPENSE))
+        val id = repo.ingest(swiggy, "VM-HDFCBK", TransactionSource.NOTIFICATION, t)!!
+        assertEquals(delivery, repo.get(id)!!.categoryId)
+        assertTrue("quick add offered", notifier.posted.single().second)
     }
 
     @Test fun pendingItemMatchesAccountAndLearnedCategory() = runBlocking {
@@ -296,6 +305,8 @@ class DetectionRepositoryTest {
         assertEquals(bank, d.accountId)
         assertEquals("1234", d.last4)
         assertEquals(mapOf(id to 1), repo.observeMergedCounts().first())
+        assertEquals("one payment, one notification", 1, notifier.posted.size)
+        assertEquals("which now names the account", bank, notifier.updated.single().first.accountId)
         // Wrong guess? The user can take them apart again.
         repo.separate(id)
         assertEquals(2, repo.observeOpenCount().first())

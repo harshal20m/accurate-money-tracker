@@ -5,6 +5,7 @@ import android.content.Context
 import android.database.Cursor
 import android.database.sqlite.SQLiteDatabase
 import android.net.Uri
+import android.provider.DocumentsContract
 import android.util.Base64
 import androidx.datastore.core.DataStore
 import androidx.datastore.preferences.core.MutablePreferences
@@ -46,7 +47,11 @@ import java.time.Clock
 import javax.inject.Inject
 import javax.inject.Singleton
 
-enum class BackupError { WRONG_PASSWORD, NOT_A_BACKUP, NEWER_VERSION, CORRUPT, IO }
+enum class BackupError {
+    WRONG_PASSWORD, NOT_A_BACKUP, NEWER_VERSION, CORRUPT, IO,
+    /** Android closed the app while the file was being chosen, and the password went with it. */
+    INTERRUPTED,
+}
 
 class BackupException(val error: BackupError, cause: Throwable? = null) : Exception(error.name, cause)
 
@@ -79,6 +84,16 @@ class BackupManager @Inject constructor(
         }
         prefs.setLastBackup(clock.millis())
         prefs.markSetupDone(SetupItem.BACKUP)
+    }
+
+    /** After a backup that failed: removes the file the picker had made for it, if it's still empty. In a list it would look like a backup. */
+    suspend fun removeIfEmpty(uri: Uri) {
+        withContext(Dispatchers.IO) {
+            runCatching {
+                val size = context.contentResolver.openFileDescriptor(uri, "r")?.use { it.statSize }
+                if (size == 0L) DocumentsContract.deleteDocument(context.contentResolver, uri)
+            }
+        }
     }
 
     /** The encrypted archive in memory (for Google Drive). */

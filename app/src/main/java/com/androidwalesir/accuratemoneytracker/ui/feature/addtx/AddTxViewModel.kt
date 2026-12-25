@@ -1,5 +1,6 @@
 package com.androidwalesir.accuratemoneytracker.ui.feature.addtx
 
+import com.androidwalesir.accuratemoneytracker.data.repo.LoanLink
 import com.androidwalesir.accuratemoneytracker.domain.SplitMath
 import com.androidwalesir.accuratemoneytracker.domain.Split
 import androidx.lifecycle.SavedStateHandle
@@ -33,6 +34,7 @@ import com.androidwalesir.accuratemoneytracker.domain.BuildResult
 import com.androidwalesir.accuratemoneytracker.domain.QuickEntryParser
 import com.androidwalesir.accuratemoneytracker.domain.TransactionBuilder
 import com.androidwalesir.accuratemoneytracker.domain.TransactionInput
+import com.androidwalesir.accuratemoneytracker.ui.inAppLanguage
 import com.androidwalesir.accuratemoneytracker.ui.moneyFormatter
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.ExperimentalCoroutinesApi
@@ -134,6 +136,8 @@ data class AddTxForm(
     val splitError: Boolean = false,
     /** Editing: the entry is the user's share of a bill split with them. */
     val splitWith: List<String> = emptyList(),
+    /** Editing: the entry belongs to a loan, so its type and its currency stay what they are. */
+    val loan: LoanLink? = null,
 )
 
 /** Data the sheet needs besides the form. */
@@ -313,6 +317,7 @@ class AddTxViewModel @Inject constructor(
                     projectId = if (editing) src.projectId else src.projectId ?: autoProject,
                     original = if (editing) src else null,
                     splitWith = if (editing) lending.splitWith(src.id) else emptyList(),
+                    loan = if (editing) lending.linkOf(src) else null,
                 )
             } else {
                 val draft = saved.get<String>(DRAFT)?.let(AddDraft::fromJson)
@@ -339,7 +344,7 @@ class AddTxViewModel @Inject constructor(
     fun update(f: (AddTxForm) -> AddTxForm) = _form.update { f(it).copy(error = null, splitError = false) }
 
     fun setType(t: TransactionType) {
-        if (t == _form.value.type) return
+        if (t == _form.value.type || _form.value.loan != null) return
         update {
             it.copy(type = t, split = if (t == TransactionType.EXPENSE) it.split else null, categoryId = null, categoryPreset = false, toAccountId = if (t == TransactionType.TRANSFER) it.toAccountId else null)
         }
@@ -499,7 +504,7 @@ class AddTxViewModel @Inject constructor(
                     prefs.setLastUsedAccount(f.accountId)
                     if (f.plainNew) prefs.setLastType(f.type)
                     if (f.plainNew && f.type != TransactionType.TRANSFER) prefs.setLastChoices(f.type == TransactionType.INCOME, f.categoryId, f.paymentMode)
-                    entity.lendBorrowId?.let { lending.syncStatus(it) }
+                    o?.let { lending.corrected(it, entity) }
                     scheduler.checkBudgetsSoon()
                     announce(entity.copy(id = savedId), isNew = o == null, f.detectionId, split?.people?.joinToString(", ") { it.name }?.let { "👥 $it" })
                 }
@@ -540,13 +545,15 @@ class AddTxViewModel @Inject constructor(
     /** Soft-deletes and offers Undo. */
     fun deleteById(id: Long) {
         viewModelScope.launch {
+            val opensLoan = txRepo.get(id)?.let { lending.linkOf(it) }?.opens == true
             txRepo.delete(id)
             val tx = txRepo.get(id) ?: return@launch
             tx.lendBorrowId?.let { lending.syncStatus(it) }
             scheduler.checkBudgetsSoon()
             toasts.show(
                 ToastKind.DELETED, R.string.tx_deleted, Money(tx.amountMinor, CurrencyCode(tx.currency)), tx.type,
-                tx.categoryId?.let { categoryRepo.get(it) }, onUndo = { restore(id) },
+                tx.categoryId?.let { categoryRepo.get(it) },
+                detail = if (opensLoan) context.inAppLanguage().getString(R.string.loan_stays) else null, onUndo = { restore(id) },
             )
         }
     }

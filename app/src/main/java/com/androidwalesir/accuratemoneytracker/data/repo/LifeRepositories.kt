@@ -90,6 +90,9 @@ class ProjectRepository @Inject constructor(
     suspend fun assign(ids: List<Long>, projectId: Long?) { if (ids.isNotEmpty()) tx.setProject(ids, projectId, clock.millis()) }
 }
 
+/** An entry that belongs to a loan with [person]: it [opens] the loan, or pays something back. */
+data class LoanLink(val person: String, val opens: Boolean)
+
 @Singleton
 class LendRepository @Inject constructor(
     private val db: AppDatabase,
@@ -177,6 +180,24 @@ class LendRepository @Inject constructor(
         )
         val built = TransactionBuilder.build(input, base, zone, ZonedDateTime.now(clock.withZone(zone)))
         return if (built is BuildResult.Ok) transactions.save(built.entity) else null
+    }
+
+    /** What an entry has to do with a loan; null for all others. */
+    suspend fun linkOf(entry: TransactionEntity): LoanLink? {
+        val row = entry.lendBorrowId?.let { dao.loanRow(it) } ?: return null
+        return LoanLink(row.personName, opens = dao.openingEntry(row.loan.id) == entry.id)
+    }
+
+    /** An entry of a loan was corrected. If it's the one that recorded the loan, the loan follows, so both keep saying the same. */
+    suspend fun corrected(before: TransactionEntity, after: TransactionEntity) {
+        val id = after.lendBorrowId ?: return
+        db.withTransaction {
+            val loan = dao.loan(id) ?: return@withTransaction
+            if (dao.openingEntry(id) == after.id) dao.updateLoan(
+                loan.copy(amountMinor = after.amountMinor, localDate = after.localDate, note = if (loan.note == before.note) after.note else loan.note)
+            )
+            syncStatus(id)
+        }
     }
 
     /** Stores OPEN / PARTIAL / SETTLED from the linked payments (the displayed state is always computed live). */

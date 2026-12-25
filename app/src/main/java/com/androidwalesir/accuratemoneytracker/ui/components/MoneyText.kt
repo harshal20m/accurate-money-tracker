@@ -71,10 +71,11 @@ fun MoneyStatTile(
             while (!fits(text, shown) && shown.fontSize.value > 11f) shown = shown.copy(fontSize = shown.fontSize * 0.9f)
             androidx.compose.foundation.layout.Column {
                 androidx.compose.foundation.layout.Row(verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
+                    val arrow = if (onClick != null) with(androidx.compose.ui.platform.LocalDensity.current) { 16.dp.toPx() } else 0f
                     Text(
                         "$icon $label", maxLines = 1, modifier = Modifier.weight(1f, fill = false),
                         overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis,
-                        style = theme.typography.labelMedium, color = theme.colorScheme.onSurfaceVariant,
+                        style = measurer.fitting(listOf("$icon $label"), theme.typography.labelMedium, max - arrow), color = theme.colorScheme.onSurfaceVariant,
                     )
                     if (onClick != null) androidx.compose.material3.Icon(
                         androidx.compose.material.icons.Icons.AutoMirrored.Filled.KeyboardArrowRight, null,

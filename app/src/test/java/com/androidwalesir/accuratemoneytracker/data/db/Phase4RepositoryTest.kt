@@ -392,6 +392,28 @@ class Phase4RepositoryTest {
         assertTrue(lending.observePeople().first().isEmpty())
     }
 
+    @Test fun correctingTheEntryCorrectsTheLoan() = runBlocking {
+        val id = lending.createLoan("Ravi", LendDirection.LENT, Money(100_000, inr), LocalDate.of(2026, 12, 10), null, "rent share", bank)
+        lending.settle(id, Money(40_000, inr), bank, LocalDate.of(2026, 12, 16))
+        val (opening, back) = lending.observePayments(id).first().map { it.tx }
+        assertEquals("Ravi" to true, lending.linkOf(opening)!!.let { it.person to it.opens })
+        assertFalse(lending.linkOf(back)!!.opens)
+        assertNull(lending.linkOf(tx(5_000, 20261218)))
+
+        // A payment back only changes what is still open.
+        val less = back.copy(amountMinor = 10_000, baseAmountMinor = 10_000)
+        txRepo.save(less, emptyList()); lending.corrected(back, less)
+        assertEquals(mapOf("Ravi" to 90_000L), owed())
+        assertEquals(LendStatus.PARTIAL, db.lendDao().loan(id)!!.status)
+
+        // It was 100, a day earlier, not 1,000: the loan says so too, and is paid back.
+        val fixed = opening.copy(amountMinor = 10_000, baseAmountMinor = 10_000, localDate = 20261209, note = "rent")
+        txRepo.save(fixed, emptyList()); lending.corrected(opening, fixed)
+        val loan = db.lendDao().loan(id)!!
+        assertEquals(listOf(10_000L, 20261209, "rent", LendStatus.SETTLED), listOf(loan.amountMinor, loan.localDate, loan.note, loan.status))
+        assertEquals(0, balance())
+    }
+
     @Test fun projectsGroupWithoutDuplicating() = runBlocking {
         val trip = projects.save(
             ProjectEntity(name = "Goa", type = ProjectType.TRIP, icon = "🧳", color = 0, startDate = 20261210, endDate = 20261220,

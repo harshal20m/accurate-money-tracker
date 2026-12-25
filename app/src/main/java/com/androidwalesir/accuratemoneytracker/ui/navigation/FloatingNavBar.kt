@@ -1,5 +1,6 @@
 package com.androidwalesir.accuratemoneytracker.ui.navigation
 
+import com.androidwalesir.accuratemoneytracker.ui.components.rememberFittingStyle
 import com.androidwalesir.accuratemoneytracker.ui.theme.LocalDesign
 import com.androidwalesir.accuratemoneytracker.R
 import androidx.compose.ui.res.stringResource
@@ -69,6 +70,7 @@ fun FloatingNavBar(items: List<NavPillItem>, selected: Int, modifier: Modifier =
     ) {
         BoxWithConstraints(Modifier.padding(6.dp)) {
             val slot = maxWidth / items.size
+            val labels = rememberFittingStyle(items.map { it.label }, MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.SemiBold), slot - 6.dp)
             val x by animateDpAsState(slot * selected.coerceAtLeast(0), spring(0.65f, Spring.StiffnessMediumLow), label = "navHighlight")
             if (selected >= 0) Box(
                 Modifier.offset(x = x).width(slot).fillMaxHeight().background(design?.navOn ?: MaterialTheme.colorScheme.secondaryContainer, CircleShape),
@@ -91,7 +93,7 @@ fun FloatingNavBar(items: List<NavPillItem>, selected: Int, modifier: Modifier =
                             else Icon(item.icon, null, tint = color)
                         }
                         Text(
-                            item.label, color = color, style = MaterialTheme.typography.labelSmall, maxLines = 1, overflow = TextOverflow.Ellipsis,
+                            item.label, color = color, style = labels, maxLines = 1, overflow = TextOverflow.Ellipsis,
                             fontWeight = if (on) FontWeight.SemiBold else FontWeight.Medium,
                         )
                     }
