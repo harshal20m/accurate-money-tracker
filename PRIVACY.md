@@ -23,7 +23,7 @@ Only for features you use or turn on, and the check for new versions, which you 
 | Feature | Goes to | What is sent |
 |---|---|---|
 | Downloading the AI model | Hugging Face | A normal download request, nothing about you. Afterwards the model works offline |
-| Check for a new version (GitHub edition only, once a day; switch it off in Settings → About) | GitHub | A normal request for the public release page, nothing about you |
+| Check for a new version (GitHub edition only, once a day; switch it off in Settings → Help & about → About) | GitHub | A normal request for the public release page, nothing about you |
 | Exchange rates (off by default) | [Frankfurter](https://frankfurter.dev), which passes on the European Central Bank's rates; the bank itself if that fails | A normal download request. For older entries in another currency also the span of days, never the currency or an amount |
 | Your own AI key (off by default) | The service you choose: OpenRouter, Google, OpenAI, Anthropic or your own server | What that job needs: the text you write, category and account names, descriptions and a few sample rows when importing a statement, or monthly totals for a summary. In Tell AI your figures go along only with a second switch, also off by default |
 | The microphone in Tell AI (only when you tap it) | Your phone's own speech typing; on many phones that is Google's speech service, unless its offline language pack is installed | Your voice, to turn it into words. The app itself gets only the words |

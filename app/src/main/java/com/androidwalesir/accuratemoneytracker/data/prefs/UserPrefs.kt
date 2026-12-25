@@ -1,5 +1,6 @@
 package com.androidwalesir.accuratemoneytracker.data.prefs
 
+import com.androidwalesir.accuratemoneytracker.domain.SettingsTips
 import kotlinx.coroutines.flow.distinctUntilChanged
 import com.androidwalesir.accuratemoneytracker.update.Release
 import com.androidwalesir.accuratemoneytracker.data.db.entity.TransactionType
@@ -108,6 +109,8 @@ data class UserPrefs(
     val showSettled: Boolean = false,
     /** Ask about open loans every so many days; 0 = only on their due date. */
     val loanDays: Int = LOAN_DAYS,
+    /** Suggestions in Settings the user said "Not now" to, "TIP:epochMillis". */
+    val tipsHidden: Set<String> = emptySet(),
     /** Phase 7 (play): scheduled backup to Google Drive's app data folder. */
     val cloud: CloudBackupPrefs = CloudBackupPrefs(),
 )
@@ -189,6 +192,7 @@ class UserPrefsRepository @Inject constructor(private val store: DataStore<Prefe
             tourDone = p[TOUR_DONE] ?: false,
             categorySwipeSeen = p[CATEGORY_SWIPE_SEEN] ?: false,
             monthSwipeSeen = p[MONTH_SWIPE_SEEN] ?: false,
+            tipsHidden = p[TIPS_HIDDEN] ?: emptySet(),
             fxOnlineEnabled = p[FX_ONLINE] ?: false,
             reportSummaryEnabled = p[REPORT_SUMMARY] ?: false,
             appLock = p[APP_LOCK] ?: false,
@@ -301,6 +305,7 @@ class UserPrefsRepository @Inject constructor(private val store: DataStore<Prefe
         if (r == null) { it.remove(UPDATE_VERSION); return@edit }
         it[UPDATE_VERSION] = r.version; it[UPDATE_URL] = r.url; it[UPDATE_NOTES] = r.notes.joinToString("\n")
     }
+    suspend fun hideTip(tip: SettingsTips.Tip) = store.edit { it[TIPS_HIDDEN] = SettingsTips.hide(tip, it[TIPS_HIDDEN] ?: emptySet(), System.currentTimeMillis()) }
     suspend fun setMonthSwipeSeen() = store.edit { it[MONTH_SWIPE_SEEN] = true }
     suspend fun setCategorySwipeSeen() = store.edit { it[CATEGORY_SWIPE_SEEN] = true }
 
@@ -360,7 +365,7 @@ class UserPrefsRepository @Inject constructor(private val store: DataStore<Prefe
          * Restoring must not silently turn app lock on or off, or re-send old alerts.
          */
         val NOT_BACKED_UP = setOf(
-            "app_lock", "secure_screen", "last_backup_at",
+            "app_lock", "secure_screen", "last_backup_at", "settings_tips_hidden",
             "updates", "update_version", "update_url", "update_notes", "update_notified", "update_checked",
             "budget_alerts_sent", "summaries_sent", "loan_reminders_sent", "notices_cleared", "bills_reminded",
             // Detection depends on permissions granted on this device.
@@ -415,6 +420,7 @@ class UserPrefsRepository @Inject constructor(private val store: DataStore<Prefe
         private val UPDATE_NOTIFIED = stringPreferencesKey("update_notified")
         private val UPDATE_CHECKED = longPreferencesKey("update_checked")
         private val TOUR_DONE = booleanPreferencesKey("tour_done")
+        private val TIPS_HIDDEN = stringSetPreferencesKey("settings_tips_hidden")
         private val MONTH_SWIPE_SEEN = booleanPreferencesKey("month_swipe_seen")
         private val CATEGORY_SWIPE_SEEN = booleanPreferencesKey("category_swipe_seen")
         private val REMINDER = booleanPreferencesKey("daily_reminder")

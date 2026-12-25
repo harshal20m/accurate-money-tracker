@@ -136,7 +136,7 @@
     <string name="settings_section_region">भाषा आणि प्रदेश</string>
     <string name="settings_section_periods">महिने आणि आठवडे</string>
     <string name="settings_section_appearance">स्वरूप</string>
-    <string name="settings_section_data">डेटा</string>
+    <string name="settings_section_data">तुमचा डेटा</string>
     <string name="settings_language">भाषा</string>
     <string name="settings_region">प्रदेश</string>
     <string name="settings_base_currency">मुख्य चलन</string>
@@ -374,7 +374,6 @@
     <string name="field_category">कॅटेगरी</string>
     <string name="cal_convert">अधिकृत दरांनी रूपांतर करा</string>
     <string name="tx_rate_auto">रिकामे ठेवा: त्या दिवसाचा अधिकृत दर वापरला जाईल (आत्ता %1$s)</string>
-    <string name="settings_section_rates">विनिमय दर</string>
     <string name="settings_fx_online">ऑनलाइन संदर्भ दर</string>
     <string name="settings_fx_online_hint">इतर चलनातील नोंदी त्या दिवसाच्या अधिकृत दराने रूपांतरित करते, म्हणजे त्या कॅलेंडर, बजेट आणि रिपोर्टमध्ये मोजल्या जातात, आणि खात्यांमध्ये तुमचे सर्व पैसे एकाच चलनात दाखवते. तुमचा कोणताही डेटा पाठवला जात नाही.</string>
     <string name="settings_fx_updated">ताजे दर (पुन्हा आणण्यासाठी टॅप करा)</string>
@@ -640,7 +639,7 @@
         <item quantity="one">आज %d सवयीकडे लक्ष द्या</item>
         <item quantity="other">आज %d सवयींकडे लक्ष द्या</item>
     </plurals>
-    <string name="settings_section_security">गोपनीयता आणि सुरक्षा</string>
+    <string name="settings_section_security">गोपनीयता</string>
     <string name="settings_app_lock">ॲप लॉक</string>
     <string name="settings_app_lock_hint">ॲप उघडताना फिंगरप्रिंट, चेहरा किंवा स्क्रीन लॉकने उघडा</string>
     <string name="settings_hide_amounts">रक्कम लपवा</string>
@@ -1252,7 +1251,7 @@
     <string name="channel_detected_desc">बँक मेसेजमध्ये सापडलेली पेमेंट, जोडण्यासाठी किंवा सोडण्यासाठी</string>
     <string name="detect_listener_label">Accurate Money Tracker: व्यवहारांची ओळख</string>
     <string name="checklist_detection">बँक मेसेजमधून व्यवहार ओळखा</string>
-    <string name="settings_section_detection">आपोआप ओळख</string>
+    <string name="settings_section_detection">AI आणि बँक मेसेज</string>
     <string name="detect_settings_title">व्यवहारांची ओळख</string>
     <string name="detect_state_on">चालू</string>
     <string name="detect_state_off">बंद</string>
@@ -1477,4 +1476,74 @@
     <string name="toast_goal_added">बाजूला ठेवले</string>
     <string name="toast_goal_taken">काढले</string>
     <string name="toast_goal_reached">उद्दिष्ट पूर्ण! 🎉</string>
+
+    <!-- Settings: topics, search and suggestions. set_find_ holds words people search for; they are never shown. -->
+    <string name="set_search">सेटिंग शोधा</string>
+    <string name="set_money">पैसे आणि कॅलेंडर</string>
+    <string name="set_help">मदत आणि माहिती</string>
+    <string name="set_currency">चलन</string>
+    <string name="set_month_day">महिना तारीख %1$d पासून</string>
+    <string name="set_daily_on">रोज %1$s</string>
+    <string name="set_daily_off">रोजची आठवण बंद</string>
+    <string name="set_loans">उधार %1$s</string>
+    <string name="set_lock_on">ॲप लॉक चालू</string>
+    <string name="set_lock_off">ॲप लॉक बंद</string>
+    <string name="set_amounts_shown">रक्कम दिसते</string>
+    <string name="set_amounts_hidden">रक्कम लपलेली</string>
+    <string name="set_ai_on">AI चालू</string>
+    <string name="set_ai_off">AI बंद</string>
+    <string name="set_detect_on">ओळख चालू</string>
+    <string name="set_detect_off">ओळख बंद</string>
+    <string name="set_drive_on">Google Drive चालू</string>
+    <string name="set_drive_off">Google Drive बंद</string>
+    <string name="set_more">याबद्दल अधिक</string>
+    <string name="set_fx_short">इतर चलनातील नोंदी रूपांतरित करते</string>
+    <string name="set_fx_note">तुमचा कोणताही डेटा पाठवला जात नाही.</string>
+    <string name="set_backup_note">तुमच्या पासवर्डने एन्क्रिप्ट होऊन तुम्ही निवडाल तिथे सेव्ह होतो.</string>
+    <string name="set_drive_note">अपलोडआधी याच फोनवर एन्क्रिप्ट होतो. सर्वात नवे 5 ठेवले जातात.</string>
+    <string name="set_none">“%1$s” साठी काहीही सापडले नाही. दुसरा शब्द वापरून पाहा.</string>
+    <string name="set_everyday">रोजचे शब्दही चालतात</string>
+    <string name="set_often">नेहमी शोधले जाणारे</string>
+    <string name="set_finds">यातून मिळेल: %1$s</string>
+    <string name="set_try_lock">फिंगरप्रिंट</string>
+    <string name="set_try_month">पगार</string>
+    <string name="set_try_look">वॉलपेपर</string>
+    <string name="set_tip_later">आत्ता नको</string>
+    <string name="set_tip_background">फोन बॅकग्राउंडमध्ये ॲप थांबवतो</string>
+    <string name="set_tip_backup_never">तुमचा अजून बॅकअप नाही</string>
+    <string name="set_tip_backup_never_hint">फोन हरवला तर तुमच्या नोंदीही जातील</string>
+    <string name="set_tip_backup_hint">नवा बॅकअप काही सेकंदांत होतो</string>
+    <string name="set_tip_backup_go">बॅकअप घ्या</string>
+    <string name="set_tip_lock">ॲप लॉक बंद आहे</string>
+    <string name="set_tip_lock_hint">यामुळे ॲप फक्त तुम्हीच उघडू शकता</string>
+    <string name="set_tip_lock_go">चालू करा</string>
+    <string name="set_find_design">वॉलपेपर पार्श्वभूमी रंग डार्क लाइट चित्र फोटो स्टाइल आयकॉन थीम</string>
+    <string name="set_find_theme">डार्क लाइट रात्र काळा पांढरा मोड</string>
+    <string name="set_find_colour">रंग वॉलपेपर</string>
+    <string name="set_find_animations">गती हळू जलद इफेक्ट</string>
+    <string name="set_find_currency">पैसे रुपया रुपये डॉलर करन्सी</string>
+    <string name="set_find_fx">विनिमय दर रेट रूपांतर परदेशी डॉलर प्रवास इंटरनेट</string>
+    <string name="set_find_month">पगार वेतन तारीख दिवस बजेट सुरुवात</string>
+    <string name="set_find_week">सोमवार रविवार शनिवार सुरू कॅलेंडर</string>
+    <string name="set_find_language">हिंदी मराठी इंग्रजी भाषांतर</string>
+    <string name="set_find_region">देश भारत तारीख संख्या लाख कोटी</string>
+    <string name="set_find_daily">नोटिफिकेशन अलार्म वेळ संध्याकाळ सूचना</string>
+    <string name="set_find_loans">कर्ज देणे घेणे मित्र नोटिफिकेशन</string>
+    <string name="set_find_background">बॅटरी ऑटोस्टार्ट विजेट अडकले उशीर</string>
+    <string name="set_find_lock">फिंगरप्रिंट पासवर्ड पिन चेहरा कुलूप सुरक्षा</string>
+    <string name="set_find_hide">गुप्त शिल्लक खाजगी</string>
+    <string name="set_find_screenshots">स्क्रीन रेकॉर्डिंग फोटो खाजगी</string>
+    <string name="set_find_ai">चॅट मॉडेल डाउनलोड ऑफलाइन संभाषण इतिहास</string>
+    <string name="set_find_detection">बँक एसएमएस मेसेज नोटिफिकेशन यूपीआय आपोआप पेमेंट</string>
+    <string name="set_find_backup">सेव्ह एक्सपोर्ट कॉपी फाइल नवा फोन</string>
+    <string name="set_find_restore">इंपोर्ट परत जुना फोन</string>
+    <string name="set_find_drive">क्लाउड गुगल ऑनलाइन आपोआप सिंक</string>
+    <string name="set_find_categories">खाणे गट लेबल टॅग आयकॉन इमोजी</string>
+    <string name="set_find_projects">सहल लग्न सुट्टी गट</string>
+    <string name="set_find_clear">हटवा पुसा डिलीट रीसेट</string>
+    <string name="set_find_tour">मदत गाइड शिका</string>
+    <string name="set_find_rerun">सुरुवात पहिल्यांदा पुन्हा</string>
+    <string name="set_find_about">आवृत्ती अपडेट गोपनीयता परवाना माहिती</string>
+    <plurals name="set_found"><item quantity="one">%d सापडले</item><item quantity="other">%d सापडले</item></plurals>
+    <plurals name="set_tip_backup_old"><item quantity="one">तुमचा मागील बॅकअप %d आठवडा जुना आहे</item><item quantity="other">तुमचा मागील बॅकअप %d आठवडे जुना आहे</item></plurals>
 </resources>

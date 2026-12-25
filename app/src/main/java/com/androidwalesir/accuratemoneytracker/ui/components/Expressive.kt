@@ -1,9 +1,19 @@
 package com.androidwalesir.accuratemoneytracker.ui.components
 
+import androidx.compose.animation.animateContentSize
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material3.ExtendedFloatingActionButton
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
+import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.graphics.lerp
 import androidx.compose.foundation.BorderStroke
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.AnnotatedString
+import androidx.compose.ui.text.SpanStyle
+import androidx.compose.ui.text.buildAnnotatedString
+import com.androidwalesir.accuratemoneytracker.R
 import com.androidwalesir.accuratemoneytracker.ui.theme.solidSurface
 import com.androidwalesir.accuratemoneytracker.ui.theme.LocalDesign
 import androidx.compose.foundation.layout.offset
@@ -170,6 +180,30 @@ fun RowIcon(emoji: String, tone: Tone = Tone.SECONDARY, size: Int = 40) {
 @Composable
 fun rowColors() = ListItemDefaults.colors(containerColor = Color.Transparent)
 
+/** Around rows in search results: the [words] searched for are marked, and [above] says where the row belongs. */
+class RowSearch(val words: List<String>, val above: String)
+val LocalRowSearch = staticCompositionLocalOf<RowSearch?> { null }
+
+/** [text] with the words searched for marked. */
+@Composable
+fun marked(text: String): AnnotatedString {
+    val search = LocalRowSearch.current ?: return AnnotatedString(text)
+    val style = SpanStyle(background = MaterialTheme.colorScheme.primary.copy(alpha = 0.28f))
+    return buildAnnotatedString {
+        append(text)
+        for (w in search.words) {
+            var at = text.indexOf(w, ignoreCase = true)
+            while (at >= 0) {
+                if (at == 0 || !text[at - 1].isLetterOrDigit() || w.length >= 4) addStyle(style, at, at + w.length)
+                at = text.indexOf(w, at + w.length, ignoreCase = true)
+            }
+        }
+    }
+}
+
+@Composable
+private fun rowAbove(): (@Composable () -> Unit)? = LocalRowSearch.current?.let { { Text(it.above, color = MaterialTheme.colorScheme.primary) } }
+
 /** A row that opens something: icon, title, optional subtitle, badge and a chevron. */
 @Composable
 fun NavRow(
@@ -184,8 +218,9 @@ fun NavRow(
 ) {
     ListItem(
         leadingContent = { RowIcon(icon, tone) },
-        headlineContent = { Text(title, fontWeight = FontWeight.Medium) },
-        supportingContent = subtitle?.takeIf { it.isNotEmpty() }?.let { { Text(it, maxLines = 3, overflow = TextOverflow.Ellipsis) } },
+        overlineContent = rowAbove(),
+        headlineContent = { Text(marked(title), fontWeight = FontWeight.Medium) },
+        supportingContent = subtitle?.takeIf { it.isNotEmpty() }?.let { { Text(marked(it), maxLines = 3, overflow = TextOverflow.Ellipsis) } },
         trailingContent = {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 if (badge > 0) {
@@ -214,8 +249,9 @@ fun SwitchRow(
 ) {
     ListItem(
         leadingContent = { RowIcon(icon, tone) },
-        headlineContent = { Text(title, fontWeight = FontWeight.Medium) },
-        supportingContent = subtitle?.let { { Text(it) } },
+        overlineContent = rowAbove(),
+        headlineContent = { Text(marked(title), fontWeight = FontWeight.Medium) },
+        supportingContent = subtitle?.let { { Text(marked(it)) } },
         trailingContent = { Switch(checked = checked, onCheckedChange = null, enabled = enabled) },
         colors = rowColors(),
         modifier = modifier.heightIn(min = 64.dp).toggleable(checked, enabled = enabled, role = Role.Switch, onValueChange = onCheckedChange),
@@ -231,6 +267,18 @@ fun GroupNote(text: String, modifier: Modifier = Modifier) {
         color = MaterialTheme.colorScheme.onSurfaceVariant,
         modifier = modifier.padding(horizontal = 28.dp, vertical = 6.dp),
     )
+}
+
+/** A note under a group that says the most important in one line; the rest comes with a tap. */
+@Composable
+fun MoreNote(short: String, full: String, modifier: Modifier = Modifier) {
+    var open by rememberSaveable { mutableStateOf(false) }
+    Column(modifier.animateContentSize()) {
+        Text(if (open) full else short, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        if (!open) Box(Modifier.heightIn(min = 40.dp).clip(CircleShape).clickable { open = true }, contentAlignment = Alignment.CenterStart) {
+            Text(stringResource(R.string.set_more), style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.primary)
+        }
+    }
 }
 
 /** A square-ish feature tile with an icon, title, subtitle and optional count; bounces on press. */

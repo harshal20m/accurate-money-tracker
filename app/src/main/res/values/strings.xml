@@ -158,8 +158,8 @@
     <string name="settings_title">Settings</string>
     <string name="settings_section_region">Language &amp; region</string>
     <string name="settings_section_periods">Months &amp; weeks</string>
-    <string name="settings_section_appearance">Appearance</string>
-    <string name="settings_section_data">Data</string>
+    <string name="settings_section_appearance">Look</string>
+    <string name="settings_section_data">Your data</string>
     <string name="settings_language">Language</string>
     <string name="settings_region">Region</string>
     <string name="settings_base_currency">Base currency</string>
@@ -403,7 +403,6 @@
     <string name="field_category">Category</string>
     <string name="cal_convert">Convert with official rates</string>
     <string name="tx_rate_auto">Leave empty: the official rate of that day is used (now %1$s)</string>
-    <string name="settings_section_rates">Exchange rates</string>
     <string name="settings_fx_online">Online reference rates</string>
     <string name="settings_fx_online_hint">Converts entries in other currencies with the official rate of their day, so they count in the calendar, budgets and reports, and shows your whole money in one currency under Accounts. None of your data is sent.</string>
     <string name="settings_fx_updated">Latest rates (tap to refresh)</string>
@@ -634,7 +633,7 @@
     <plurals name="notif_habit_title"><item quantity="one">%d habit could use a moment today</item><item quantity="other">%d habits could use a moment today</item></plurals>
 
     <!-- Security -->
-    <string name="settings_section_security">Privacy &amp; security</string>
+    <string name="settings_section_security">Privacy</string>
     <string name="settings_app_lock">App lock</string>
     <string name="settings_app_lock_hint">Unlock with your fingerprint, face or screen lock when opening the app</string>
     <string name="settings_hide_amounts">Hide amounts</string>
@@ -1446,7 +1445,7 @@
     <string name="channel_detected_desc">Payments found in bank messages, for you to add or ignore</string>
     <string name="detect_listener_label">Accurate Money Tracker: transaction detection</string>
     <string name="checklist_detection">Detect transactions from bank messages</string>
-    <string name="settings_section_detection">Auto-detection</string>
+    <string name="settings_section_detection">AI &amp; bank messages</string>
     <string name="detect_settings_title">Transaction detection</string>
     <string name="detect_state_on">On</string>
     <string name="detect_state_off">Off</string>
@@ -1686,4 +1685,74 @@
     <string name="made_goal_add">Put %1$s aside for %2$s: %3$s.</string>
     <string name="make_goal_take">Take %1$s out of %2$s? Then it\'s %3$s.</string>
     <string name="made_goal_take">Took %1$s out of %2$s: %3$s.</string>
+
+    <!-- Settings: topics, search and suggestions. set_find_ holds words people search for; they are never shown. -->
+    <string name="set_search">Search settings</string>
+    <string name="set_money">Money &amp; calendar</string>
+    <string name="set_help">Help &amp; about</string>
+    <string name="set_currency">Currency</string>
+    <string name="set_month_day">Month starts on day %1$d</string>
+    <string name="set_daily_on">Daily %1$s</string>
+    <string name="set_daily_off">Daily off</string>
+    <string name="set_loans">Loans %1$s</string>
+    <string name="set_lock_on">App lock on</string>
+    <string name="set_lock_off">App lock off</string>
+    <string name="set_amounts_shown">Amounts shown</string>
+    <string name="set_amounts_hidden">Amounts hidden</string>
+    <string name="set_ai_on">AI on</string>
+    <string name="set_ai_off">AI off</string>
+    <string name="set_detect_on">Detection on</string>
+    <string name="set_detect_off">Detection off</string>
+    <string name="set_drive_on">Google Drive on</string>
+    <string name="set_drive_off">Google Drive off</string>
+    <string name="set_more">More about this</string>
+    <string name="set_fx_short">Converts entries in other currencies</string>
+    <string name="set_fx_note">None of your data is sent.</string>
+    <string name="set_backup_note">Encrypted with your password and saved where you choose.</string>
+    <string name="set_drive_note">Encrypted on this phone before upload. The 5 newest are kept.</string>
+    <string name="set_none">Nothing found for “%1$s”. Try another word.</string>
+    <string name="set_everyday">Everyday words work too</string>
+    <string name="set_often">Often looked for</string>
+    <string name="set_finds">finds %1$s</string>
+    <string name="set_try_lock">fingerprint</string>
+    <string name="set_try_month">salary day</string>
+    <string name="set_try_look">wallpaper</string>
+    <string name="set_tip_later">Not now</string>
+    <string name="set_tip_background">Your phone stops the app in the background</string>
+    <string name="set_tip_backup_never">You have no backup yet</string>
+    <string name="set_tip_backup_never_hint">If the phone is lost, your entries are gone too</string>
+    <string name="set_tip_backup_hint">A new one takes a few seconds</string>
+    <string name="set_tip_backup_go">Back up</string>
+    <string name="set_tip_lock">App lock is off</string>
+    <string name="set_tip_lock_hint">With it, only you can open the app</string>
+    <string name="set_tip_lock_go">Turn on</string>
+    <string name="set_find_design">wallpaper theme background colour color dark light night skin style look picture image gold app icon logo</string>
+    <string name="set_find_theme">dark light night black amoled white mode</string>
+    <string name="set_find_colour">material you colour wallpaper</string>
+    <string name="set_find_animations">motion transition speed slow fast effect</string>
+    <string name="set_find_currency">money rupee dollar euro inr usd symbol main</string>
+    <string name="set_find_fx">exchange rate conversion convert foreign dollar travel internet</string>
+    <string name="set_find_month">salary day payday pay income date first begin budget period cycle</string>
+    <string name="set_find_week">monday sunday saturday weekday start calendar</string>
+    <string name="set_find_language">hindi marathi english translate translation</string>
+    <string name="set_find_region">country india date format number format lakh crore</string>
+    <string name="set_find_daily">notification alarm remind alert time every day evening</string>
+    <string name="set_find_loans">lending borrow debt owe friend notification udhaar</string>
+    <string name="set_find_background">battery autostart widget stuck power saving restrictions late</string>
+    <string name="set_find_lock">fingerprint password pin face unlock security biometric secure safe</string>
+    <string name="set_find_hide">private secret mask balance privacy dots</string>
+    <string name="set_find_screenshots">screen capture recording recent apps privacy</string>
+    <string name="set_find_ai">chat bot penny model download api key gemini openai qwen offline voice tell ai history</string>
+    <string name="set_find_detection">bank sms message notification upi automatic auto detect read payment</string>
+    <string name="set_find_backup">save export copy file new phone transfer safe</string>
+    <string name="set_find_restore">import load recover old phone get back</string>
+    <string name="set_find_drive">cloud google online automatic sync schedule</string>
+    <string name="set_find_categories">category food group label tag icon emoji</string>
+    <string name="set_find_projects">trip event wedding holiday group</string>
+    <string name="set_find_clear">delete erase reset remove wipe start over old</string>
+    <string name="set_find_tour">help guide how to tutorial learn</string>
+    <string name="set_find_rerun">onboarding first start welcome again</string>
+    <string name="set_find_about">version update privacy policy licence license developer app info</string>
+    <plurals name="set_found"><item quantity="one">%d found</item><item quantity="other">%d found</item></plurals>
+    <plurals name="set_tip_backup_old"><item quantity="one">Your last backup is %d week old</item><item quantity="other">Your last backup is %d weeks old</item></plurals>
 </resources>

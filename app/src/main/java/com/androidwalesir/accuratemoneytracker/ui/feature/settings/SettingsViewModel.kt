@@ -1,5 +1,8 @@
 package com.androidwalesir.accuratemoneytracker.ui.feature.settings
 
+import android.content.Context
+import com.androidwalesir.accuratemoneytracker.data.db.dao.TransactionDao
+import com.androidwalesir.accuratemoneytracker.domain.SettingsTips
 import com.androidwalesir.accuratemoneytracker.notification.DailyReminderScheduler
 import com.androidwalesir.accuratemoneytracker.data.prefs.DailyReminder
 import com.androidwalesir.accuratemoneytracker.data.prefs.AnimationSpeed
@@ -11,8 +14,13 @@ import com.androidwalesir.accuratemoneytracker.data.prefs.SetupItem
 import com.androidwalesir.accuratemoneytracker.data.prefs.ThemeMode
 import com.androidwalesir.accuratemoneytracker.data.prefs.UserPrefs
 import com.androidwalesir.accuratemoneytracker.data.prefs.UserPrefsRepository
+import com.androidwalesir.accuratemoneytracker.ui.AppLock
+import com.androidwalesir.accuratemoneytracker.widget.NewDayReceiver
+import com.androidwalesir.accuratemoneytracker.widget.Widgets
 import dagger.hilt.android.lifecycle.HiltViewModel
+import dagger.hilt.android.qualifiers.ApplicationContext
 import kotlinx.coroutines.flow.SharingStarted
+import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 import java.time.DayOfWeek
@@ -27,8 +35,20 @@ class SettingsViewModel @Inject constructor(
     private val fx: FxRepository,
     private val scheduler: WorkScheduler,
     private val reminders: DailyReminderScheduler,
+    @param:ApplicationContext private val context: Context,
+    transactions: TransactionDao,
 ) : ViewModel() {
     val state = prefs.prefs.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), UserPrefs())
+
+    /** The one suggestion on top, or null. */
+    val tip = combine(prefs.prefs, transactions.observeCount()) { p, entries ->
+        val state = SettingsTips.State(
+            stopped = NewDayReceiver.wasStopped && !Widgets.hintOff(context), entries = entries,
+            lastBackup = maxOf(p.lastBackupAt, p.cloud.lastAt), appLock = p.appLock, canLock = AppLock.available(context),
+        )
+        SettingsTips.pick(state, p.tipsHidden, System.currentTimeMillis())
+    }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), null)
+    fun hideTip(t: SettingsTips.Tip) = launch { prefs.hideTip(t) }
 
     /** The stored reference rates, or null if none yet (or the setting is off). */
     val fxRates = fx.latest.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), null)

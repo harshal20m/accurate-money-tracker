@@ -1,6 +1,7 @@
 package com.androidwalesir.accuratemoneytracker.ui.feature.settings
 
 import com.androidwalesir.accuratemoneytracker.core.locale.localizedDateTime
+import com.androidwalesir.accuratemoneytracker.ui.components.MoreNote
 import com.androidwalesir.accuratemoneytracker.ui.components.rowColors
 import com.androidwalesir.accuratemoneytracker.ui.components.AskDismiss
 import com.androidwalesir.accuratemoneytracker.ui.components.AskConfirm
@@ -315,12 +316,7 @@ fun CloudBackupSection(vm: CloudBackupViewModel = hiltViewModel()) {
             subtitle = stringResource(R.string.cloud_restore_hint), tone = Tone.TERTIARY, enabled = !s.busy,
         )
         if (s.busy) LinearProgressIndicator(Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 6.dp))
-        Text(
-            stringResource(R.string.cloud_explainer),
-            style = MaterialTheme.typography.bodySmall,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-            modifier = Modifier.padding(start = 20.dp, end = 20.dp, top = 6.dp, bottom = 10.dp),
-        )
+        MoreNote(stringResource(R.string.set_drive_note), stringResource(R.string.cloud_explainer), Modifier.padding(start = 20.dp, end = 20.dp, top = 6.dp, bottom = 6.dp))
     }
 
     when (dialog) {

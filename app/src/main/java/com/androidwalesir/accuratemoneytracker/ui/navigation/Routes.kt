@@ -11,6 +11,8 @@ import kotlinx.serialization.Serializable
 @Serializable data object CategoriesRoute
 @Serializable data class CategoryEditRoute(val id: Long = 0, val parentId: Long = 0, val income: Boolean = false)
 @Serializable data object SettingsRoute
+/** One topic of the settings, a `SettingsTopic` by name. */
+@Serializable data class SettingsTopicRoute(val topic: String, val backUpNow: Boolean = false)
 @Serializable data class AccountDetailRoute(val id: Long)
 @Serializable data object SearchRoute
 @Serializable data class BudgetEditRoute(val id: Long = 0)

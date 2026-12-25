@@ -165,7 +165,7 @@ The product spec is `theorder.md` and the approved Phase 0 plan is `PLAN.md`. Wo
 - `core/security/SecretBox`: one Keystore AES-GCM sealed string in its own SharedPreferences file. `AiKeyStore` uses it too (same file and alias as before).
 - Scheduling: `WorkScheduler.setCloudBackup` (unique periodic `cloud-backup`, UPDATE policy, initial delay of one period, battery not low, UNMETERED or CONNECTED). A failed run stores a `CloudError` name in `cloud_last_error`, which Settings shows.
 - Prefs `cloud_*` are device-only (`NOT_BACKED_UP`).
-- UI: `ui/feature/settings/CloudBackupSection.kt` under Settings → Backup. Consent uses `StartIntentSenderForResult` with the `PendingIntent` from `DriveToken.NeedsConsent`.
+- UI: `ui/feature/settings/CloudBackupSection.kt` under Settings → Backup (`SettingsTopic.BACKUP`). Consent uses `StartIntentSenderForResult` with the `PendingIntent` from `DriveToken.NeedsConsent`.
 - Drive only works after a Google Cloud project has the Drive API enabled, an OAuth consent screen, and an Android OAuth client for `com.androidwalesir.accuratemoneytracker` with the upload key's SHA-1 (and the Play signing key's), plus one for `….debug` with the debug key to try it in the test app. Without it, authorization fails and Settings shows "Couldn't sign in to Google".
 - Test tags: `cloud_toggle`, `cloud_error`, `cloud_frequency`, `cloud_wifi`, `cloud_now`, `cloud_restore`, `cloud_backup_item`. The backup password dialog now exposes `backup_password`/`backup_password_again` to UI Automator.
 
@@ -201,6 +201,14 @@ The product spec is `theorder.md` and the approved Phase 0 plan is `PLAN.md`. Wo
 - Loans: `LoanReminders.step` counts from the due date, or from the loan's date without one, again every `loanDays` (pref, default 7, 0 = due dates only; Settings, Lending and the sheet open the same `LoanReminderDialog`). One notification per person (`BackgroundTasks.remindLoans`).
 - Bills: REMIND rules due within 2 days, and reminded ones (`bills_reminded`) for 14 days or until an entry with their `recurringRuleId` exists. The add sheet opened from a bill sets that id.
 - Month/Week sits above the weekdays (`cal_month`, `cal_week`, `cal_today`). Tags: `notice_bell|sheet|item|clear|clear_all|settings`, `nav_dot`, `lending_remind`, `setting_loan_reminder`.
+
+## Settings
+- One screen with nine topics (`SettingsTopic`), each row saying what is set now, instead of a long list (the user approved the drawing in `ss/designs/settings/`, not in Git). `SettingsTopicScreen` shows one topic; a topic with a single setting opens that directly (AI in the GitHub edition). `SettingsScreen.kt` holds all of it.
+- **A new setting** is a value in `Setting` (topic, name, hint, search words), its row in `SettingRow`, and `set_find_<name>` in three languages: everyday words people type, never shown. The row is used on its page and among the results, so switches work there too. A screen of its own goes into `openSetting` in `MainScaffold`.
+- Search (`domain/SettingsSearch`): names, then words, then hints; the app's language and English; one typing slip is forgiven when nothing fits. `LocalRowSearch` marks the words in the rows. `SettingsSearchTest` uses the real texts: add a case for a new setting.
+- One suggestion at a time (`SettingsTips`): the phone stops the app, a backup missing or 14 days old, app lock off; the last two only from 10 entries. "Not now" keeps all quiet for a week and the same one for 30 days (`settings_tips_hidden`, stays on the device).
+- Long explanations use `MoreNote`: one line, the rest with a tap.
+- Tags: `settings_search|found|often|tip|tip_go|tip_later|page`, `settings_topic_<NAME>`, `setting_<…>` on the rows.
 
 ## Clear data
 - Settings → Clear data (`ui/feature/settings/ClearDataScreen.kt`): choose months, weeks, days or everything older than a time, see the consequences, tick, delete. The choice is a set of days, so it survives switching. Rules in `domain/ClearData.plan` (tested), carried out by `ClearDataRepository` in one transaction. Real deletes (the trash of those days too), no undo; `BackupFirstButton` offers a backup.
@@ -239,7 +247,7 @@ The product spec is `theorder.md` and the approved Phase 0 plan is `PLAN.md`. Wo
 - **Large text on a small phone** (font 1.3 on 360 dp is common on budget phones; how to try it: `docs/TESTING.md`): what must stay on one line gets its style from `rememberFittingStyle` / `TextMeasurer.fitting` (`FitText.kt`), the longest text deciding for all. The add sheet keeps Save and, while there's no text to type, the keypad in sight (`tall`, `keypadStays`), with messages right above them; `tight` saves height.
 - Android 16+ gives some dark colour schemes a *light* tertiary container: `ColorScheme.withMatchingContainers` replaces what doesn't fit, or tiles thinned over the background become unreadable (`DesignsTest`).
 - `ValueRow` without an icon is a form field and shows a small arrow.
-- Theme shapes are rounder (`AppShapes` in `theme/Type.kt`). Settings, More and AI settings use `LargeTopAppBar` with `exitUntilCollapsedScrollBehavior`.
+- Theme shapes are rounder (`AppShapes` in `theme/Type.kt`). More and AI settings use `LargeTopAppBar` with `exitUntilCollapsedScrollBehavior`.
 - Totals tiles (`MoneyStatTile`) show the full amount when it fits, else `MoneyFormatter.formatCompactCurrency` with 2→1→0 decimals, then a smaller font. Compact units come from ICU per region (K/M/B, Mio., 万/億); English in IN/PK/BD/NP/LK always uses K/L/Cr (Android before 12 lacks them in CLDR).
 - Home tiles open `TotalsSheet` (`ui/feature/home/TotalsSheet.kt`): Spent/Income list the period's entries 20 at a time (growing LIMIT on `TransactionDao.observeTypeBetween`, loans excluded like the calendar totals) with "Load more"; Net shows income − spending plus every account balance and net worth. Tags: `stat_spent|income|net`, `totals_sheet`, `totals_row`, `totals_more`, `totals_net_worth`.
 - Account detail lists one card per month (in, out, count from `TransactionDao.observeAccountMonths`; they add up to the balance). Only opened months are read, 30 entries at a time (`observeAccountMonth`, growing LIMIT); the newest is open at first. Before, it read up to 500 at once and hid older ones. Tags: `account_month_<yyyyMM>`, `account_more`.

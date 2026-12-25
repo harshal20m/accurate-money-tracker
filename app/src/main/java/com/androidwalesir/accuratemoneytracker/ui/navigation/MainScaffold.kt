@@ -4,6 +4,9 @@ import androidx.compose.foundation.layout.fillMaxHeight
 import com.androidwalesir.accuratemoneytracker.ui.components.EmptyState
 import com.androidwalesir.accuratemoneytracker.ui.feature.settings.DesignScreen
 import com.androidwalesir.accuratemoneytracker.data.prefs.AppDesign
+import com.androidwalesir.accuratemoneytracker.ui.feature.settings.Setting
+import com.androidwalesir.accuratemoneytracker.ui.feature.settings.SettingsTopic
+import com.androidwalesir.accuratemoneytracker.ui.feature.settings.SettingsTopicScreen
 import com.androidwalesir.accuratemoneytracker.ui.theme.Wallpaper
 import com.androidwalesir.accuratemoneytracker.ui.feature.settings.ClearDataScreen
 import com.androidwalesir.accuratemoneytracker.ui.feature.home.NoticesViewModel
@@ -134,7 +137,7 @@ private data class TopLevel(
 
 private val projectRoutes = listOf(ProjectsRoute::class, ProjectDetailRoute::class, ProjectEditRoute::class)
 private val moreRoutes = listOf(
-    CategoriesRoute::class, CategoryEditRoute::class, SettingsRoute::class, RecurringRoute::class, RecurringEditRoute::class,
+    CategoriesRoute::class, CategoryEditRoute::class, SettingsRoute::class, SettingsTopicRoute::class, RecurringRoute::class, RecurringEditRoute::class,
     LendingRoute::class, LoanEditRoute::class, LoanDetailRoute::class, HabitsRoute::class, HabitEditRoute::class, GoalsRoute::class,
     ReviewRoute::class, DetectionSettingsRoute::class, ImportRoute::class, AiSettingsRoute::class, AiPlaygroundRoute::class,
     AnimationSettingsRoute::class, DesignRoute::class, ReminderSettingsRoute::class, AboutRoute::class, ClearDataRoute::class,
@@ -268,6 +271,22 @@ fun MainScaffold(prefs: UserPrefs, launch: LaunchEvent? = null) {
                     }
                 },
             ) {
+                // A setting with a screen of its own, or else the topic it's on.
+                val openSetting: (Setting) -> Unit = { s ->
+                    when (s) {
+                        Setting.DESIGN -> nav.navigate(DesignRoute)
+                        Setting.ANIMATIONS -> nav.navigate(AnimationSettingsRoute)
+                        Setting.DAILY -> nav.navigate(ReminderSettingsRoute)
+                        Setting.AI -> nav.navigate(AiSettingsRoute)
+                        Setting.DETECTION -> nav.navigate(DetectionSettingsRoute)
+                        Setting.CATEGORIES -> nav.navigate(CategoriesRoute)
+                        Setting.PROJECTS -> if (projectsTab) goTop(ProjectsRoute) else nav.navigate(ProjectsRoute)
+                        Setting.CLEAR -> nav.navigate(ClearDataRoute)
+                        Setting.TOUR -> { nav.popBackStack(MoreRoute, inclusive = false); tour.start() }
+                        Setting.ABOUT -> nav.navigate(AboutRoute)
+                        else -> nav.navigate(SettingsTopicRoute(s.topic.name))
+                    }
+                }
                 NavHost(
                     nav, startDestination = CalendarRoute,
                     enterTransition = { transitions.enter(forward(initialState.destination, targetState.destination)) },
@@ -461,19 +480,11 @@ fun MainScaffold(prefs: UserPrefs, launch: LaunchEvent? = null) {
                     }
                     composable<CategoryEditRoute> { CategoryEditScreen(onBack = { back() }) }
                     composable<SettingsRoute> {
-                        SettingsScreen(
-                            onBack = { back() },
-                            onCategories = { nav.navigate(CategoriesRoute) },
-                            onProjects = { if (projectsTab) goTop(ProjectsRoute) else nav.navigate(ProjectsRoute) },
-                            onDetection = { nav.navigate(DetectionSettingsRoute) },
-                            onAi = { nav.navigate(AiSettingsRoute) },
-                            onAnimations = { nav.navigate(AnimationSettingsRoute) },
-                            onDesign = { nav.navigate(DesignRoute) },
-                            onReminder = { nav.navigate(ReminderSettingsRoute) },
-                            onAbout = { nav.navigate(AboutRoute) },
-                            onClearData = { nav.navigate(ClearDataRoute) },
-                            onTour = { nav.popBackStack(MoreRoute, inclusive = false); tour.start() },
-                        )
+                        SettingsScreen(onBack = { back() }, onTopic = { t, backUpNow -> nav.navigate(SettingsTopicRoute(t.name, backUpNow)) }, onOpen = openSetting)
+                    }
+                    composable<SettingsTopicRoute> { entry ->
+                        val route = entry.toRoute<SettingsTopicRoute>()
+                        SettingsTopicScreen(SettingsTopic.valueOf(route.topic), route.backUpNow, onBack = { back() }, onOpen = openSetting)
                     }
                     composable<ReminderSettingsRoute> { ReminderSettingsScreen(onBack = { back() }) }
                     composable<ClearDataRoute> { ClearDataScreen(onBack = { back() }) }

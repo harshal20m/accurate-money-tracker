@@ -1,5 +1,6 @@
 package com.androidwalesir.accuratemoneytracker.ui.feature.settings
 
+import androidx.compose.runtime.saveable.rememberSaveable
 import com.androidwalesir.accuratemoneytracker.core.locale.localizedDateTime
 import com.androidwalesir.accuratemoneytracker.ui.components.AskDismiss
 import com.androidwalesir.accuratemoneytracker.ui.components.AskConfirm
@@ -43,6 +44,7 @@ import com.androidwalesir.accuratemoneytracker.backup.BackupException
 import com.androidwalesir.accuratemoneytracker.backup.BackupInfo
 import com.androidwalesir.accuratemoneytracker.backup.BackupManager
 import com.androidwalesir.accuratemoneytracker.ui.components.LocalSnackbar
+import com.androidwalesir.accuratemoneytracker.ui.components.MoreNote
 import com.androidwalesir.accuratemoneytracker.ui.components.ValueRow
 import com.androidwalesir.accuratemoneytracker.ui.components.GroupDivider
 import com.androidwalesir.accuratemoneytracker.ui.components.Tone
@@ -122,11 +124,13 @@ class BackupViewModel @Inject constructor(private val backup: BackupManager) : V
 
 /** Settings → Backup: create an encrypted file anywhere the user picks, or restore one. */
 @Composable
-fun BackupSection(lastBackupAt: Long, vm: BackupViewModel = hiltViewModel()) {
+fun BackupSection(lastBackupAt: Long, backUpNow: Boolean = false, vm: BackupViewModel = hiltViewModel()) {
     val s by vm.state.collectAsStateWithLifecycle()
     val snackbar = LocalSnackbar.current
     val res = LocalResources.current
     var dialog by remember { mutableStateOf<String?>(null) }
+    var asked by rememberSaveable { mutableStateOf(false) }
+    LaunchedEffect(Unit) { if (backUpNow && !asked) { asked = true; dialog = "create" } }
     val create = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("application/octet-stream")) { vm.create(it) }
     val open = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { vm.inspect(it) }
 
@@ -158,12 +162,7 @@ fun BackupSection(lastBackupAt: Long, vm: BackupViewModel = hiltViewModel()) {
         Modifier.testTag("backup_restore"), enabled = !s.busy, icon = "♻️", tone = Tone.PRIMARY,
     )
     if (s.busy) LinearProgressIndicator(Modifier.fillMaxWidth().padding(horizontal = 16.dp))
-    Text(
-        stringResource(R.string.backup_explainer),
-        style = MaterialTheme.typography.bodySmall,
-        color = MaterialTheme.colorScheme.onSurfaceVariant,
-        modifier = Modifier.padding(start = 20.dp, end = 20.dp, top = 6.dp, bottom = 10.dp),
-    )
+    MoreNote(stringResource(R.string.set_backup_note), stringResource(R.string.backup_explainer), Modifier.padding(start = 20.dp, end = 20.dp, top = 6.dp, bottom = 6.dp))
 
     when (dialog) {
         "create" -> PasswordDialog(confirm = true, onDismiss = { dialog = null }) { pw ->

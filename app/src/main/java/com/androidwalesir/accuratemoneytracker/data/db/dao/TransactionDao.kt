@@ -185,6 +185,9 @@ interface TransactionDao {
     fun observeLastByRule(): Flow<List<RuleDay>>
 
     /** Guards against creating the same recurring occurrence twice. */
+    @Query("SELECT COUNT(*) FROM transactions WHERE isDeleted = 0")
+    fun observeCount(): Flow<Int>
+
     @Query("SELECT COUNT(*) FROM transactions WHERE recurringRuleId = :ruleId AND localDate = :day AND isDeleted = 0")
     suspend fun countForRule(ruleId: Long, day: Int): Int
 
