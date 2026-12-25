@@ -8,7 +8,7 @@ cd "$(git rev-parse --show-toplevel)"; source tools/device.sh; P=$APP
 "$ADB" get-state >/dev/null 2>&1 || start_emulator api29
 wait_boot || exit 1
 "$ADB" root >/dev/null; sleep 2; "$ADB" uninstall $P >/dev/null 2>&1; "$ADB" logcat -b crash -c
-amounts(){ texts | tr '|' '\n' | grep -E '[₹$€]' | tr -d '\n'; }
+amounts(){ texts | tr '|' '\n' | grep -E '₹|[$]|€' | tr -d '\n'; }
 version(){ "$ADB" shell dumpsys package $P | grep -m1 versionName | tr -d ' \r'; }
 "$ADB" install -r "$1" | tail -1; go 5; load_sample; [ -n "$3" ] && load_model "$3"
 go 7; BEFORE=$(amounts); echo "$(version): $BEFORE"

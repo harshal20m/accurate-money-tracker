@@ -32,7 +32,7 @@ The rehearsal must say `SAME AMOUNTS`, `AI ANSWERS` and `NO CRASH`. The old APK 
    git tag -a v0.2.9 -m "Version 0.2.9"
    git push origin master v0.2.9
    ```
-3. Write the news as "- " lines in a file (the app shows them as what's new; name everything since the last **GitHub** release), then `python tools/release-page.py 0.2.9 notes.md`.
+3. Write the news as "- " lines in a file (the app shows them as what's new; name everything since the last **GitHub** release), then `python tools/release-page.py 0.2.9 notes.md` (`--play` when the owner also uploads the Play APK; the app's own update always takes the one with "github" in its name).
 4. The owner drags `release/0.2.9/app-github-release.apk` into "Attach binaries" and clicks "Publish release". There is no `gh` CLI here.
 5. Check it afterwards. The `digest` must be the SHA-256 of our file:
    ```
@@ -57,6 +57,7 @@ Give a build for the phone its own version number, even without a GitHub release
 ## History
 | Version | Date | GitHub | Main news |
 |---|---|---|---|
+| 0.2.12 | 2026-12-25 | yes, with the Play APK | Five designs, 2x1 widgets, widgets on time at midnight, search |
 | 0.2.11 | 2026-12-23 | yes | Savings goals, voice input, crash reports, more in Tell AI |
 | 0.2.10 | 2026-12-21 | yes | New icon, new pop-ups, automatic conversion |
 | 0.2.9 | 2026-12-21 | yes | Eight designs, Hindi and Marathi, better widgets |
