@@ -4,6 +4,8 @@ import androidx.compose.foundation.selection.toggleable
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.lifecycle.SavedStateHandle
+import com.androidwalesir.accuratemoneytracker.core.locale.isDayFirst
+import com.androidwalesir.accuratemoneytracker.core.locale.localizedDate
 import com.androidwalesir.accuratemoneytracker.data.db.entity.AccountType
 import com.androidwalesir.accuratemoneytracker.ui.components.rowColors
 import com.androidwalesir.accuratemoneytracker.ui.components.AskDismiss
@@ -111,9 +113,6 @@ import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import java.math.BigDecimal
-import java.time.chrono.IsoChronology
-import java.time.format.DateTimeFormatter
-import java.time.format.DateTimeFormatterBuilder
 import java.time.format.FormatStyle
 import java.util.Locale
 import javax.inject.Inject
@@ -184,9 +183,7 @@ class ImportViewModel @Inject constructor(
 
     private suspend fun dayFirst(): Boolean {
         val region = prefs.prefs.first().region
-        val locale = if (region.isNotBlank()) Locale.Builder().setLanguage("en").setRegion(region).build() else Locale.getDefault()
-        val pattern = DateTimeFormatterBuilder.getLocalizedDateTimePattern(FormatStyle.SHORT, null, IsoChronology.INSTANCE, locale)
-        return pattern.indexOf('d') < pattern.indexOf('M')
+        return isDayFirst(if (region.isNotBlank()) Locale.Builder().setLanguage("en").setRegion(region).build() else Locale.getDefault())
     }
 
     fun selectAccount(id: Long) {
@@ -463,8 +460,8 @@ private fun PickStep(s: ImportUi, batches: List<ImportBatchEntity>, width: Modif
         if (batches.isNotEmpty()) {
             item { Text(stringResource(R.string.import_history), width.padding(16.dp), style = MaterialTheme.typography.titleSmall) }
             items(batches, key = { it.id }) { b ->
-                val dates = "${DateTimeFormatter.ofLocalizedDate(FormatStyle.MEDIUM).withLocale(f.locale).format(DayKey.toDate(b.fromDate))} – " +
-                    DateTimeFormatter.ofLocalizedDate(FormatStyle.MEDIUM).withLocale(f.locale).format(DayKey.toDate(b.toDate))
+                val dates = "${localizedDate(FormatStyle.MEDIUM, f.locale).format(DayKey.toDate(b.fromDate))} – " +
+                    localizedDate(FormatStyle.MEDIUM, f.locale).format(DayKey.toDate(b.toDate))
                 ListItem(
                     modifier = width.testTag("import_batch"),
                     headlineContent = { Text(b.fileName, maxLines = 1, overflow = TextOverflow.Ellipsis) },
@@ -573,7 +570,7 @@ private fun PreviewStep(s: ImportUi, width: Modifier, vm: ImportViewModel) {
     val f = LocalFormatting.current
     val account = s.accounts.firstOrNull { it.id == s.accountId } ?: return
     val currency = CurrencyCode(account.currency)
-    val dateFmt = DateTimeFormatter.ofLocalizedDate(FormatStyle.MEDIUM).withLocale(f.locale)
+    val dateFmt = localizedDate(FormatStyle.MEDIUM, f.locale)
     var editing by remember { mutableStateOf<ImportRow?>(null) }
     val chosen = s.rows.filter { it.include }
     LazyColumn(Modifier.fillMaxSize(), horizontalAlignment = Alignment.CenterHorizontally) {

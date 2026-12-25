@@ -1,5 +1,6 @@
 package com.androidwalesir.accuratemoneytracker.ui.feature.home
 
+import com.androidwalesir.accuratemoneytracker.core.locale.localizedDate
 import com.androidwalesir.accuratemoneytracker.ui.theme.sheetColor
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -68,7 +69,6 @@ import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
 import java.time.LocalDate
-import java.time.format.DateTimeFormatter
 import java.time.format.FormatStyle
 import javax.inject.Inject
 
@@ -128,7 +128,7 @@ fun TotalsSheet(
     onOpenAccounts: () -> Unit,
 ) {
     val f = LocalFormatting.current
-    val dates = DateTimeFormatter.ofLocalizedDate(FormatStyle.MEDIUM).withLocale(f.locale)
+    val dates = localizedDate(FormatStyle.MEDIUM, f.locale)
     val period = "${dates.format(from)} – ${dates.format(to)}"
     ModalBottomSheet(
         containerColor = sheetColor(),
@@ -169,7 +169,7 @@ private fun EntriesContent(
     LaunchedEffect(type, from, to) { vm.show(type, from, to) }
     val s by vm.list.collectAsStateWithLifecycle()
     val f = LocalFormatting.current
-    val dayFormat = DateTimeFormatter.ofLocalizedDate(FormatStyle.FULL).withLocale(f.locale)
+    val dayFormat = localizedDate(FormatStyle.FULL, f.locale)
     val byDay = s.rows.groupBy { it.tx.localDate }
 
     LazyColumn(Modifier.fillMaxWidth()) {

@@ -5,7 +5,9 @@ import androidx.compose.material3.BottomSheetDefaults
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalWindowInfo
+import com.androidwalesir.accuratemoneytracker.core.locale.localizedDate
 import com.androidwalesir.accuratemoneytracker.data.repo.LoanLink
+import com.androidwalesir.accuratemoneytracker.ui.components.DatePickDialog
 import com.androidwalesir.accuratemoneytracker.ui.components.LocalToday
 import com.androidwalesir.accuratemoneytracker.ui.theme.sheetColor
 import com.androidwalesir.accuratemoneytracker.ui.components.splitLabel
@@ -54,8 +56,6 @@ import androidx.compose.material.icons.filled.KeyboardArrowDown
 import androidx.compose.material.icons.filled.KeyboardArrowUp
 import androidx.compose.material3.AssistChip
 import androidx.compose.material3.Button
-import androidx.compose.material3.DatePicker
-import androidx.compose.material3.DatePickerDialog
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
@@ -70,7 +70,6 @@ import androidx.compose.material3.SegmentedButtonDefaults
 import androidx.compose.material3.SingleChoiceSegmentedButtonRow
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
-import androidx.compose.material3.rememberDatePickerState
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -103,10 +102,7 @@ import com.androidwalesir.accuratemoneytracker.domain.BuildResult
 import com.androidwalesir.accuratemoneytracker.ui.LocalFormatting
 import com.androidwalesir.accuratemoneytracker.ui.components.OptionDialog
 import com.androidwalesir.accuratemoneytracker.ui.feature.categories.categoryName
-import java.time.Instant
 import java.time.LocalDate
-import java.time.ZoneOffset
-import java.time.format.DateTimeFormatter
 import java.time.format.FormatStyle
 
 /**
@@ -314,22 +310,7 @@ fun AddTransactionSheet(vm: AddTxViewModel) {
                 { dialog = null },
             )
         }
-        "date" -> {
-            val state = rememberDatePickerState(initialSelectedDateMillis = form.date.atStartOfDay(ZoneOffset.UTC).toInstant().toEpochMilli())
-            DatePickerDialog(
-                onDismissRequest = { dialog = null },
-                confirmButton = {
-                    TextButton(onClick = {
-                        state.selectedDateMillis?.let { ms ->
-                            val d = Instant.ofEpochMilli(ms).atZone(ZoneOffset.UTC).toLocalDate()
-                            vm.update { it.copy(date = d, time = if (d == it.date) it.time else null) }
-                        }
-                        dialog = null
-                    }) { Text(stringResource(R.string.action_ok)) }
-                },
-                dismissButton = { TextButton(onClick = { dialog = null }) { Text(stringResource(R.string.action_cancel)) } },
-            ) { DatePicker(state) }
-        }
+        "date" -> DatePickDialog(form.date, onPick = { d -> vm.update { it.copy(date = d, time = if (d == it.date) it.time else null) } }, onDismiss = { dialog = null })
     }
 }
 
@@ -339,7 +320,7 @@ fun dateLabel(date: LocalDate): String {
     return when (date) {
         today -> stringResource(R.string.date_today)
         today.minusDays(1) -> stringResource(R.string.date_yesterday)
-        else -> DateTimeFormatter.ofLocalizedDate(FormatStyle.MEDIUM).withLocale(LocalFormatting.current.locale).format(date)
+        else -> localizedDate(FormatStyle.MEDIUM, LocalFormatting.current.locale).format(date)
     }
 }
 

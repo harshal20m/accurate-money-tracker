@@ -309,7 +309,7 @@ fun ProjectEditScreen(onBack: () -> Unit, onSaved: (Long, Boolean) -> Unit, vm: 
     val s by vm.state.collectAsStateWithLifecycle()
     val decimal = LocalFormatting.current.exact.decimalSeparator
     LaunchedEffect(s.savedId) { s.savedId?.let { onSaved(it, s.id == 0L) } }
-    var dialog by remember { mutableStateOf<String?>(null) }
+    var dialog by rememberSaveable { mutableStateOf<String?>(null) }
     Scaffold(
         topBar = {
             TopAppBar(
@@ -678,8 +678,8 @@ private fun Shares(title: String, items: List<Pair<String, Long>>, total: Long, 
 @Composable
 private fun DuplicateDialog(name: String, onConfirm: (String, LocalDate) -> Unit, onDismiss: () -> Unit) {
     var text by rememberSaveable { mutableStateOf(name) }
-    var start by remember { mutableStateOf(LocalDate.now()) }
-    var picking by remember { mutableStateOf(false) }
+    var start by rememberSaveable { mutableStateOf(LocalDate.now()) }
+    var picking by rememberSaveable { mutableStateOf(false) }
     AskDialog(
         onDismissRequest = onDismiss,
         emoji = "🧳",

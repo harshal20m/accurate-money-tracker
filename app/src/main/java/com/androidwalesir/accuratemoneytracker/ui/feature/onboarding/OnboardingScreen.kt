@@ -1,5 +1,6 @@
 package com.androidwalesir.accuratemoneytracker.ui.feature.onboarding
 
+import com.androidwalesir.accuratemoneytracker.core.locale.localizedDate
 import com.androidwalesir.accuratemoneytracker.ui.feature.ai.UseSavedCopy
 import com.androidwalesir.accuratemoneytracker.ui.feature.ai.title
 import com.androidwalesir.accuratemoneytracker.ui.feature.ai.ModelDetails
@@ -63,7 +64,6 @@ import com.androidwalesir.accuratemoneytracker.ui.feature.accounts.labelRes
 import com.androidwalesir.accuratemoneytracker.ui.formattingLocale
 import com.androidwalesir.accuratemoneytracker.ui.uiLocale
 import java.time.LocalDate
-import java.time.format.DateTimeFormatter
 import java.time.format.FormatStyle
 import java.time.format.TextStyle
 
@@ -155,7 +155,7 @@ private fun LanguageRegionStep(s: OnboardingUiState, onLanguage: () -> Unit, onR
     val fmtLocale = formattingLocale(ui, s.region)
     val sample = MoneyFormatter(fmtLocale).format(Money.ofMajor(java.math.BigDecimal("100000"), RegionDefaults.currencyFor(s.region)))
     val week = RegionDefaults.firstDayOfWeekFor(s.region).getDisplayName(TextStyle.FULL, ui)
-    val date = DateTimeFormatter.ofLocalizedDate(FormatStyle.SHORT).withLocale(fmtLocale).format(LocalDate.now())
+    val date = localizedDate(FormatStyle.SHORT, fmtLocale).format(LocalDate.now())
     Text(stringResource(R.string.onboarding_preview, sample, week, date), style = MaterialTheme.typography.bodyMedium)
 }
 

@@ -30,7 +30,7 @@ import com.androidwalesir.accuratemoneytracker.R
 fun VoiceButton(onHeard: (String) -> Unit) {
     val context = LocalContext.current
     if (!remember { hasSpeech(context) }) return
-    val language = LocalConfiguration.current.locales[0].toLanguageTag()
+    val language = LocalConfiguration.current.locales[0].stripExtensions().toLanguageTag()
     val prompt = stringResource(R.string.smart_voice_prompt)
     val launcher = rememberLauncherForActivityResult(ActivityResultContracts.StartActivityForResult()) { result ->
         if (result.resultCode != Activity.RESULT_OK) return@rememberLauncherForActivityResult

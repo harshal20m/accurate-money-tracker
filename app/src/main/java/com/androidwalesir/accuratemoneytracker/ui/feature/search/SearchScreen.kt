@@ -13,6 +13,7 @@ import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.text.input.ImeAction
+import com.androidwalesir.accuratemoneytracker.core.locale.localizedDate
 import com.androidwalesir.accuratemoneytracker.core.money.CurrencyCode
 import com.androidwalesir.accuratemoneytracker.core.money.Money
 import com.androidwalesir.accuratemoneytracker.data.db.dao.FoundTotals
@@ -95,7 +96,6 @@ import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
 import java.time.Instant
 import java.time.ZoneOffset
-import java.time.format.DateTimeFormatter
 import java.time.format.FormatStyle
 import javax.inject.Inject
 
@@ -301,13 +301,13 @@ private fun countLabel(res: Int, count: Int) = stringResource(res) + if (count >
 
 @Composable
 private fun shortDate(day: Int): String =
-    DateTimeFormatter.ofLocalizedDate(FormatStyle.SHORT).withLocale(LocalFormatting.current.locale).format(DayKey.toDate(day))
+    localizedDate(FormatStyle.SHORT, LocalFormatting.current.locale).format(DayKey.toDate(day))
 
 /** Sticky-looking date heading used in grouped transaction lists. */
 @Composable
 fun DateHeader(day: Int) {
     Text(
-        DateTimeFormatter.ofLocalizedDate(FormatStyle.FULL).withLocale(LocalFormatting.current.locale).format(DayKey.toDate(day)),
+        localizedDate(FormatStyle.FULL, LocalFormatting.current.locale).format(DayKey.toDate(day)),
         style = MaterialTheme.typography.labelLarge,
         color = MaterialTheme.colorScheme.primary,
         modifier = Modifier.padding(start = 16.dp, top = 16.dp, bottom = 4.dp).semantics { heading() },

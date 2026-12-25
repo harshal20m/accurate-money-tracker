@@ -2,6 +2,7 @@ package com.androidwalesir.accuratemoneytracker.ui.feature.review
 
 import androidx.compose.material.icons.filled.Delete
 import androidx.compose.ui.res.pluralStringResource
+import com.androidwalesir.accuratemoneytracker.core.locale.localizedDateTime
 import com.androidwalesir.accuratemoneytracker.data.repo.TransactionRepository
 import com.androidwalesir.accuratemoneytracker.detection.AddResult
 import com.androidwalesir.accuratemoneytracker.ui.components.EmptyState
@@ -102,7 +103,6 @@ import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 import java.time.Instant
 import java.time.ZoneId
-import java.time.format.DateTimeFormatter
 import java.time.format.FormatStyle
 import javax.inject.Inject
 
@@ -239,7 +239,7 @@ private fun ReviewCard(
     val res = LocalResources.current
     val locale = LocalFormatting.current.locale
     val time = Instant.ofEpochMilli(d.receivedAt).atZone(ZoneId.systemDefault())
-    val whenText = DateTimeFormatter.ofLocalizedDateTime(FormatStyle.MEDIUM, FormatStyle.SHORT).withLocale(locale).format(time)
+    val whenText = localizedDateTime(FormatStyle.MEDIUM, FormatStyle.SHORT, locale).format(time)
     AppCard(modifier.padding(horizontal = 16.dp, vertical = 6.dp).testTag("review_item")) {
         Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically) {

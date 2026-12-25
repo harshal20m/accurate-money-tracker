@@ -1,14 +1,17 @@
 package com.androidwalesir.accuratemoneytracker.ui.feature.recurring
 
 import androidx.compose.foundation.layout.widthIn
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
+import com.androidwalesir.accuratemoneytracker.core.locale.localizedDate
 import com.androidwalesir.accuratemoneytracker.ui.components.AddButton
 import com.androidwalesir.accuratemoneytracker.ui.components.AppCard
 import com.androidwalesir.accuratemoneytracker.ui.components.AskDismiss
 import com.androidwalesir.accuratemoneytracker.ui.components.AskConfirm
 import com.androidwalesir.accuratemoneytracker.ui.components.AskDialog
+import com.androidwalesir.accuratemoneytracker.ui.components.DatePickDialog
 import com.androidwalesir.accuratemoneytracker.ui.components.EmptyState
 import com.androidwalesir.accuratemoneytracker.ui.components.IconBadge
 import com.androidwalesir.accuratemoneytracker.ui.components.ToastCenter
@@ -32,8 +35,6 @@ import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
-import androidx.compose.material3.DatePicker
-import androidx.compose.material3.DatePickerDialog
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
@@ -49,12 +50,10 @@ import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
-import androidx.compose.material3.rememberDatePickerState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -105,10 +104,7 @@ import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import java.time.Clock
-import java.time.Instant
 import java.time.LocalDate
-import java.time.ZoneOffset
-import java.time.format.DateTimeFormatter
 import java.time.format.FormatStyle
 import javax.inject.Inject
 
@@ -140,7 +136,7 @@ class RecurringListViewModel @Inject constructor(
 fun RecurringListScreen(onBack: () -> Unit, onEdit: (Long) -> Unit, vm: RecurringListViewModel = hiltViewModel()) {
     val s by vm.state.collectAsStateWithLifecycle()
     val f = LocalFormatting.current.money
-    val df = DateTimeFormatter.ofLocalizedDate(FormatStyle.MEDIUM).withLocale(LocalFormatting.current.locale)
+    val df = localizedDate(FormatStyle.MEDIUM, LocalFormatting.current.locale)
     Scaffold(
         topBar = {
             TopAppBar(
@@ -313,9 +309,9 @@ class RecurringEditViewModel @Inject constructor(
 fun RecurringEditScreen(onBack: () -> Unit, vm: RecurringEditViewModel = hiltViewModel()) {
     val s by vm.state.collectAsStateWithLifecycle()
     val decimal = LocalFormatting.current.money.decimalSeparator
-    val df = DateTimeFormatter.ofLocalizedDate(FormatStyle.MEDIUM).withLocale(LocalFormatting.current.locale)
+    val df = localizedDate(FormatStyle.MEDIUM, LocalFormatting.current.locale)
     LaunchedEffect(s.done) { if (s.done) onBack() }
-    var dialog by remember { mutableStateOf<String?>(null) }
+    var dialog by rememberSaveable { mutableStateOf<String?>(null) }
 
     Scaffold(
         topBar = {
@@ -443,21 +439,10 @@ fun RecurringEditScreen(onBack: () -> Unit, vm: RecurringEditViewModel = hiltVie
         )
         "start", "endDate" -> {
             val isStart = dialog == "start"
-            val initial = (if (isStart) s.start else s.endDate ?: s.start.plusYears(1))
-            val state = rememberDatePickerState(initialSelectedDateMillis = initial.atStartOfDay(ZoneOffset.UTC).toInstant().toEpochMilli())
-            DatePickerDialog(
-                onDismissRequest = { dialog = null },
-                confirmButton = {
-                    TextButton(onClick = {
-                        state.selectedDateMillis?.let { ms ->
-                            val d = Instant.ofEpochMilli(ms).atZone(ZoneOffset.UTC).toLocalDate()
-                            vm.update { if (isStart) it.copy(start = d) else it.copy(endDate = d) }
-                        }
-                        dialog = null
-                    }) { Text(stringResource(R.string.action_apply)) }
-                },
-                dismissButton = { TextButton(onClick = { dialog = null }) { Text(stringResource(R.string.action_cancel)) } },
-            ) { DatePicker(state) }
+            DatePickDialog(
+                if (isStart) s.start else s.endDate ?: s.start.plusYears(1),
+                onPick = { d -> vm.update { if (isStart) it.copy(start = d) else it.copy(endDate = d) } }, onDismiss = { dialog = null },
+            )
         }
         "delete" -> AskDialog(
             onDismissRequest = { dialog = null },

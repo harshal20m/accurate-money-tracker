@@ -4,6 +4,7 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.toggleableState
 import androidx.compose.ui.state.ToggleableState
+import com.androidwalesir.accuratemoneytracker.core.locale.localizedDateTime
 import com.androidwalesir.accuratemoneytracker.ui.components.AskDismiss
 import com.androidwalesir.accuratemoneytracker.ui.components.AskConfirm
 import com.androidwalesir.accuratemoneytracker.ui.components.AskDialog
@@ -131,7 +132,7 @@ internal sealed interface ChatGroup {
 @Composable
 internal fun historyTime(at: Long): String {
     val locale = LocalFormatting.current.locale
-    return remember(at, locale) { DateTimeFormatter.ofLocalizedDateTime(FormatStyle.MEDIUM, FormatStyle.SHORT).withLocale(locale).format(Instant.ofEpochMilli(at).atZone(ZoneId.systemDefault())) }
+    return remember(at, locale) { localizedDateTime(FormatStyle.MEDIUM, FormatStyle.SHORT, locale).format(Instant.ofEpochMilli(at).atZone(ZoneId.systemDefault())) }
 }
 
 /** Earlier conversations: open, search, pin, rename, and delete one, several or all. */

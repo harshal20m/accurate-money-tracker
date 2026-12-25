@@ -1,5 +1,6 @@
 package com.androidwalesir.accuratemoneytracker.ui.feature.settings
 
+import com.androidwalesir.accuratemoneytracker.core.locale.localizedDateTime
 import com.androidwalesir.accuratemoneytracker.ui.components.AskDismiss
 import com.androidwalesir.accuratemoneytracker.ui.components.AskConfirm
 import com.androidwalesir.accuratemoneytracker.ui.components.AskDialog
@@ -54,7 +55,6 @@ import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import java.time.Instant
 import java.time.ZoneId
-import java.time.format.DateTimeFormatter
 import java.time.format.FormatStyle
 import javax.inject.Inject
 
@@ -142,7 +142,7 @@ fun BackupSection(lastBackupAt: Long, vm: BackupViewModel = hiltViewModel()) {
     }
 
     val locale = com.androidwalesir.accuratemoneytracker.ui.LocalFormatting.current.locale
-    val fmt = DateTimeFormatter.ofLocalizedDateTime(FormatStyle.MEDIUM, FormatStyle.SHORT).withLocale(locale)
+    val fmt = localizedDateTime(FormatStyle.MEDIUM, FormatStyle.SHORT, locale)
     ValueRow(
         stringResource(R.string.backup_create),
         if (lastBackupAt > 0) stringResource(R.string.backup_last, fmt.format(Instant.ofEpochMilli(lastBackupAt).atZone(ZoneId.systemDefault())))

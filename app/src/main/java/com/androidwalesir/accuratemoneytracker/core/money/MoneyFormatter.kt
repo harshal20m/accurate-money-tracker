@@ -1,9 +1,12 @@
 package com.androidwalesir.accuratemoneytracker.core.money
 
+import android.icu.text.CompactDecimalFormat
+import android.icu.text.DecimalFormat
 import android.icu.text.MeasureFormat
 import android.icu.text.NumberFormat
 import android.icu.util.CurrencyAmount
 import android.icu.util.ULocale
+import com.androidwalesir.accuratemoneytracker.core.locale.lacksRegionalEnglish
 import java.util.Locale
 import android.icu.util.Currency as IcuCurrency
 
@@ -18,6 +21,31 @@ class MoneyFormatter(private val locale: Locale, private val hidden: Boolean = f
     private val spokenLocale = ULocale.forLocale(locale)
     /** Marathi with the digits 0-9 has no lakh grouping in ICU ("1,234,567"); Hindi writes amounts the same way and has it. */
     private val uLocale = if (locale.language == "mr") ULocale("hi", locale.country) else spokenLocale
+    /**
+     * How numbers look in a region Android has no English for: with the signs and the grouping of the language spoken there,
+     * such as "€1.234,56" in Spain and "12,34,567.00" in Bangladesh. Null where the locale knows it.
+     */
+    private val usualThere: DecimalFormat? = locale.takeIf { it.lacksRegionalEnglish }?.let {
+        val spoken = ULocale.addLikelySubtags(ULocale("und_" + it.country))
+        NumberFormat.getNumberInstance(ULocale.Builder().setLocale(spoken).setUnicodeLocaleKeyword("nu", "latn").build()) as? DecimalFormat
+    }
+
+    private fun NumberFormat.asUsualThere(): NumberFormat = apply {
+        val usual = usualThere ?: return@apply
+        if (this !is DecimalFormat) return@apply
+        decimalFormatSymbols = decimalFormatSymbols.apply {
+            decimalSeparator = usual.decimalFormatSymbols.decimalSeparator
+            groupingSeparator = usual.decimalFormatSymbols.groupingSeparator
+            monetaryDecimalSeparator = decimalSeparator
+            monetaryGroupingSeparator = groupingSeparator
+        }
+        if (this !is CompactDecimalFormat) {
+            groupingSize = usual.groupingSize
+            secondaryGroupingSize = usual.secondaryGroupingSize
+        }
+    }
+
+    private fun numbers(): NumberFormat = NumberFormat.getNumberInstance(uLocale).asUsualThere()
 
     fun format(money: Money, signed: Boolean = false): String {
         if (hidden) return MASK
@@ -28,7 +56,7 @@ class MoneyFormatter(private val locale: Locale, private val hidden: Boolean = f
 
     /** Number only, without symbol, e.g. "1,00,000.50" for an amount field. */
     fun formatPlain(money: Money): String {
-        val nf = NumberFormat.getNumberInstance(uLocale)
+        val nf = numbers()
         nf.minimumFractionDigits = money.currency.minorUnits
         nf.maximumFractionDigits = money.currency.minorUnits
         return nf.format(money.toMajor())
@@ -42,7 +70,7 @@ class MoneyFormatter(private val locale: Locale, private val hidden: Boolean = f
         if (hidden) return MASK
         val major = money.toMajor()
         if (major.abs() < java.math.BigDecimal(1000)) {
-            val nf = NumberFormat.getNumberInstance(uLocale)
+            val nf = numbers()
             nf.maximumFractionDigits = 0
             return nf.format(major)
         }
@@ -85,14 +113,14 @@ class MoneyFormatter(private val locale: Locale, private val hidden: Boolean = f
                 abs >= LAKH -> LAKH to "L"
                 else -> java.math.BigDecimal(1000) to "K"
             }
-            val nf = NumberFormat.getNumberInstance(uLocale).apply {
+            val nf = numbers().apply {
                 minimumFractionDigits = 0
                 maximumFractionDigits = maxFractionDigits
                 roundingMode = java.math.RoundingMode.HALF_EVEN.ordinal
             }
             return nf.format(value.divide(divisor)) + unit
         }
-        val cf = android.icu.text.CompactDecimalFormat.getInstance(uLocale, android.icu.text.CompactDecimalFormat.CompactStyle.SHORT)
+        val cf = CompactDecimalFormat.getInstance(uLocale, CompactDecimalFormat.CompactStyle.SHORT).asUsualThere()
         cf.minimumFractionDigits = 0
         cf.maximumFractionDigits = maxFractionDigits
         return cf.format(value)
@@ -105,7 +133,7 @@ class MoneyFormatter(private val locale: Locale, private val hidden: Boolean = f
 
     /** The decimal separator users of this locale expect ("." or ","). */
     val decimalSeparator: Char
-        get() = android.icu.text.DecimalFormatSymbols.getInstance(uLocale).decimalSeparator
+        get() = (usualThere?.decimalFormatSymbols ?: android.icu.text.DecimalFormatSymbols.getInstance(uLocale)).decimalSeparator
 
     companion object {
         /** Shown instead of amounts when "hide amounts" is on. */
@@ -119,7 +147,7 @@ class MoneyFormatter(private val locale: Locale, private val hidden: Boolean = f
     }
 
     private fun currencyFormat(currency: CurrencyCode): NumberFormat =
-        NumberFormat.getCurrencyInstance(uLocale).apply {
+        NumberFormat.getCurrencyInstance(uLocale).asUsualThere().apply {
             this.currency = IcuCurrency.getInstance(currency.code)
             minimumFractionDigits = currency.minorUnits
             maximumFractionDigits = currency.minorUnits

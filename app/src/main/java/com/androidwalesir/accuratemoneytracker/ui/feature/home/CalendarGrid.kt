@@ -4,6 +4,7 @@ import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.runtime.remember
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.rememberTextMeasurer
+import com.androidwalesir.accuratemoneytracker.core.locale.localizedDate
 import com.androidwalesir.accuratemoneytracker.ui.components.fitting
 import com.androidwalesir.accuratemoneytracker.ui.theme.heatColors
 import com.androidwalesir.accuratemoneytracker.ui.theme.LocalDesign
@@ -45,7 +46,6 @@ import com.androidwalesir.accuratemoneytracker.ui.LocalFormatting
 import com.androidwalesir.accuratemoneytracker.ui.theme.incomeColor
 import java.time.DayOfWeek
 import java.time.LocalDate
-import java.time.format.DateTimeFormatter
 import java.time.format.FormatStyle
 import java.time.format.TextStyle
 
@@ -165,7 +165,7 @@ private fun DayCell(
     val design = LocalDesign.current
     val (bg, textColor) = heatColors(scheme, design)[level]
     val shape = RoundedCornerShape(12.dp)
-    val dateText = DateTimeFormatter.ofLocalizedDate(FormatStyle.FULL).withLocale(f.locale).format(date)
+    val dateText = localizedDate(FormatStyle.FULL, f.locale).format(date)
     val spoken = buildString {
         append(dateText)
         if (base != null && expense > 0) append(", ").append(stringResource(R.string.cd_spent, f.money.formatSpoken(Money(expense, base))))

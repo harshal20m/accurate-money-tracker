@@ -1,5 +1,6 @@
 package com.androidwalesir.accuratemoneytracker.ui.feature.settings
 
+import com.androidwalesir.accuratemoneytracker.core.locale.localizedDateTime
 import com.androidwalesir.accuratemoneytracker.ui.components.rowColors
 import com.androidwalesir.accuratemoneytracker.ui.components.AskDismiss
 import com.androidwalesir.accuratemoneytracker.ui.components.AskConfirm
@@ -75,7 +76,6 @@ import kotlinx.coroutines.launch
 import java.io.IOException
 import java.time.Instant
 import java.time.ZoneId
-import java.time.format.DateTimeFormatter
 import java.time.format.FormatStyle
 import javax.inject.Inject
 
@@ -269,7 +269,7 @@ fun CloudBackupSection(vm: CloudBackupViewModel = hiltViewModel()) {
     }
 
     val locale = LocalFormatting.current.locale
-    val fmt = DateTimeFormatter.ofLocalizedDateTime(FormatStyle.MEDIUM, FormatStyle.SHORT).withLocale(locale)
+    val fmt = localizedDateTime(FormatStyle.MEDIUM, FormatStyle.SHORT, locale)
     fun date(ms: Long) = fmt.format(Instant.ofEpochMilli(ms).atZone(ZoneId.systemDefault()))
 
     val frequency = stringResource(if (c.weekly) R.string.cloud_weekly else R.string.cloud_daily)

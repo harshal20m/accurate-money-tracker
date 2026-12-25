@@ -503,7 +503,7 @@ fun LoanEditScreen(onBack: () -> Unit, onSaved: (Long) -> Unit, vm: LoanEditView
     val s by vm.state.collectAsStateWithLifecycle()
     val decimal = LocalFormatting.current.exact.decimalSeparator
     LaunchedEffect(s.savedId) { s.savedId?.let(onSaved) }
-    var dialog by remember { mutableStateOf<String?>(null) }
+    var dialog by rememberSaveable { mutableStateOf<String?>(null) }
     Scaffold(
         topBar = {
             TopAppBar(
@@ -728,9 +728,9 @@ private fun SettleDialog(owed: Money, name: String, accounts: List<AccountEntity
     val decimal = exact.decimalSeparator
     var text by rememberSaveable { mutableStateOf(exact.forEditing(owed)) }
     var accountId by rememberSaveable { mutableStateOf(accounts.firstOrNull()?.id) }
-    var date by remember { mutableStateOf(LocalDate.now()) }
+    var date by rememberSaveable { mutableStateOf(LocalDate.now()) }
     var error by remember { mutableStateOf(false) }
-    var picking by remember { mutableStateOf<String?>(null) }
+    var picking by rememberSaveable { mutableStateOf<String?>(null) }
     AskDialog(
         onDismissRequest = onDismiss,
         emoji = "🤝",

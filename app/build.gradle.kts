@@ -100,6 +100,11 @@ android {
     }
     androidResources {
         generateLocaleConfig = true
+        // Only the languages the app speaks: Google's libraries bring texts in 70 more. On a phone set to one of those the date
+        // picker spoke it and the rest was English, and Android ignored the user's second language even if the app has it.
+        // With "English" chosen in the app it even took their test language, whose texts are full of invisible characters.
+        localeFilters += "en"
+        localeFilters += file("src/main/res").list().orEmpty().mapNotNull { Regex("values-([a-z]{2,3}(-r[A-Z]{2})?)").matchEntire(it)?.groupValues?.get(1) }
     }
     lint {
         // A translation may be incomplete: what it lacks is shown in English (docs/TRANSLATING.md, LanguagesTest).

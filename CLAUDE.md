@@ -52,6 +52,9 @@ The product spec is `theorder.md` and the approved Phase 0 plan is `PLAN.md`. Wo
 - **Locales**: formatting uses `LocalFormatting.current`, which combines the UI language with the user's chosen region, so English plus India gives 1,00,000.
 - **Dates**: a transaction stores `dateTime` (UTC millis) plus `zoneId` plus `localDate` (an Int in yyyyMMdd form, from `DayKey`). Calendar and day grouping always use `localDate`.
   - Today in composables is `LocalToday.current` (`ui/components/Today.kt`): it changes at midnight and on return to the app. A remembered `LocalDate.now()` stays on yesterday, and new entries got the wrong day.
+  - Write dates with `localizedDate` / `localizedDateTime` (`core/locale/RegionalEnglish.kt`), never `DateTimeFormatter.ofLocalizedDate`: Android has English for about 100 regions and writes it like in the US elsewhere, so 3 December was "12/3/26" in Nepal or Saudi Arabia, and a statement's 03/12 became March (`isDayFirst`). For amounts there, `MoneyFormatter` takes the signs and grouping of the language spoken in the region.
+  - The only date picker is `DatePickDialog`: Material's own knows the app's language but not the region, so with "English" chosen typing 03/12 meant March.
+  - A date or choice held by a dialog is `rememberSaveable`. With `remember` the payback date silently went back to today when the phone was turned.
   - Month periods honour `monthStartDay`, which is limited to 1–28 (`Periods`).
 - **Database**: Room schemas are exported to `app/schemas/`.
   - Every version bump needs an entry in `Migrations.ALL` and a step in `androidTest/.../MigrationTest`.
@@ -64,9 +67,10 @@ The product spec is `theorder.md` and the approved Phase 0 plan is `PLAN.md`. Wo
 - **Icons**: category and account icons are emoji strings, so there's no icon library. Navigation icons come from material-icons-core plus two vector drawables.
 - **Strings**: all user-facing strings go in `res/values/strings.xml`. `generateLocaleConfig` is on.
   - Per-app language goes through `AppLanguage`, which wraps AppCompatDelegate and uses the `autoStoreLocales` service for API 29–32.
-  - Languages: English, Hindi, Marathi. Add one with `values-xx` and its tag in `AppLanguage.supported`; `docs/TRANSLATING.md` tells others how (linked in the language picker, `language_more`). `MissingTranslation` lint is off: missing texts show in English.
+  - Languages: English, Hindi, Marathi. Add one with `values-xx` and its tag in `AppLanguage.supported`; `docs/TRANSLATING.md` tells others how (linked in the language picker, `language_more`). The build keeps only the languages with a `values-xx` folder (`localeFilters`), also of the libraries' texts. `MissingTranslation` lint is off: missing texts show in English.
+  - On a phone in any other language everything is English (`textLocale`): texts, months, digits, the date picker. Without that, Bengali phones showed "৫০.০০₹" and "ডিসেম্বর" between English buttons.
   - A new text needs Hindi and Marathi (`LanguagesTest`), **except** what the app says in Tell AI (`chat_`, `fact_`, `tips_`, `make_`, `made_`, `ask_`, `freq_`): the user wants the AI left as it was, so its prompts, rules and replies stay in English. A model that knows the language answers in it by itself.
-  - Only words change, never numbers (user's wish): digits 0-9, lakh grouping and K/L/Cr in every language. Marathi needs help for that: `withLatinDigits`, `formattingLocale`, and `MoneyFormatter` uses Hindi's pattern.
+  - Only words change, never numbers (user's wish): digits 0-9, lakh grouping and K/L/Cr in every language. `textLocale` and `formattingLocale` see to the digits; Marathi also needs Hindi's pattern for the grouping (`MoneyFormatter`). `LanguagesTest` checks every language offered.
   - Outside activities take texts from `context.inAppLanguage()` (notifications, widgets, workers), or Android 10 to 12 use the phone's language.
   - Button names quoted in a text must match the button in that language. Line breaks in strings.xml are `\n`; real ones become spaces.
 - **Architecture**: single activity (`AppCompatActivity`, needed for per-app locales on older APIs).

@@ -5,6 +5,7 @@ import androidx.compose.foundation.selection.toggleable
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.toggleableState
+import com.androidwalesir.accuratemoneytracker.core.locale.localizedDate
 import com.androidwalesir.accuratemoneytracker.ui.components.AskDismiss
 import com.androidwalesir.accuratemoneytracker.ui.components.AskDialog
 import com.androidwalesir.accuratemoneytracker.ui.theme.sheetColor
@@ -342,7 +343,7 @@ private fun groupTitle(g: ClearGroup, by: ClearBy): String {
     return when (by) {
         ClearBy.MONTHS -> DateTimeFormatter.ofPattern("LLLL yyyy", locale).format(g.start)
         ClearBy.WEEKS -> DateTimeFormatter.ofPattern("d MMM", locale).format(g.start) + " – " + DateTimeFormatter.ofPattern("d MMM yyyy", locale).format(g.start.plusDays(6))
-        ClearBy.DAYS -> DateTimeFormatter.ofLocalizedDate(FormatStyle.FULL).withLocale(locale).format(g.start)
+        ClearBy.DAYS -> localizedDate(FormatStyle.FULL, locale).format(g.start)
     }
 }
 

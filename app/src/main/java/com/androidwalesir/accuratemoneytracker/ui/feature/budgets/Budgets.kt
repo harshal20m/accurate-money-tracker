@@ -1,5 +1,7 @@
 package com.androidwalesir.accuratemoneytracker.ui.feature.budgets
 
+import androidx.compose.runtime.saveable.rememberSaveable
+import com.androidwalesir.accuratemoneytracker.core.locale.localizedDate
 import com.androidwalesir.accuratemoneytracker.ui.components.AddButton
 import com.androidwalesir.accuratemoneytracker.ui.components.AskDismiss
 import com.androidwalesir.accuratemoneytracker.ui.components.AskConfirm
@@ -51,7 +53,6 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -104,7 +105,6 @@ import kotlinx.coroutines.launch
 import java.time.Instant
 import java.time.LocalDate
 import java.time.ZoneOffset
-import java.time.format.DateTimeFormatter
 import java.time.format.FormatStyle
 import com.androidwalesir.accuratemoneytracker.work.WorkScheduler
 import javax.inject.Inject
@@ -155,7 +155,7 @@ fun budgetName(b: BudgetEntity, categories: Map<Long, CategoryEntity>): String =
 @Composable
 private fun BudgetCard(st: BudgetStatus, base: CurrencyCode, categories: Map<Long, CategoryEntity>, onClick: () -> Unit) {
     val f = LocalFormatting.current.money
-    val df = DateTimeFormatter.ofLocalizedDate(FormatStyle.MEDIUM).withLocale(LocalFormatting.current.locale)
+    val df = localizedDate(FormatStyle.MEDIUM, LocalFormatting.current.locale)
     val over = st.remainingMinor < 0
     val name = budgetName(st.budget, categories)
     val spent = Money(st.spentMinor, base)
@@ -309,9 +309,9 @@ class BudgetEditViewModel @Inject constructor(
 fun BudgetEditScreen(onBack: () -> Unit, vm: BudgetEditViewModel = hiltViewModel()) {
     val s by vm.state.collectAsStateWithLifecycle()
     val decimal = LocalFormatting.current.money.decimalSeparator
-    val df = DateTimeFormatter.ofLocalizedDate(FormatStyle.MEDIUM).withLocale(LocalFormatting.current.locale)
+    val df = localizedDate(FormatStyle.MEDIUM, LocalFormatting.current.locale)
     LaunchedEffect(s.done) { if (s.done) onBack() }
-    var dialog by remember { mutableStateOf<String?>(null) }
+    var dialog by rememberSaveable { mutableStateOf<String?>(null) }
 
     Scaffold(
         topBar = {

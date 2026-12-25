@@ -2,6 +2,7 @@ package com.androidwalesir.accuratemoneytracker.ui.feature.insights
 
 import androidx.compose.foundation.layout.FlowRow
 import androidx.lifecycle.SavedStateHandle
+import com.androidwalesir.accuratemoneytracker.core.locale.localizedDate
 import com.androidwalesir.accuratemoneytracker.export.sentence
 import com.androidwalesir.accuratemoneytracker.ui.navigation.LocalNavBarSpace
 import android.net.Uri
@@ -85,7 +86,6 @@ import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import java.time.Clock
 import java.time.LocalDate
-import java.time.format.DateTimeFormatter
 import java.time.format.FormatStyle
 import javax.inject.Inject
 
@@ -207,7 +207,7 @@ fun ReportsTab(onRequestNotifications: () -> Unit, vm: ReportsViewModel = hiltVi
     val snackbar = LocalSnackbar.current
     val scope = rememberCoroutineScope()
     val formatting = LocalFormatting.current
-    val df = DateTimeFormatter.ofLocalizedDate(FormatStyle.MEDIUM).withLocale(formatting.locale)
+    val df = localizedDate(FormatStyle.MEDIUM, formatting.locale)
     val title = stringResource(if (s.kind == ReportKind.WEEK) R.string.report_weekly else R.string.report_monthly)
     val uncategorized = stringResource(R.string.tx_uncategorized)
 

@@ -1,5 +1,6 @@
 package com.androidwalesir.accuratemoneytracker.ui.feature.settings
 
+import com.androidwalesir.accuratemoneytracker.core.locale.localizedDate
 import com.androidwalesir.accuratemoneytracker.ui.LocalFormatting
 import com.androidwalesir.accuratemoneytracker.core.money.Money
 import com.androidwalesir.accuratemoneytracker.core.money.CurrencyCode
@@ -63,6 +64,7 @@ import com.androidwalesir.accuratemoneytracker.ui.components.ValueRow
 import com.androidwalesir.accuratemoneytracker.ui.components.languageLabel
 import com.androidwalesir.accuratemoneytracker.ui.uiLocale
 import java.time.DayOfWeek
+import java.time.format.FormatStyle
 import java.time.format.TextStyle
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -254,7 +256,7 @@ fun SettingsScreen(onBack: () -> Unit, onCategories: () -> Unit, onProjects: () 
 @Composable
 private fun fxSummary(rates: FxRates, base: CurrencyCode?): String {
     val f = LocalFormatting.current
-    val date = java.time.format.DateTimeFormatter.ofLocalizedDate(java.time.format.FormatStyle.MEDIUM).withLocale(f.locale).format(rates.date)
+    val date = localizedDate(FormatStyle.MEDIUM, f.locale).format(rates.date)
     if (base == null) return date
     val samples = listOf("USD", "EUR", "GBP", "INR").map(::CurrencyCode).filter { it != base }.take(3)
         .mapNotNull { c -> rates.convert(Money.ofMajor(java.math.BigDecimal.ONE, c), base)?.let { "1 ${c.code} = ${f.exact.format(it)}" } }

@@ -6,6 +6,7 @@ import android.graphics.Typeface
 import android.graphics.pdf.PdfDocument
 import android.net.Uri
 import com.androidwalesir.accuratemoneytracker.R
+import com.androidwalesir.accuratemoneytracker.core.locale.localizedDate
 import com.androidwalesir.accuratemoneytracker.core.money.CurrencyCode
 import com.androidwalesir.accuratemoneytracker.core.money.Money
 import com.androidwalesir.accuratemoneytracker.core.money.MoneyFormatter
@@ -17,7 +18,6 @@ import com.androidwalesir.accuratemoneytracker.domain.InsightsCalculator
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import java.io.OutputStreamWriter
-import java.time.format.DateTimeFormatter
 import java.time.format.FormatStyle
 import java.util.Locale
 
@@ -80,7 +80,7 @@ object ReportExport {
     suspend fun writePdf(context: Context, uri: Uri, r: ReportData, locale: Locale) = withContext(Dispatchers.IO) {
         val res = context.resources
         val f = MoneyFormatter(locale)
-        val df = DateTimeFormatter.ofLocalizedDate(FormatStyle.MEDIUM).withLocale(locale)
+        val df = localizedDate(FormatStyle.MEDIUM, locale)
         val doc = PdfDocument()
         val w = 595
         val h = 842
@@ -162,7 +162,7 @@ object ReportExport {
             y += 6f; page!!.canvas.drawLine(margin, y, w - margin, y, rule); y += 12f
         }
         tableHeader()
-        val shortDate = DateTimeFormatter.ofLocalizedDate(FormatStyle.SHORT).withLocale(locale)
+        val shortDate = localizedDate(FormatStyle.SHORT, locale)
         for (row in r.rows) {
             if (y + 14f > h - margin) { newPage(); tableHeader() }
             val t = row.tx

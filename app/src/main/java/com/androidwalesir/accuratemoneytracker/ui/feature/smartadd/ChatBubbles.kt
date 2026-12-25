@@ -1,10 +1,12 @@
 package com.androidwalesir.accuratemoneytracker.ui.feature.smartadd
 
+import com.androidwalesir.accuratemoneytracker.core.locale.localizedDate
 import com.androidwalesir.accuratemoneytracker.data.db.entity.HabitEvaluation
 import com.androidwalesir.accuratemoneytracker.data.db.entity.RecurringMode
 import com.androidwalesir.accuratemoneytracker.data.db.entity.Frequency
 import com.androidwalesir.accuratemoneytracker.domain.MakeCommands
 import com.androidwalesir.accuratemoneytracker.ui.components.LocalToasts
+import java.time.format.FormatStyle
 import kotlinx.coroutines.launch
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.platform.LocalClipboard
@@ -260,7 +262,7 @@ private fun fullText(turn: ChatTurn, names: Map<Long, String>): String {
     ((r as? Reply.Confirm)?.change as? PendingChange.DeleteEntries)?.let { entries += it.rows }
     val f = LocalFormatting.current
     // A date, not "Today": this is read again on other days.
-    val day = remember(f.locale) { java.time.format.DateTimeFormatter.ofLocalizedDate(java.time.format.FormatStyle.MEDIUM).withLocale(f.locale) }
+    val day = remember(f.locale) { localizedDate(FormatStyle.MEDIUM, f.locale) }
     entries.forEach { row ->
         lines += "• " + TransactionTitle(row) + "  " + f.money.format(Money(row.tx.amountMinor, CurrencyCode(row.tx.currency))) + "  (" + day.format(DayKey.toDate(row.tx.localDate)) + ")"
     }

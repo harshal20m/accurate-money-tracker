@@ -34,7 +34,7 @@ Short everyday words are best, the way people around you talk about money. Butto
 
 - Add the code to `AppLanguage.supported` in `ui/AppLocale.kt`.
 - `./gradlew testGithubDebugUnitTest --tests '*LanguagesTest*'` checks that no placeholder got lost.
-- If the language has its own digits, look at `formattingLocale` in the same file.
+- Amounts keep the digits 0-9 and the lakh grouping in every language. If the test complains about that, look at `MoneyFormatter`, which already helps Marathi.
 
 ## Rights
 

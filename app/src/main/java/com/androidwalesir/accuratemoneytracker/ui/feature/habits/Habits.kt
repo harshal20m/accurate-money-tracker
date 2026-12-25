@@ -1,5 +1,6 @@
 package com.androidwalesir.accuratemoneytracker.ui.feature.habits
 
+import androidx.compose.runtime.saveable.rememberSaveable
 import com.androidwalesir.accuratemoneytracker.ui.components.AddButton
 import com.androidwalesir.accuratemoneytracker.ui.components.AskDismiss
 import com.androidwalesir.accuratemoneytracker.ui.components.AskConfirm
@@ -47,7 +48,6 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -339,7 +339,7 @@ fun HabitEditScreen(onBack: () -> Unit, vm: HabitEditViewModel = hiltViewModel()
     val s by vm.state.collectAsStateWithLifecycle()
     val decimal = LocalFormatting.current.exact.decimalSeparator
     LaunchedEffect(s.done) { if (s.done) onBack() }
-    var dialog by remember { mutableStateOf<String?>(null) }
+    var dialog by rememberSaveable { mutableStateOf<String?>(null) }
     Scaffold(
         topBar = {
             TopAppBar(

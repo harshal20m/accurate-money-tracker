@@ -1,5 +1,6 @@
 package com.androidwalesir.accuratemoneytracker.work
 
+import com.androidwalesir.accuratemoneytracker.core.locale.localizedDate
 import com.androidwalesir.accuratemoneytracker.ui.inAppLanguage
 import com.androidwalesir.accuratemoneytracker.domain.LoanReminders
 import com.androidwalesir.accuratemoneytracker.domain.Notices
@@ -31,7 +32,6 @@ import dagger.hilt.android.qualifiers.ApplicationContext
 import kotlinx.coroutines.flow.first
 import java.time.Clock
 import java.time.LocalDate
-import java.time.format.DateTimeFormatter
 import java.time.format.FormatStyle
 import java.util.Locale
 import javax.inject.Inject
@@ -115,7 +115,7 @@ class BackgroundTasks @Inject constructor(
         if (reminders.isEmpty()) return
         val ctx = localized()
         val f = formatter(ctx, p)
-        val dateFmt = DateTimeFormatter.ofLocalizedDate(FormatStyle.MEDIUM).withLocale(ctx.resources.configuration.locales[0])
+        val dateFmt = localizedDate(FormatStyle.MEDIUM, formattingLocale(ctx.resources.configuration.locales[0], p.region))
         for ((rule, date) in reminders) {
             val what = rule.merchant ?: rule.note ?: ctx.getString(kindLabel(rule.kind))
             val amount = f.format(Money(rule.amountMinor, CurrencyCode(rule.currency)))

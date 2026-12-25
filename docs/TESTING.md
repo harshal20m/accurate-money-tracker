@@ -28,6 +28,7 @@ What cost time before:
 - Closing the app behind a file picker: `am kill <package>`, repeated until `pidof` finds nothing (Android 17 only does it once the app is idle).
 - Floating buttons and icons have their name in the content description: `_tap content-desc "Add account"`.
 - `cmd locale set-app-locales <package> --user 0 --locales mr` changes the language like the phone's own settings (Android 13 and up).
+- The phone's own language on `api29`: `settings put system system_locales bn-IN`, wait 4 seconds until it's stored, then `stop` and `start`; `en-US` sets it back. Several work too: `gu-IN,hi-IN,en-IN` must give Hindi. The app's region alone: `set_pref region ES` (decimal comma), `NP` (day first although Android has no English for it).
 - The keyboard autocorrects typed text ("lent" became "let"): `keyboard off` first, `keyboard on` before instrumented tests.
 - The sample data is an old database version on purpose, so every start also tests the migrations. Its dates are around 20 December 2026: set the emulator's date near that, or this month looks empty.
 - `say` types only while the app is in front (`front`): after one `back` too many the words would land in the launcher's web search.

@@ -1,6 +1,7 @@
 package com.androidwalesir.accuratemoneytracker.ui.feature.categories
 
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.runtime.saveable.rememberSaveable
 import com.androidwalesir.accuratemoneytracker.ui.components.AskDismiss
 import com.androidwalesir.accuratemoneytracker.ui.components.AskConfirm
 import com.androidwalesir.accuratemoneytracker.ui.components.AskDialog
@@ -58,7 +59,7 @@ fun CategoryEditScreen(onBack: () -> Unit, vm: CategoryEditViewModel = hiltViewM
     LaunchedEffect(Unit) { vm.load { c -> categoryName(c, res) } }
     LaunchedEffect(s.done) { if (s.done) onBack() }
     var menu by remember { mutableStateOf(false) }
-    var parentDialog by remember { mutableStateOf(false) }
+    var parentDialog by rememberSaveable { mutableStateOf(false) }
     var confirmDelete by remember { mutableStateOf(false) }
 
     Scaffold(

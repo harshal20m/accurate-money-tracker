@@ -1,5 +1,6 @@
 package com.androidwalesir.accuratemoneytracker.ui.feature.onboarding
 
+import android.content.Context
 import com.androidwalesir.accuratemoneytracker.ai.LocalModelStore
 import com.androidwalesir.accuratemoneytracker.ai.LocalModel
 import androidx.lifecycle.ViewModel
@@ -11,13 +12,14 @@ import com.androidwalesir.accuratemoneytracker.data.repo.AccountRepository
 import com.androidwalesir.accuratemoneytracker.data.repo.CategoryRepository
 import com.androidwalesir.accuratemoneytracker.ui.feature.accounts.AccountDraft
 import com.androidwalesir.accuratemoneytracker.ui.feature.accounts.AccountFormErrors
+import com.androidwalesir.accuratemoneytracker.ui.phoneRegion
 import dagger.hilt.android.lifecycle.HiltViewModel
+import dagger.hilt.android.qualifiers.ApplicationContext
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
-import java.util.Locale
 import javax.inject.Inject
 
 data class OnboardingUiState(
@@ -48,6 +50,7 @@ data class OnboardingUiState(
 
 @HiltViewModel
 class OnboardingViewModel @Inject constructor(
+    @param:ApplicationContext private val context: Context,
     private val prefs: UserPrefsRepository,
     private val accounts: AccountRepository,
     private val categories: CategoryRepository,
@@ -59,8 +62,8 @@ class OnboardingViewModel @Inject constructor(
     init {
         viewModelScope.launch {
             val p = prefs.prefs.first()
-            // Re-run setup starts from the saved choices; first run starts from the device locale.
-            val region = p.region.ifEmpty { Locale.getDefault().country.takeIf { it.length == 2 } ?: "US" }
+            // Re-run setup starts from the saved choices; first run starts from the phone's region.
+            val region = p.region.ifEmpty { context.phoneRegion() ?: "US" }
             val currency = p.baseCurrency ?: RegionDefaults.currencyFor(region)
             _state.value = OnboardingUiState(
                 loaded = true,

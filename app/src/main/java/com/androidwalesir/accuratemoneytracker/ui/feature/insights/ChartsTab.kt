@@ -1,5 +1,6 @@
 package com.androidwalesir.accuratemoneytracker.ui.feature.insights
 
+import com.androidwalesir.accuratemoneytracker.core.locale.localizedDate
 import com.androidwalesir.accuratemoneytracker.ui.navigation.LocalNavBarSpace
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
@@ -53,7 +54,6 @@ import com.androidwalesir.accuratemoneytracker.ui.theme.expenseColor
 import com.androidwalesir.accuratemoneytracker.ui.theme.incomeColor
 import java.time.Instant
 import java.time.ZoneOffset
-import java.time.format.DateTimeFormatter
 import java.time.format.FormatStyle
 import java.time.format.TextStyle
 
@@ -176,7 +176,7 @@ private fun CardTitle(text: String) =
 private fun FilterBar(s: InsightsUi, open: (String) -> Unit) {
     val f = s.filter
     val locale = LocalFormatting.current.locale
-    val df = DateTimeFormatter.ofLocalizedDate(FormatStyle.MEDIUM).withLocale(locale)
+    val df = localizedDate(FormatStyle.MEDIUM, locale)
     Row(
         Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(horizontal = 12.dp, vertical = 4.dp),
         horizontalArrangement = Arrangement.spacedBy(8.dp),
@@ -261,7 +261,7 @@ private fun BucketsCard(s: InsightsUi, currency: CurrencyCode) {
     }
     val peak = r.buckets.maxByOrNull { it.expenseMinor }
     val spoken = peak?.takeIf { it.expenseMinor > 0 }?.let {
-        stringResource(R.string.insights_peak, DateTimeFormatter.ofLocalizedDate(FormatStyle.MEDIUM).withLocale(locale).format(it.start), f.formatSpoken(Money(it.expenseMinor, currency)))
+        stringResource(R.string.insights_peak, localizedDate(FormatStyle.MEDIUM, locale).format(it.start), f.formatSpoken(Money(it.expenseMinor, currency)))
     } ?: ""
     MoneyColumnChart(listOf(r.buckets.map { it.expenseMinor }), listOf(expenseColor()), currency, { labels.getOrElse(it) { "" } }, spoken)
 }
