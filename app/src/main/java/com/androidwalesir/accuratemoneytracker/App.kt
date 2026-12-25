@@ -71,7 +71,13 @@ class App : Application(), Configuration.Provider {
         appScope.launch {
             prefs.prefs.map { listOf(it.design, it.theme, it.dynamicColor, it.region) }.distinctUntilChanged().drop(1).collect { scheduler.refreshWidgets() }
         }
-        appScope.launch { com.androidwalesir.accuratemoneytracker.widget.NewDayReceiver.arm(this@App) }
+        // Only with a widget: it would open the database at every start for nothing.
+        appScope.launch {
+            com.androidwalesir.accuratemoneytracker.widget.NewDayReceiver.placed
+                .flatMapLatest { if (it) com.androidwalesir.accuratemoneytracker.widget.Widgets.changes(this@App) else kotlinx.coroutines.flow.emptyFlow() }
+                .collect { scheduler.refreshWidgets() }
+        }
+        appScope.launch { com.androidwalesir.accuratemoneytracker.widget.NewDayReceiver.catchUp(this@App) }
         // Sets, moves or cancels the daily reminder's alarm (also at start, in case it was lost).
         appScope.launch { prefs.prefs.map { it.reminder }.distinctUntilChanged().collect(reminders::schedule) }
     }

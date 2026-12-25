@@ -3,6 +3,8 @@ package com.androidwalesir.accuratemoneytracker.ui
 import androidx.compose.ui.test.waitUntilAtLeastOneExists
 import androidx.compose.ui.test.waitUntilDoesNotExist
 import androidx.compose.ui.test.hasTestTag
+import androidx.compose.ui.test.assertIsEnabled
+import androidx.compose.ui.test.assertIsNotEnabled
 import android.content.Context
 import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.hasText
@@ -25,7 +27,7 @@ import org.junit.runner.RunWith
 import java.io.File
 
 /**
- * First-run flow on a clean install: 3 required steps with defaults, then the optional checklist.
+ * First-run flow on a clean install: the required steps with defaults and a chosen look, then the optional checklist.
  * Data is wiped before the activity (and so Hilt's DataStore/Room singletons) is created.
  */
 @OptIn(ExperimentalTestApi::class)
@@ -45,6 +47,11 @@ class OnboardingFlowTest {
         ActivityScenario.launch(AppActivity::class.java).use {
             compose.waitUntilAtLeastOneExists(hasText(s(R.string.onboarding_welcome_title)), 10_000)
             compose.onNodeWithTag("onboarding_continue").performClick()          // language & region
+            // The look has to be chosen: nothing is ticked and there's no way on before that.
+            compose.onNodeWithText(s(R.string.onboarding_look_title)).assertExists()
+            compose.onNodeWithTag("onboarding_continue").assertIsNotEnabled()
+            compose.onNodeWithTag("design_AURORA").performClick()
+            compose.onNodeWithTag("onboarding_continue").assertIsEnabled().performClick()
             compose.onNodeWithText(s(R.string.onboarding_currency_title)).assertExists()
             compose.onNodeWithTag("onboarding_continue").performClick()          // base currency
             compose.onNodeWithText(s(R.string.onboarding_account_title)).assertExists()

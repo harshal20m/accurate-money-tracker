@@ -1,0 +1,22 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- The app icon's background for a design. Made by tools/icons.py: change it there. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:aapt="http://schemas.android.com/aapt"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="108"
+    android:viewportHeight="108">
+    <path android:pathData="M0,0h108v108h-108z">
+        <aapt:attr name="android:fillColor"><gradient android:startX="0" android:startY="0" android:endX="108" android:endY="108" android:type="linear">
+            <item android:color="#FF14614B" android:offset="0" />
+            <item android:color="#FF062119" android:offset="1" />
+        </gradient></aapt:attr>
+    </path>
+    <path android:pathData="M8,122a46,46 0,1 1,92 0a46,46 0,1 1,-92 0z" android:strokeColor="#A6E0C27A" android:strokeWidth="1" android:strokeLineCap="round" android:strokeLineJoin="round" />
+    <path android:pathData="M5,122a49,49 0,1 1,98 0a49,49 0,1 1,-98 0z" android:strokeColor="#A6E0C27A" android:strokeWidth="0.5" android:strokeLineCap="round" android:strokeLineJoin="round" />
+    <path android:pathData="M-20,122a74,74 0,1 1,148 0a74,74 0,1 1,-148 0z" android:strokeColor="#A6E0C27A" android:strokeWidth="0.9" android:strokeLineCap="round" android:strokeLineJoin="round" />
+    <path android:pathData="M-46,122a100,100 0,1 1,200 0a100,100 0,1 1,-200 0z" android:strokeColor="#A6E0C27A" android:strokeWidth="1.1" android:strokeLineCap="round" android:strokeLineJoin="round" />
+    <path android:pathData="M-49,122a103,103 0,1 1,206 0a103,103 0,1 1,-206 0z" android:strokeColor="#A6E0C27A" android:strokeWidth="0.5" android:strokeLineCap="round" android:strokeLineJoin="round" />
+    <path android:pathData="M102.73,116.88L153.45,111.55M100.6,106.86L149.11,91.1M96.44,97.5L140.6,72M90.41,89.21L128.31,55.09M82.8,82.36L112.78,41.1M73.93,77.24L94.67,30.65M64.19,74.07L74.79,24.19M54,73L54,22M43.81,74.07L33.21,24.19M34.07,77.24L13.33,30.65M25.2,82.36L-4.78,41.1M17.59,89.21L-20.31,55.09M11.56,97.5L-32.6,72M7.4,106.86L-41.11,91.1M5.27,116.88L-45.45,111.55" android:strokeColor="#8CE0C27A" android:strokeWidth="0.8" android:strokeLineCap="round" android:strokeLineJoin="round" />
+    <path android:pathData="M128,122L166,122M126.38,106.61L163.55,98.71M121.6,91.9L156.32,76.45M113.87,78.5L144.61,56.17M103.52,67.01L128.94,38.77M91,57.91L110,25.01M76.87,51.62L88.61,15.48M61.74,48.41L65.71,10.61M46.26,48.41L42.29,10.61M31.13,51.62L19.39,15.48M17,57.91L-2,25.01M4.48,67.01L-20.94,38.77M-5.87,78.5L-36.61,56.17M-13.6,91.9L-48.32,76.45M-18.38,106.61L-55.55,98.71M-20,122L-58,122" android:strokeColor="#66E0C27A" android:strokeWidth="0.6" android:strokeLineCap="round" android:strokeLineJoin="round" />
+</vector>

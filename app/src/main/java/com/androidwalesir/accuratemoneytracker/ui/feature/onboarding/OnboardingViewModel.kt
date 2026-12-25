@@ -7,6 +7,7 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.androidwalesir.accuratemoneytracker.core.locale.RegionDefaults
 import com.androidwalesir.accuratemoneytracker.core.money.CurrencyCode
+import com.androidwalesir.accuratemoneytracker.data.prefs.AppDesign
 import com.androidwalesir.accuratemoneytracker.data.prefs.UserPrefsRepository
 import com.androidwalesir.accuratemoneytracker.data.repo.AccountRepository
 import com.androidwalesir.accuratemoneytracker.data.repo.CategoryRepository
@@ -44,8 +45,12 @@ data class OnboardingUiState(
     val ram: Long = 0,
     val freeSpace: Long = 0,
     val mobileData: Boolean = false,
+    /** The design the user tapped. Null until then, and the setup waits for it. */
+    val look: AppDesign? = null,
 ) {
-    companion object { const val STEPS = 4; const val AI_STEP = 3 }
+    val canContinue: Boolean get() = step != LOOK_STEP || look != null
+
+    companion object { const val STEPS = 5; const val LOOK_STEP = 1; const val CURRENCY_STEP = 2; const val AI_STEP = 4 }
 }
 
 @HiltViewModel
@@ -72,6 +77,8 @@ class OnboardingViewModel @Inject constructor(
                 currencyTouched = p.baseCurrency != null,
                 draft = AccountDraft(currency = currency),
                 existingAccounts = accounts.count(),
+                // Chosen in an earlier setup, or before the phone closed the app during this one.
+                look = p.design.takeIf { p.baseCurrency != null || it != AppDesign.NONE },
                 aiInstalled = models.isInstalled(p.ai.localModel),
                 ram = models.totalRam(),
                 freeSpace = models.freeSpace(),
@@ -94,7 +101,14 @@ class OnboardingViewModel @Inject constructor(
 
     fun updateDraft(d: AccountDraft) = _state.update { it.copy(draft = d, accountTouched = true, errors = AccountFormErrors()) }
     fun editAccount() = _state.update { it.copy(editingAccount = true) }
-    fun next() = _state.update { it.copy(step = (it.step + 1).coerceAtMost(OnboardingUiState.STEPS - 1)) }
+    fun next() = _state.update { if (it.canContinue) it.copy(step = (it.step + 1).coerceAtMost(OnboardingUiState.STEPS - 1)) else it }
+
+    /** Put on at once, so the choice is made by seeing it. */
+    fun setLook(d: AppDesign) {
+        _state.update { it.copy(look = d) }
+        viewModelScope.launch { prefs.setDesign(d) }
+    }
+
     fun back() = _state.update { it.copy(step = (it.step - 1).coerceAtLeast(0)) }
 
     /** Account step done: checks the account and goes on to the AI step. Nothing is saved yet. */

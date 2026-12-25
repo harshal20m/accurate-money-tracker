@@ -53,6 +53,8 @@ class AddTransactionFlowTest {
             // Onboarding with defaults.
             compose.waitUntilAtLeastOneExists(hasText(s(R.string.onboarding_welcome_title)), 10_000)
             compose.onNodeWithTag("onboarding_continue").performClick()
+            compose.onNodeWithTag("design_NONE").performClick()
+            compose.onNodeWithTag("onboarding_continue").performClick()
             compose.onNodeWithTag("onboarding_continue").performClick()
             compose.onNodeWithTag("onboarding_use_default").performClick()
             compose.onNodeWithTag("onboarding_ai_later").performClick()          // no model download in tests

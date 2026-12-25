@@ -115,9 +115,30 @@ def pop():
 def gold():
     rings = [p(f'M{n(86-r*1.25)},{n(24)}C{n(86-r*1.2)},{n(24-r*.9)} {n(86+r*.9)},{n(24-r*1.1)} {n(86+r*1.2)},{n(24)}C{n(86+r)},{n(24+r*.95)} {n(86-r)},{n(24+r*1.25)} {n(86-r*1.25)},{n(24)}z', None, '#A6D9A94E', .8) for r in range(5, 78, 6)]
     return [p(FULL, lin(0, 0, 108, 108, (0, '#23222A'), (1, '#0B0B0F')))] + rings
+def emerald():
+    x, y = 54, 122; ray = lambda deg, a, b: f'M{n(x+math.cos(math.radians(deg))*a)},{n(y-math.sin(math.radians(deg))*a)}L{n(x+math.cos(math.radians(deg))*b)},{n(y-math.sin(math.radians(deg))*b)}'
+    return [p(FULL, lin(0, 0, 108, 108, (0, '#14614B'), (1, '#062119')))] + [p(oval(x, y, r), None, '#A6E0C27A', w) for r, w in ((46, 1), (49, .5), (74, .9), (100, 1.1), (103, .5))] + \
+        [p(''.join(ray(d, 49, 100) for d in range(6, 180, 12)), None, '#8CE0C27A', .8), p(''.join(ray(d, 74, 112) for d in range(0, 181, 12)), None, '#66E0C27A', .6)]
+def rose():
+    def thread(y, i): return 'M' + 'L'.join(f'{n(x)},{n(y + (i-5)*2.6*(.25+.75*abs(math.sin(x/38+.8))) + 11*math.sin(x/27+.6+i*.05))}' for x in range(-4, 113, 6))
+    return [p(FULL, lin(0, 0, 108, 108, (0, '#5E2A40'), (1, '#1B0C14')))] + [p(thread(y, i), None, '#A6F0B3A4' if i % 4 == 2 else '#66F0B3A4', 1.1 if i % 4 == 2 else .6) for y in (30, 84) for i in range(11)]
+def celestial():
+    return [p(FULL, lin(0, 0, 0, 108, (0, '#26357F'), (1, '#0A1036')))] + [p(oval(26, 80, r), None, '#80F2D896', .8) for r in (14, 24, 36, 50)] + \
+        [p('M29,68.6A12,12 0,1 0 37.4,83A13.5,13.5 0,0 1 29,68.6z', '#FFF7E4B0'), p(oval(59.9, 68.0, 1.9), '#FFB9C8FF'), p(oval(33, 44.7, 2.2), '#FFF2D896')] + stars([(22, 24, .9), (47, 19, .7), (88, 58, .9), (80, 88, .8), (90, 26, .7), (24, 40, .6), (70, 94, .7)])
+def marble():
+    veins = [('M-2,46L12,38L20,40L31,28L44,24L52,14L64,10L74,-2', 1.6, 'D9'), ('M31,28L36,14L46,4L48,-2', .8, '99'), ('M110,58L97,62L90,72L78,76L70,88L55,92L46,103L38,110', 1.7, 'D9'), ('M90,72L98,84L96,96L104,108', .8, '99'), ('M-2,84L10,80L18,86L30,82', .9, '80'), ('M110,28L99,34L93,30', .8, '80')]
+    return [p(FULL, lin(0, 0, 108, 108, (0, '#3A3C45'), (1, '#0D0E10')))] + [p(d, None, '#14FFFFFF', w*6) for d, w, a in veins] + [p(d, None, f'#{a}E6EAF1', w) for d, w, a in veins]
+def amethyst():
+    def crystal(x, y, deg, long, wide):
+        f = lambda *q: 'M' + 'L'.join(f'{n(a)},{n(b)}' for a, b in turned(q, x, y, deg)) + 'z'; l, r, m, t = -wide/2, wide/2, -wide*.1, -long+wide
+        return [p(f((l, 0), (l, t), (0, -long), (m, t+1), (m, 0)), '#FF9A72E6'), p(f((m, 0), (m, t+1), (0, -long), (r, t), (r, 0)), '#FF5A349F'), p(f((l, t), (0, -long), (m, t+1)), '#FFD9C2FF')]
+    out = [p(FULL, lin(0, 0, 108, 108, (0, '#5B34A8'), (1, '#170B2C')))]
+    for q in ((14, 104, -14, 42, 12), (40, 108, 16, 34, 11), (27, 110, 2, 52, 14), (98, 106, 12, 38, 12), (80, 110, -14, 30, 10), (90, 110, -2, 46, 13), (100, -4, 205, 30, 10), (90, -6, 178, 26, 9)): out += crystal(*q)
+    return out + stars([(24, 26, 1), (44, 20, .7), (88, 44, .8), (22, 50, .7)])
 def classic():
     return [p(FULL, lin(0, 0, 108, 108, (0, '#19C2AF'), (1, '#005B53'))), p(oval(54, 52, 46), rad(54, 50, 46, (0, '#33FFFFFF'), (1, '#00FFFFFF')))]
-DESIGNS = {'none': classic, 'aurora': aurora, 'botanical': botanical, 'city_lights': city, 'mountain_dawn': dawn, 'block_print': block, 'great_waves': waves, 'pop_shapes': pop, 'midnight_gold': gold}
+DESIGNS = {'none': classic, 'aurora': aurora, 'botanical': botanical, 'city_lights': city, 'mountain_dawn': dawn, 'block_print': block, 'great_waves': waves, 'pop_shapes': pop, 'midnight_gold': gold,
+           'emerald_deco': emerald, 'rose_noir': rose, 'celestial': celestial, 'black_marble': marble, 'amethyst': amethyst}
 
 
 # ---- output
@@ -155,7 +176,7 @@ def preview(path):
         shape = '<circle cx="54" cy="54" r="36"/>' if round_ else '<rect x="18" y="18" width="72" height="72" rx="20"/>'
         return f'<svg width="{size}" height="{size}" viewBox="18 18 72 72"><defs>{defs}<clipPath id="{k}">{shape}</clipPath></defs><g clip-path="url(#{k})">{body}</g></svg>'
     icon.i = 0
-    names = {'none': 'Classic', 'aurora': 'Aurora', 'botanical': 'Botanical', 'city_lights': 'City lights', 'mountain_dawn': 'Mountain dawn', 'block_print': 'Block print', 'great_waves': 'Great waves', 'pop_shapes': 'Pop shapes', 'midnight_gold': 'Midnight gold'}
+    names = {'none': 'Classic', 'aurora': 'Aurora', 'botanical': 'Botanical', 'city_lights': 'City lights', 'mountain_dawn': 'Mountain dawn', 'block_print': 'Block print', 'great_waves': 'Great waves', 'pop_shapes': 'Pop shapes', 'midnight_gold': 'Midnight gold', 'emerald_deco': 'Emerald deco', 'rose_noir': 'Rose noir', 'celestial': 'Celestial', 'black_marble': 'Black marble', 'amethyst': 'Amethyst'}
     h = '<meta charset=utf-8><body style="margin:0;background:#F3F1EC;font:600 19px Segoe UI;color:#222;width:1300px;padding:28px"><h2 style="margin:0 0 16px">The background follows your design</h2><div style="display:grid;grid-template-columns:repeat(3,1fr);gap:18px">'
     for d, f in DESIGNS.items(): h += f'<div style="background:#fff;border-radius:22px;padding:18px"><div style="display:flex;gap:16px;align-items:end">{icon(f(), front("rupee"), 190)}{icon(f(), front("rupee"), 100, True)}{icon(f(), front("rupee"), 48, True)}</div><div style="margin-top:10px">{names[d]}</div></div>'
     h += '</div><h2 style="margin:26px 0 16px">The coin follows your currency</h2><div style="display:flex;gap:10px">'

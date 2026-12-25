@@ -12,6 +12,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.asAndroidBitmap
 import androidx.compose.ui.graphics.compositeOver
 import androidx.compose.ui.graphics.toArgb
+import androidx.compose.ui.unit.DpSize
 import androidx.glance.color.ColorProvider
 import androidx.glance.color.ColorProviders
 import androidx.glance.unit.ColorProvider
@@ -22,6 +23,8 @@ import com.androidwalesir.accuratemoneytracker.ui.theme.Designs
 import com.androidwalesir.accuratemoneytracker.ui.theme.WallpaperArt
 import com.androidwalesir.accuratemoneytracker.ui.theme.heatColors
 import com.androidwalesir.accuratemoneytracker.ui.theme.plainScheme
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 
 /** The app's look (its design, or its theme and colours) for the widgets. */
 class WidgetLook private constructor(private val design: AppDesign, light: ColorScheme, dark: ColorScheme) {
@@ -68,12 +71,19 @@ class WidgetLook private constructor(private val design: AppDesign, light: Color
         }
     }
 
+    /** Draws what [drawn] will be asked for. */
+    suspend fun prepare(context: Context, sizes: List<DpSize>) = withContext(Dispatchers.Default) {
+        for (s in sizes) if (s != DpSize.Zero) picture(context, s.width.value, s.height.value)
+    }
+
     companion object {
         const val RADIUS = 24f
-        private val pictures = LruCache<Triple<AppDesign, Int, Int>, Bitmap>(6)
+        private val pictures = object : LruCache<Triple<AppDesign, Int, Int>, Bitmap>(16 shl 20) {
+            override fun sizeOf(key: Triple<AppDesign, Int, Int>, value: Bitmap) = value.byteCount
+        }
         private val drawing = Any()
         /** A widget is lower than the phone: where the most beautiful part of each scene is. */
-        private val PART = mapOf(AppDesign.CITY_LIGHTS to 0.75f, AppDesign.MOUNTAIN_DAWN to 0.6f, AppDesign.GREAT_WAVES to 0.15f)
+        private val PART = mapOf(AppDesign.CITY_LIGHTS to 0.75f, AppDesign.MOUNTAIN_DAWN to 0.6f, AppDesign.GREAT_WAVES to 0.15f, AppDesign.ROSE_NOIR to 0.12f, AppDesign.CELESTIAL to 0.48f, AppDesign.BLACK_MARBLE to 0.3f, AppDesign.AMETHYST to 0.84f)
 
         fun of(context: Context, p: UserPrefs): WidgetLook {
             Designs.colors(p.design)?.scheme()?.let { return WidgetLook(p.design, it, it) }

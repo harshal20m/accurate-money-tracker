@@ -23,7 +23,9 @@ import javax.inject.Singleton
 enum class ThemeMode { SYSTEM, LIGHT, DARK, AMOLED }
 
 /** A wallpaper with matching colours (Settings → Design). Stored by name. */
-enum class AppDesign { NONE, AURORA, BOTANICAL, CITY_LIGHTS, MOUNTAIN_DAWN, BLOCK_PRINT, GREAT_WAVES, POP_SHAPES, MIDNIGHT_GOLD }
+enum class AppDesign {
+    NONE, AURORA, BOTANICAL, CITY_LIGHTS, MOUNTAIN_DAWN, BLOCK_PRINT, GREAT_WAVES, POP_SHAPES, MIDNIGHT_GOLD, EMERALD_DECO, ROSE_NOIR, CELESTIAL, BLACK_MARBLE, AMETHYST
+}
 
 /** How one screen gives way to the next (Settings → Animations). */
 enum class ScreenAnimation { SLIDE, FADE, ZOOM, RISE, BOUNCE, NONE }

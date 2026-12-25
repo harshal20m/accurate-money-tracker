@@ -17,6 +17,7 @@ import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.items
 import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.TextAutoSize
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -47,8 +48,10 @@ import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.androidwalesir.accuratemoneytracker.R
@@ -73,6 +76,11 @@ fun AppDesign.labelRes() = when (this) {
     AppDesign.GREAT_WAVES -> R.string.design_waves
     AppDesign.POP_SHAPES -> R.string.design_pop
     AppDesign.MIDNIGHT_GOLD -> R.string.design_gold
+    AppDesign.EMERALD_DECO -> R.string.design_emerald
+    AppDesign.ROSE_NOIR -> R.string.design_rose
+    AppDesign.CELESTIAL -> R.string.design_celestial
+    AppDesign.BLACK_MARBLE -> R.string.design_marble
+    AppDesign.AMETHYST -> R.string.design_amethyst
 }
 
 @StringRes
@@ -86,6 +94,11 @@ private fun AppDesign.hintRes() = when (this) {
     AppDesign.GREAT_WAVES -> R.string.design_waves_hint
     AppDesign.POP_SHAPES -> R.string.design_pop_hint
     AppDesign.MIDNIGHT_GOLD -> R.string.design_gold_hint
+    AppDesign.EMERALD_DECO -> R.string.design_emerald_hint
+    AppDesign.ROSE_NOIR -> R.string.design_rose_hint
+    AppDesign.CELESTIAL -> R.string.design_celestial_hint
+    AppDesign.BLACK_MARBLE -> R.string.design_marble_hint
+    AppDesign.AMETHYST -> R.string.design_amethyst_hint
 }
 
 /** Settings → Design: every design as a small calendar; a tap puts it on at once. */
@@ -114,18 +127,23 @@ fun DesignScreen(onBack: () -> Unit, vm: SettingsViewModel = hiltViewModel()) {
     }
 }
 
+/** A design to tap. [compact] is for the setup, where three stand side by side. */
 @Composable
-private fun DesignCard(d: AppDesign, on: Boolean, onClick: () -> Unit) {
+internal fun DesignCard(d: AppDesign, on: Boolean, compact: Boolean = false, onClick: () -> Unit) {
     val scheme = MaterialTheme.colorScheme
     Surface(
-        selected = on, onClick = onClick, shape = RoundedCornerShape(26.dp), color = scheme.surfaceContainerLow, contentColor = scheme.onSurface,
+        selected = on, onClick = onClick, shape = RoundedCornerShape(if (compact) 20.dp else 26.dp), color = scheme.surfaceContainerLow, contentColor = scheme.onSurface,
         border = if (on) BorderStroke(3.dp, scheme.primary) else BorderStroke(1.dp, scheme.outlineVariant.copy(alpha = 0.5f)),
         modifier = Modifier.semantics { role = Role.RadioButton }.testTag("design_${d.name}"),
     ) {
-        Column(Modifier.padding(8.dp)) {
-            Preview(d, Modifier.fillMaxWidth().aspectRatio(0.62f).clip(RoundedCornerShape(19.dp)).clearAndSetSemantics { })
-            Text((if (on) "✓ " else "") + stringResource(d.labelRes()), Modifier.padding(start = 6.dp, end = 6.dp, top = 8.dp), style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold, maxLines = 1)
-            Text(stringResource(d.hintRes()), Modifier.padding(start = 6.dp, end = 6.dp, bottom = 4.dp), style = MaterialTheme.typography.bodySmall, color = scheme.onSurfaceVariant, minLines = 2, maxLines = 2)
+        Column(Modifier.padding(if (compact) 5.dp else 8.dp)) {
+            Preview(d, Modifier.fillMaxWidth().aspectRatio(if (compact) 0.72f else 0.62f).clip(RoundedCornerShape(if (compact) 16.dp else 19.dp)).clearAndSetSemantics { })
+            if (compact) Text(
+                (if (on) "✓ " else "") + stringResource(d.labelRes()), Modifier.fillMaxWidth().padding(horizontal = 2.dp, vertical = 5.dp),
+                style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.SemiBold, textAlign = TextAlign.Center, maxLines = 1,
+                autoSize = TextAutoSize.StepBased(8.sp, MaterialTheme.typography.labelMedium.fontSize, 0.5.sp),
+            ) else Text((if (on) "✓ " else "") + stringResource(d.labelRes()), Modifier.padding(start = 6.dp, end = 6.dp, top = 8.dp), style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold, maxLines = 1)
+            if (!compact) Text(stringResource(d.hintRes()), Modifier.padding(start = 6.dp, end = 6.dp, bottom = 4.dp), style = MaterialTheme.typography.bodySmall, color = scheme.onSurfaceVariant, minLines = 2, maxLines = 2)
         }
     }
 }

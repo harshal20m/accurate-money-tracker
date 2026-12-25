@@ -1,6 +1,14 @@
 package com.androidwalesir.accuratemoneytracker.ui.feature.onboarding
 
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.lazy.grid.GridCells
+import androidx.compose.foundation.lazy.grid.GridItemSpan
+import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
+import androidx.compose.foundation.lazy.grid.items
+import androidx.compose.foundation.selection.selectableGroup
+import androidx.compose.ui.text.style.TextAlign
 import com.androidwalesir.accuratemoneytracker.core.locale.localizedDate
+import com.androidwalesir.accuratemoneytracker.data.prefs.AppDesign
 import com.androidwalesir.accuratemoneytracker.ui.feature.ai.UseSavedCopy
 import com.androidwalesir.accuratemoneytracker.ui.feature.ai.title
 import com.androidwalesir.accuratemoneytracker.ui.feature.ai.ModelDetails
@@ -61,13 +69,14 @@ import com.androidwalesir.accuratemoneytracker.ui.components.ValueRow
 import com.androidwalesir.accuratemoneytracker.ui.components.languageLabel
 import com.androidwalesir.accuratemoneytracker.ui.feature.accounts.AccountForm
 import com.androidwalesir.accuratemoneytracker.ui.feature.accounts.labelRes
+import com.androidwalesir.accuratemoneytracker.ui.feature.settings.DesignCard
 import com.androidwalesir.accuratemoneytracker.ui.formattingLocale
 import com.androidwalesir.accuratemoneytracker.ui.uiLocale
 import java.time.LocalDate
 import java.time.format.FormatStyle
 import java.time.format.TextStyle
 
-/** Required setup: language & region → base currency → first account. Optional steps live on the home checklist. */
+/** Required setup: language & region → look → base currency → first account, then the AI. Optional steps live on the home checklist. */
 @Composable
 fun OnboardingScreen(vm: OnboardingViewModel = hiltViewModel()) {
     val s by vm.state.collectAsStateWithLifecycle()
@@ -80,41 +89,41 @@ fun OnboardingScreen(vm: OnboardingViewModel = hiltViewModel()) {
 
     Scaffold(
         bottomBar = {
-            Row(
-                Modifier.fillMaxWidth().navigationBarsPadding().imePadding().padding(16.dp),
-                horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                if (s.step > 0) TextButton(onClick = vm::back) { Text(stringResource(R.string.action_back)) } else Spacer(Modifier)
-                if (s.step < OnboardingUiState.AI_STEP - 1) {
-                    Button(onClick = vm::next, modifier = Modifier.testTag("onboarding_continue")) { Text(stringResource(R.string.action_continue)) }
-                } else if (s.step == OnboardingUiState.AI_STEP - 1 && s.editingAccount) {
-                    Button(onClick = { vm.accountChosen(true, decimalSeparator, defaultName) }) { Text(stringResource(R.string.action_continue)) }
-                } else if (s.step == OnboardingUiState.AI_STEP) {
-                    val later = !s.aiInstalled && s.aiModels.any { it !in s.aiProblems }
-                    TextButton(onClick = { vm.finish(decimalSeparator, defaultName) }, enabled = !s.saving, modifier = Modifier.testTag("onboarding_ai_later")) {
-                        Text(stringResource(if (later) R.string.onboarding_ai_later else R.string.onboarding_finish))
+            Column(Modifier.navigationBarsPadding().imePadding().padding(16.dp)) {
+                if (!s.canContinue) Text(
+                    stringResource(R.string.onboarding_look_pick), Modifier.fillMaxWidth().padding(bottom = 4.dp),
+                    style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSurfaceVariant, textAlign = TextAlign.Center,
+                )
+                Row(
+                    Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    if (s.step > 0) TextButton(onClick = vm::back) { Text(stringResource(R.string.action_back)) } else Spacer(Modifier)
+                    if (s.step < OnboardingUiState.AI_STEP - 1) {
+                        Button(onClick = vm::next, enabled = s.canContinue, modifier = Modifier.testTag("onboarding_continue")) { Text(stringResource(R.string.action_continue)) }
+                    } else if (s.step == OnboardingUiState.AI_STEP - 1 && s.editingAccount) {
+                        Button(onClick = { vm.accountChosen(true, decimalSeparator, defaultName) }) { Text(stringResource(R.string.action_continue)) }
+                    } else if (s.step == OnboardingUiState.AI_STEP) {
+                        val later = !s.aiInstalled && s.aiModels.any { it !in s.aiProblems }
+                        TextButton(onClick = { vm.finish(decimalSeparator, defaultName) }, enabled = !s.saving, modifier = Modifier.testTag("onboarding_ai_later")) {
+                            Text(stringResource(if (later) R.string.onboarding_ai_later else R.string.onboarding_finish))
+                        }
                     }
                 }
             }
         },
     ) { padding ->
-        Column(
+        if (s.step == OnboardingUiState.LOOK_STEP) LookStep(s, vm::setLook, Modifier.padding(padding))
+        else Column(
             Modifier.padding(padding).fillMaxSize().imePadding().verticalScroll(rememberScrollState()).padding(horizontal = 24.dp),
             horizontalAlignment = Alignment.CenterHorizontally,
         ) {
             Column(Modifier.widthIn(max = 600.dp).fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                LinearProgressIndicator(
-                    progress = { (s.step + 1f) / OnboardingUiState.STEPS },
-                    modifier = Modifier.fillMaxWidth().padding(top = 16.dp),
-                )
-                Text(
-                    stringResource(R.string.onboarding_step, s.step + 1, OnboardingUiState.STEPS),
-                    style = MaterialTheme.typography.labelLarge,
-                )
+                Progress(s)
                 when (s.step) {
                     0 -> LanguageRegionStep(s, onLanguage = { dialog = "language" }, onRegion = { dialog = "region" })
-                    1 -> CurrencyStep(s, onChange = { dialog = "currency" })
+                    OnboardingUiState.CURRENCY_STEP -> CurrencyStep(s, onChange = { dialog = "currency" })
                     OnboardingUiState.AI_STEP -> AiStep(s, onChoose = vm::chooseModel, onMobileData = vm::setMobileData, onDownload = { vm.downloadAi(decimalSeparator, defaultName) }, onRestored = vm::aiRestored)
                     else -> AccountStep(
                         s,
@@ -134,6 +143,30 @@ fun OnboardingScreen(vm: OnboardingViewModel = hiltViewModel()) {
         "language" -> LanguagePickerDialog(AppLanguage.current(), { AppLanguage.set(it) }, { dialog = null })
         "region" -> RegionPickerDialog(s.region, vm::setRegion) { dialog = null }
         "currency" -> CurrencyPickerDialog(s.currency, listOf(RegionDefaults.currencyFor(s.region)), vm::setCurrency) { dialog = null }
+    }
+}
+
+@Composable
+private fun Progress(s: OnboardingUiState) {
+    LinearProgressIndicator(progress = { (s.step + 1f) / OnboardingUiState.STEPS }, modifier = Modifier.fillMaxWidth().padding(top = 16.dp))
+    Text(stringResource(R.string.onboarding_step, s.step + 1, OnboardingUiState.STEPS), style = MaterialTheme.typography.labelLarge)
+}
+
+/** Every design as a small calendar. A tap puts it on, and the setup itself wears it from then on. */
+@Composable
+private fun LookStep(s: OnboardingUiState, onChoose: (AppDesign) -> Unit, modifier: Modifier) = Box(modifier.fillMaxSize(), contentAlignment = Alignment.TopCenter) {
+    LazyVerticalGrid(
+        GridCells.Adaptive(92.dp), Modifier.widthIn(max = 648.dp).fillMaxSize().padding(horizontal = 24.dp).selectableGroup(),
+        horizontalArrangement = Arrangement.spacedBy(10.dp), verticalArrangement = Arrangement.spacedBy(10.dp),
+    ) {
+        item(span = { GridItemSpan(maxLineSpan) }) {
+            Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                Progress(s)
+                Title(stringResource(R.string.onboarding_look_title), stringResource(R.string.onboarding_look_body))
+            }
+        }
+        items(AppDesign.entries, key = { it.name }) { d -> DesignCard(d, s.look == d, compact = true) { onChoose(d) } }
+        item(span = { GridItemSpan(maxLineSpan) }) { Spacer(Modifier.padding(4.dp)) }
     }
 }
 

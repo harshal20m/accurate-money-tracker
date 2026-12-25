@@ -1,6 +1,27 @@
 package com.androidwalesir.accuratemoneytracker.widget
 
+import android.annotation.SuppressLint
+import android.appwidget.AppWidgetManager
+import android.content.ComponentName
+import android.text.format.DateFormat
+import android.util.Log
 import android.util.TypedValue
+import androidx.core.content.edit
+import androidx.glance.ExperimentalGlanceApi
+import androidx.glance.appwidget.runComposition
+import com.androidwalesir.accuratemoneytracker.core.locale.forDates
+import com.androidwalesir.accuratemoneytracker.data.db.entity.CategoryType
+import com.androidwalesir.accuratemoneytracker.data.db.entity.TransactionType
+import com.androidwalesir.accuratemoneytracker.domain.GoalMath
+import com.androidwalesir.accuratemoneytracker.ui.feature.categories.categoryName
+import com.androidwalesir.accuratemoneytracker.work.BackgroundTasks
+import java.time.format.DateTimeFormatter
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.Dispatchers
 import androidx.compose.runtime.produceState
@@ -34,7 +55,6 @@ import androidx.glance.appwidget.action.actionStartActivity
 import androidx.glance.appwidget.appWidgetBackground
 import androidx.glance.appwidget.cornerRadius
 import androidx.glance.appwidget.provideContent
-import androidx.glance.appwidget.updateAll
 import androidx.glance.background
 import androidx.glance.layout.Alignment
 import androidx.glance.layout.Box
@@ -84,6 +104,7 @@ import java.time.DayOfWeek
 import java.time.LocalDate
 import java.time.format.TextStyle as DayTextStyle
 import java.util.Locale
+import kotlinx.coroutines.withTimeoutOrNull
 
 @EntryPoint
 @InstallIn(SingletonComponent::class)
@@ -94,7 +115,14 @@ interface WidgetEntryPoint {
     fun database(): AppDatabase
 }
 
-/** Everything the three widgets show, loaded once per update (base-currency totals, like the calendar). */
+/** One of the user's most used categories. */
+class QuickCategory(val id: Long, val icon: String, val name: String)
+
+/** The savings goal and the recurring payment to show; null when there's none. */
+class GoalFigures(val icon: String, val name: String, val leftMinor: Long, val fraction: Float, val currency: CurrencyCode)
+class NextPayment(val icon: String, val name: String, val amount: Money, val day: LocalDate)
+
+/** Everything the widgets show, loaded once per update (base-currency totals, like the calendar). */
 data class WidgetData(
     val ready: Boolean,
     val base: CurrencyCode?,
@@ -109,8 +137,15 @@ data class WidgetData(
     val f: MoneyFormatter,
     val ctx: Context,
     val look: WidgetLook,
+    /** The seven days up to today, oldest first. */
+    val lastDays: List<Pair<LocalDate, Long>> = emptyList(),
+    val quick: List<QuickCategory> = emptyList(),
+    val goal: GoalFigures? = null,
+    val next: NextPayment? = null,
     /** The app's language, for weekday names. */
     val locale: Locale = ctx.resources.configuration.locales[0] ?: Locale.getDefault(),
+    /** The app's language as it's written in the user's region: "25 Dec" in India, "Dec 25" in the US. */
+    val dates: Locale = locale,
 ) {
     fun percent(part: Float): String = java.text.NumberFormat.getPercentInstance(formattingLocale(locale, "")).format(part.toDouble())
 
@@ -119,21 +154,30 @@ data class WidgetData(
 
     fun money(minor: Long) = base?.let { f.format(Money(minor, it)) } ?: ""
 
-    /** The largest font from [sp] down to [min] in which the whole amount fits, or [sp] when it has to be shortened anyway. */
-    fun fontFor(minor: Long, widthDp: Float, sp: Int, min: Int): Int = (sp downTo min).firstOrNull { width(money(minor), it) <= widthDp } ?: sp
+    /** A date without its year: "25 Dec", or "Fri, 25 Dec". */
+    fun day(d: LocalDate, weekday: Boolean = false): String =
+        DateTimeFormatter.ofPattern(DateFormat.getBestDateTimePattern(dates, if (weekday) "EEEdMMM" else "dMMM"), dates).format(d)
 
-    /** The whole amount if it fits [widthDp] in bold [sp] text, else shortened: "₹1.85L", "₹1.9L", "₹2L", or "₹976". */
-    fun money(minor: Long, widthDp: Float, sp: Int): String {
-        val full = money(minor)
-        val m = Money(minor, base ?: return full)
-        val tries = listOf(full) + (2 downTo 0).map { f.formatCompactCurrency(m, it) } + f.formatWhole(m)
-        return tries.firstOrNull { width(it, sp) <= widthDp } ?: tries.minBy { it.length }
+    /** The largest font from [sp] down to [min] for the most exact way to write the amount that fits at all; [sp] if none does. */
+    fun fontFor(minor: Long, widthDp: Float, sp: Int, min: Int, decimals: Boolean = true): Int {
+        val m = Money(minor, base ?: return sp)
+        return forms(m, decimals).dropLast(1).firstNotNullOfOrNull { t -> (sp downTo min).firstOrNull { width(t, it) <= widthDp } } ?: sp
     }
+
+    /** The most exact way to write the amount that fits [widthDp] in bold [sp] text. */
+    fun money(minor: Long, widthDp: Float, sp: Int, decimals: Boolean = true): String = base?.let { money(Money(minor, it), widthDp, sp, decimals) } ?: ""
+
+    fun money(m: Money, widthDp: Float, sp: Int, decimals: Boolean = true): String =
+        forms(m, decimals).let { all -> all.firstOrNull { width(it, sp) <= widthDp } ?: all.minBy { it.length } }
+
+    /** From the most exact to the shortest: "₹32,419.50", "₹32,420", "₹32.42K", "₹32.4K", "₹32K". */
+    private fun forms(m: Money, decimals: Boolean) =
+        listOfNotNull(f.format(m).takeIf { decimals }, f.formatWhole(m)) + (2 downTo 0).map { f.formatCompactCurrency(m, it) }
 
     /** Widgets can't measure text; this is close for bold Roboto. */
     fun width(t: String, sp: Int): Float = dp(sp) * t.sumOf { ch ->
         when {
-            ch.isDigit() -> 0.58
+            ch.isDigit() || ch.category == CharCategory.CURRENCY_SYMBOL -> 0.58
             ch.isWhitespace() || ch in ".,'" -> 0.29
             ch.category == CharCategory.NON_SPACING_MARK -> 0.0
             ch.category == CharCategory.COMBINING_SPACING_MARK -> 0.3
@@ -146,6 +190,9 @@ data class WidgetData(
 
     /** The height of one line in each of these sizes together. */
     fun lines(vararg sp: Int): Float = sp.map { dp(it) }.sum() * 1.35f
+
+    /** Text sizes for lines below each other: as given when [high] has room for them, else all a bit smaller. */
+    fun fit(high: Float, vararg sp: Int): List<Int> = (high / lines(*sp)).coerceAtMost(1f).let { k -> sp.map { (it * k).toInt().coerceAtLeast(6) } }
 
     companion object {
         suspend fun load(context: Context): WidgetData {
@@ -163,18 +210,40 @@ data class WidgetData(
             }
             // A week can begin in the month before.
             val week = Periods.weekContaining(today, firstDay)
-            val all = e.transactions().observeDayTotals(minOf(week.startKey, month.startKey), maxOf(week.endKey, month.endKey)).first()
+            val sevenAgo = today.minusDays(6)
+            val all = e.transactions().observeDayTotals(minOf(week.startKey, month.startKey, DayKey.of(sevenAgo)), maxOf(week.endKey, month.endKey)).first()
             val totals = all.filter { it.localDate in month.startKey..month.endKey }
             val budget = e.budgets().statusesNow().firstOrNull { it.budget.categoryId == null && it.budget.period == BudgetPeriod.MONTHLY }
+            val db = e.database()
+            val categories = db.categoryDao().observeAll(includeArchived = true).first().associateBy { it.id }
+            fun nameOf(id: Long?) = id?.let(categories::get)?.let { categoryName(it, ctx.resources) }
+            val usual = db.transactionDao().mostUsedCategoryIds(TransactionType.EXPENSE, DayKey.of(today.minusDays(90)), QUICK).mapNotNull(categories::get)
+            val quick = (usual + categories.values.filter { it.type == CategoryType.EXPENSE && it.parentId == null }.sortedBy { it.sortOrder }).filterNot { it.isArchived }.distinctBy { it.id }.take(QUICK)
+            // The one that's closest; when all are reached, the last of them.
+            val goals = db.goalDao().observeGoals().first().map { g -> g to GoalMath.plan(g.goal.targetMinor, g.savedMinor, null, today) }
+            val goal = goals.filterNot { it.second.done }.maxByOrNull { it.second.fraction } ?: goals.lastOrNull()
+            val next = db.recurringDao().observeAll().first().filter { it.isActive && it.type == TransactionType.EXPENSE }.minByOrNull { it.nextDueLocalDate }
             return WidgetData(
                 ready = true, base = base, today = today,
                 todaySpent = all.firstOrNull { it.localDate == DayKey.of(today) }?.expenseMinor ?: 0,
                 weekSpent = all.filter { it.localDate in week.startKey..week.endKey }.sumOf { it.expenseMinor },
                 month = month, monthSpent = totals.sumOf { it.expenseMinor }, budget = budget,
                 dayExpense = totals.associate { it.localDate to it.expenseMinor },
-                firstDay = firstDay, f = f, ctx = ctx, look = WidgetLook.of(ctx, p),
+                firstDay = firstDay, f = f, ctx = ctx, look = WidgetLook.of(ctx, p), dates = locale.forDates(),
+                lastDays = (0L..6L).map { sevenAgo.plusDays(it) }.map { day -> day to (all.firstOrNull { it.localDate == DayKey.of(day) }?.expenseMinor ?: 0) },
+                quick = quick.map { QuickCategory(it.id, it.icon, categoryName(it, ctx.resources)) },
+                goal = goal?.let { (g, plan) -> GoalFigures(g.goal.icon, g.goal.name, plan.leftMinor, plan.fraction, CurrencyCode(g.goal.currency)) },
+                next = next?.let { n ->
+                    NextPayment(
+                        n.categoryId?.let(categories::get)?.icon ?: "🔁", n.merchant ?: n.note ?: nameOf(n.categoryId) ?: ctx.getString(BackgroundTasks.kindLabel(n.kind)),
+                        Money(n.amountMinor, CurrencyCode(n.currency)), DayKey.toDate(n.nextDueLocalDate),
+                    )
+                },
             )
         }
+
+        /** As many categories as the widest widget has room for. */
+        private const val QUICK = 6
 
         /**
          * Fresh data whenever the tables or settings behind the widgets change. A Glance session that is
@@ -183,7 +252,7 @@ data class WidgetData(
         @OptIn(ExperimentalCoroutinesApi::class)
         fun changes(context: Context): Flow<WidgetData> {
             val e = EntryPointAccessors.fromApplication(context.applicationContext, WidgetEntryPoint::class.java)
-            val tables = e.database().invalidationTracker.createFlow("transactions", "budgets", "accounts", emitInitialState = false)
+            val tables = e.database().invalidationTracker.createFlow("transactions", "budgets", "accounts", "categories", "goals", "goal_deposits", "recurring_rules", emitInitialState = false)
             // The system hands the new language on a moment after it was chosen.
             return merge(tables, e.prefs().prefs.drop(1), Widgets.languageChanged.onEach { delay(400) }, Widgets.newDay).mapLatest { load(context) }
         }
@@ -197,35 +266,117 @@ object Widgets {
     /** Midnight has passed ([NewDayReceiver]). */
     val newDay = MutableSharedFlow<Unit>(extraBufferCapacity = 1)
 
-    val receivers = listOf(TodayWidgetReceiver::class.java, BudgetWidgetReceiver::class.java, HeatmapWidgetReceiver::class.java)
+    /** Every kind of widget with what draws it. */
+    val kinds: Map<Class<out MoneyWidgetReceiver>, () -> MoneyWidget> = mapOf(
+        TodayWidgetReceiver::class.java to ::TodayWidget, BudgetWidgetReceiver::class.java to ::BudgetWidget, HeatmapWidgetReceiver::class.java to ::HeatmapWidget,
+        SummaryWidgetReceiver::class.java to ::SummaryWidget, LeftTodayWidgetReceiver::class.java to ::LeftTodayWidget, QuickAddWidgetReceiver::class.java to ::QuickAddWidget,
+        LastDaysWidgetReceiver::class.java to ::LastDaysWidget, GoalWidgetReceiver::class.java to ::GoalWidget, NextPaymentWidgetReceiver::class.java to ::NextPaymentWidget,
+    )
 
-    /** Re-renders every placed widget. Called from a worker after data changes (no polling). */
-    suspend fun updateAll(context: Context) {
-        val m = GlanceAppWidgetManager(context)
-        if (m.getGlanceIds(TodayWidget::class.java).isNotEmpty()) TodayWidget().updateAll(context)
-        if (m.getGlanceIds(BudgetWidget::class.java).isNotEmpty()) BudgetWidget().updateAll(context)
-        if (m.getGlanceIds(HeatmapWidget::class.java).isNotEmpty()) HeatmapWidget().updateAll(context)
+    /** What only widgets show and nobody else asks for a new picture of: entries and budgets do that themselves. */
+    fun changes(context: Context): Flow<Set<String>> =
+        EntryPointAccessors.fromApplication(context, WidgetEntryPoint::class.java).database().invalidationTracker
+            .createFlow("goals", "goal_deposits", "recurring_rules", "categories", emitInitialState = false)
+
+    /** For drawing after a broadcast. */
+    val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
+
+    private val drawing = Mutex()
+    private const val DAY = "day"
+    private const val DRAWN = "drawn"
+    private const val HINT_OFF = "hint_off"
+    /** A broadcast may take ten seconds. */
+    const val BROADCAST_MS = 9_000L
+    /** One that takes this long is stuck, and mustn't hold up the others. */
+    private const val ONE_MS = 20_000L
+    internal val busy: Boolean get() = drawing.isLocked
+
+    internal fun notes(context: Context) = context.getSharedPreferences("widgets", Context.MODE_PRIVATE)
+
+    /** The user doesn't want to be told that the phone stops the app. */
+    fun hintOff(context: Context) = notes(context).getBoolean(HINT_OFF, false)
+    fun hideHint(context: Context) = notes(context).edit { putBoolean(HINT_OFF, true) }
+
+    private fun placed(context: Context, only: Class<out MoneyWidgetReceiver>? = null): List<Pair<Int, Class<out MoneyWidgetReceiver>>> {
+        val system = AppWidgetManager.getInstance(context) ?: return emptyList()
+        return kinds.keys.filter { only == null || it == only }.flatMap { kind -> system.getAppWidgetIds(ComponentName(context, kind)).map { it to kind } }
+    }
+
+    /** The widgets drawn since midnight. */
+    private fun drawn(context: Context): Set<String> =
+        notes(context).run { if (getInt(DAY, 0) == NewDayReceiver.today()) getStringSet(DRAWN, null).orEmpty() else emptySet() }
+
+    internal fun drawnToday(context: Context) = drawn(context).let { done -> placed(context).all { "${it.first}" in done } }
+
+    /**
+     * Draws the placed widgets now, in this process. Glance's own `update` hands the work to a background job, and phones
+     * that save power hold those back or stop the app before it runs: then the widget kept showing yesterday.
+     * After a broadcast there's only [limitMs] for it, so those that don't show today yet come first.
+     */
+    @OptIn(ExperimentalGlanceApi::class)
+    suspend fun draw(context: Context, only: Class<out MoneyWidgetReceiver>? = null, limitMs: Long = Long.MAX_VALUE) {
+        val system = AppWidgetManager.getInstance(context) ?: return
+        val manager = GlanceAppWidgetManager(context)
+        withTimeoutOrNull(limitMs) {
+            drawing.withLock {
+                val day = NewDayReceiver.today()
+                val before = drawn(context)
+                for ((id, kind) in placed(context, only).sortedBy { "${it.first}" in before }) try {
+                    val widget = kinds.getValue(kind)()
+                    val picture = withTimeoutOrNull(ONE_MS) {
+                        withContext(Dispatchers.Main) { widget.runComposition(context, manager.getGlanceIdBy(id), system.getAppWidgetOptions(id)).first() }
+                    } ?: continue
+                    system.updateAppWidget(id, picture)
+                    if (day == NewDayReceiver.today()) drawn(context).let { notes(context).edit { putInt(DAY, day).putStringSet(DRAWN, it + "$id") } }
+                } catch (e: CancellationException) {
+                    throw e
+                } catch (e: Exception) {
+                    Log.w("Widgets", "${kind.simpleName} wasn't drawn", e)
+                }
+            }
+        }
     }
 }
 
-private fun addIntent(context: Context) =
+internal fun addIntent(context: Context) =
     Intent(context, AppActivity::class.java).setAction(AppActivity.ACTION_ADD)
         .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP)
 
-private fun openIntent(context: Context) =
+internal fun openIntent(context: Context) =
     Intent(context, AppActivity::class.java).setAction(Intent.ACTION_MAIN).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
 
 /** Android 12+ rounds the corners itself; before, the shape is a tinted picture. */
-private fun GlanceModifier.rounded(color: ColorProvider, radius: androidx.compose.ui.unit.Dp, @androidx.annotation.DrawableRes shape: Int): GlanceModifier =
+internal fun GlanceModifier.rounded(color: ColorProvider, radius: androidx.compose.ui.unit.Dp, @androidx.annotation.DrawableRes shape: Int): GlanceModifier =
     if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.S) background(color).cornerRadius(radius)
     else background(ImageProvider(shape), colorFilter = ColorFilter.tint(color))
 
-private fun budgetsIntent(context: Context) =
-    Intent(context, AppActivity::class.java).setAction(AppActivity.ACTION_OPEN_BUDGETS).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP)
+internal fun screenIntent(context: Context, action: String) =
+    Intent(context, AppActivity::class.java).setAction(action).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP)
+
+/** What all widgets share: fresh figures, the app's look, and a tap that opens the app. */
+abstract class MoneyWidget(private val wide: Int = 14, private val high: Int = 14) : GlanceAppWidget() {
+    override val sizeMode = SizeMode.Exact
+
+    override suspend fun provideGlance(context: Context, id: GlanceId) {
+        val first = WidgetData.load(context)
+        // The wallpaper first, so the widget is complete from its first picture on.
+        first.look.prepare(context, GlanceAppWidgetManager(context).getAppWidgetSizes(id))
+        provideContent {
+            val d by remember { WidgetData.changes(context) }.collectAsState(first)
+            Frame(context, d, GlanceModifier.padding(horizontal = wide.dp, vertical = high.dp), opens(d)) { Content(context, d) }
+        }
+    }
+
+    /** What a tap opens (an action of [AppActivity]), or null for the start screen. */
+    protected open fun opens(d: WidgetData): String? = null
+
+    @Composable
+    protected abstract fun Content(context: Context, d: WidgetData)
+}
 
 /** The app's colours and wallpaper around what a widget shows; a tap anywhere else opens the app. */
 @Composable
-private fun Frame(context: Context, d: WidgetData, content: @Composable () -> Unit) {
+private fun Frame(context: Context, d: WidgetData, padding: GlanceModifier, action: String?, content: @Composable () -> Unit) {
     val size = LocalSize.current
     // Drawn in the background: Glance composes on the main thread, often while the app itself is starting.
     val picture by produceState(d.look.drawn(context, size.width.value, size.height.value), d.look, size) {
@@ -237,7 +388,7 @@ private fun Frame(context: Context, d: WidgetData, content: @Composable () -> Un
         Box(
             (if (image == null) back.rounded(d.look.background, 24.dp, R.drawable.widget_card)
             else back.background(ImageProvider(image), contentScale = ContentScale.FillBounds).cornerRadius(24.dp))
-                .padding(14.dp).clickable(actionStartActivity(openIntent(context))),
+                .then(padding).clickable(actionStartActivity(if (action == null || !d.ready) openIntent(context) else screenIntent(context, action))),
         ) { if (d.ready) content() else NotSetUp(d) }
     }
 }
@@ -247,10 +398,10 @@ private fun NotSetUp(d: WidgetData) {
     Text(d.ctx.getString(R.string.widget_setup), style = TextStyle(color = GlanceTheme.colors.onSurface))
 }
 
-private fun label(color: ColorProvider, size: Int = 12) = TextStyle(color = color, fontSize = size.sp)
+internal fun label(color: ColorProvider, size: Int = 12) = TextStyle(color = color, fontSize = size.sp)
 
 @Composable
-private fun AddButton(context: Context, d: WidgetData, size: Dp) =
+internal fun AddButton(context: Context, d: WidgetData, size: Dp) =
     Box(
         GlanceModifier.size(size).rounded(GlanceTheme.colors.primary, 20.dp, R.drawable.widget_circle)
             .semantics { contentDescription = d.ctx.getString(R.string.widget_add) }.clickable(actionStartActivity(addIntent(context))),
@@ -286,19 +437,9 @@ private fun Part(label: String, amount: String, modifier: GlanceModifier) =
     }
 
 /** Small (2x2): today in large, the week and the month below it, and a round add button. */
-class TodayWidget : GlanceAppWidget() {
-    override val sizeMode = SizeMode.Exact
-
-    override suspend fun provideGlance(context: Context, id: GlanceId) {
-        val first = WidgetData.load(context)
-        provideContent {
-            val d by remember { WidgetData.changes(context) }.collectAsState(first)
-            Frame(context, d) { Overview(context, d) }
-        }
-    }
-
+class TodayWidget : MoneyWidget() {
     @Composable
-    private fun Overview(context: Context, d: WidgetData) {
+    override fun Content(context: Context, d: WidgetData) {
         val size = LocalSize.current
         val wide = size.width.value - 28
         val high = size.height.value
@@ -312,10 +453,11 @@ class TodayWidget : GlanceAppWidget() {
         val tiles = left >= PART_PADDING + d.lines(11, 13) && listOf(d.weekSpent, d.monthSpent).all { d.width(d.money(it, each, 13), 13) <= each }
         Column(GlanceModifier.fillMaxSize()) {
             Row(GlanceModifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                Text(
-                    d.ctx.getString(R.string.widget_today), maxLines = 1, modifier = GlanceModifier.defaultWeight(),
-                    style = TextStyle(color = GlanceTheme.colors.onSurfaceVariant, fontSize = 15.sp, fontWeight = FontWeight.Medium),
-                )
+                Column(GlanceModifier.defaultWeight()) {
+                    Text(d.ctx.getString(R.string.widget_today), maxLines = 1, style = TextStyle(color = GlanceTheme.colors.onSurfaceVariant, fontSize = 15.sp, fontWeight = FontWeight.Medium))
+                    // Beside the button there's room for it, unless the text is large.
+                    if (d.lines(15, 11) <= button + 2) Text(d.day(d.today, weekday = true), maxLines = 1, style = label(GlanceTheme.colors.onSurfaceVariant, 11))
+                }
                 AddButton(context, d, button.dp)
             }
             Text(
@@ -347,19 +489,9 @@ class TodayWidget : GlanceAppWidget() {
 }
 
 /** Medium (3x2): this month's spending against the monthly budget, and today and the week when there's room. */
-class BudgetWidget : GlanceAppWidget() {
-    override val sizeMode = SizeMode.Exact
-
-    override suspend fun provideGlance(context: Context, id: GlanceId) {
-        val first = WidgetData.load(context)
-        provideContent {
-            val d by remember { WidgetData.changes(context) }.collectAsState(first)
-            Frame(context, d) { Budget(context, d) }
-        }
-    }
-
+class BudgetWidget : MoneyWidget() {
     @Composable
-    private fun Budget(context: Context, d: WidgetData) {
+    override fun Content(context: Context, d: WidgetData) {
         val size = LocalSize.current
         val wide = size.width.value - 28
         Column(GlanceModifier.fillMaxSize()) {
@@ -388,7 +520,7 @@ class BudgetWidget : GlanceAppWidget() {
                 }
             } else Text(
                 d.ctx.getString(R.string.widget_no_budget) + "  \u203A", maxLines = 2, style = label(GlanceTheme.colors.primary, 13),
-                modifier = GlanceModifier.clickable(actionStartActivity(budgetsIntent(context))),
+                modifier = GlanceModifier.clickable(actionStartActivity(screenIntent(context, AppActivity.ACTION_OPEN_BUDGETS))),
             )
             // The bar with its line, or the words that there's no budget.
             val middle = if (b != null) 15 + d.lines(13) else d.lines(13, 13)
@@ -406,19 +538,9 @@ class BudgetWidget : GlanceAppWidget() {
 }
 
 /** Large (4x4): the budget month like the app's calendar; stronger days had more spending. */
-class HeatmapWidget : GlanceAppWidget() {
-    override val sizeMode = SizeMode.Exact
-
-    override suspend fun provideGlance(context: Context, id: GlanceId) {
-        val first = WidgetData.load(context)
-        provideContent {
-            val d by remember { WidgetData.changes(context) }.collectAsState(first)
-            Frame(context, d) { Heatmap(context, d) }
-        }
-    }
-
+class HeatmapWidget : MoneyWidget() {
     @Composable
-    private fun Heatmap(context: Context, d: WidgetData) {
+    override fun Content(context: Context, d: WidgetData) {
         val size = LocalSize.current
         val wide = size.width.value - 28
         // Weeks of the budget month, starting on the user's first day of the week.
@@ -470,6 +592,18 @@ class HeatmapWidget : GlanceAppWidget() {
 
 /** The first widget of a kind sets the midnight alarm, the last one takes it away. */
 abstract class MoneyWidgetReceiver : GlanceAppWidgetReceiver() {
+    override val glanceAppWidget: GlanceAppWidget get() = Widgets.kinds.getValue(javaClass)()
+
+    /** A new widget, a restarted phone, or the system's hourly call: that one also comes when the midnight alarm was lost. */
+    // Glance's own version would leave the drawing to a background job, which is what made widgets miss the new day.
+    @SuppressLint("MissingSuperCall")
+    override fun onUpdate(context: Context, appWidgetManager: AppWidgetManager, appWidgetIds: IntArray) {
+        NewDayReceiver.arm(context)
+        val done = goAsync()
+        val kind = javaClass
+        Widgets.scope.launch { try { Widgets.draw(context, kind, Widgets.BROADCAST_MS) } finally { done?.finish() } }
+    }
+
     override fun onEnabled(context: Context) {
         super.onEnabled(context)
         NewDayReceiver.arm(context)
@@ -481,6 +615,12 @@ abstract class MoneyWidgetReceiver : GlanceAppWidgetReceiver() {
     }
 }
 
-class TodayWidgetReceiver : MoneyWidgetReceiver() { override val glanceAppWidget: GlanceAppWidget = TodayWidget() }
-class BudgetWidgetReceiver : MoneyWidgetReceiver() { override val glanceAppWidget: GlanceAppWidget = BudgetWidget() }
-class HeatmapWidgetReceiver : MoneyWidgetReceiver() { override val glanceAppWidget: GlanceAppWidget = HeatmapWidget() }
+class TodayWidgetReceiver : MoneyWidgetReceiver()
+class BudgetWidgetReceiver : MoneyWidgetReceiver()
+class HeatmapWidgetReceiver : MoneyWidgetReceiver()
+class SummaryWidgetReceiver : MoneyWidgetReceiver()
+class LeftTodayWidgetReceiver : MoneyWidgetReceiver()
+class QuickAddWidgetReceiver : MoneyWidgetReceiver()
+class LastDaysWidgetReceiver : MoneyWidgetReceiver()
+class GoalWidgetReceiver : MoneyWidgetReceiver()
+class NextPaymentWidgetReceiver : MoneyWidgetReceiver()

@@ -192,7 +192,7 @@ fun MainScaffold(prefs: UserPrefs, launch: LaunchEvent? = null) {
         when (e.action) {
             AppActivity.ACTION_TELL_AI -> { goTop(CalendarRoute); nav.navigate(SmartAddRoute()) { launchSingleTop = true } }
             AppActivity.ACTION_ADD -> addVm.open(AddRequest())
-            AppActivity.ACTION_ADD_EXPENSE -> addVm.open(AddRequest(type = TransactionType.EXPENSE))
+            AppActivity.ACTION_ADD_EXPENSE -> addVm.open(AddRequest(type = TransactionType.EXPENSE, categoryId = e.categoryId.takeIf { it > 0 }))
             AppActivity.ACTION_ADD_FROM_RULE -> addVm.open(AddRequest(ruleId = e.ruleId, date = e.date.takeIf { it > 0 }?.let(DayKey::toDate)))
             AppActivity.ACTION_OPEN_BUDGETS, AppActivity.ACTION_OPEN_REPORTS -> {
                 insightsTab = if (e.action == AppActivity.ACTION_OPEN_BUDGETS) InsightsTab.BUDGETS else InsightsTab.REPORTS
@@ -200,6 +200,8 @@ fun MainScaffold(prefs: UserPrefs, launch: LaunchEvent? = null) {
             }
             AppActivity.ACTION_OPEN_LENDING -> { goTop(MoreRoute); nav.navigate(LendingRoute) }
             AppActivity.ACTION_OPEN_HABITS -> { goTop(MoreRoute); nav.navigate(HabitsRoute) }
+            AppActivity.ACTION_OPEN_GOALS -> { goTop(MoreRoute); nav.navigate(GoalsRoute) { launchSingleTop = true } }
+            AppActivity.ACTION_OPEN_RECURRING -> { goTop(MoreRoute); nav.navigate(RecurringRoute) { launchSingleTop = true } }
             AppActivity.ACTION_OPEN_UPDATE -> { goTop(MoreRoute); nav.navigate(SettingsRoute) { launchSingleTop = true } }
             AppActivity.ACTION_OPEN_REVIEW -> { goTop(MoreRoute); nav.navigate(ReviewRoute) }
             AppActivity.ACTION_REVIEW_DETECTION -> addVm.open(AddRequest(detectionId = e.detectionId))

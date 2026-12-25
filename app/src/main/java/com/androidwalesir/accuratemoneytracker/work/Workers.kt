@@ -50,7 +50,7 @@ class WidgetWorker @AssistedInject constructor(
     @Assisted params: WorkerParameters,
 ) : CoroutineWorker(context, params) {
     override suspend fun doWork(): Result =
-        runCatching { com.androidwalesir.accuratemoneytracker.widget.Widgets.updateAll(applicationContext) }
+        runCatching { com.androidwalesir.accuratemoneytracker.widget.Widgets.draw(applicationContext) }
             .fold({ Result.success() }, { Result.failure() })
 }
 

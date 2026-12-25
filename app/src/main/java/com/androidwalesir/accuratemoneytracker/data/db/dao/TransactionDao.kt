@@ -160,6 +160,16 @@ interface TransactionDao {
     @RawQuery(observedEntities = [TransactionEntity::class, AccountEntity::class, CategoryEntity::class, ProjectEntity::class, LendBorrowEntity::class, PersonEntity::class])
     fun observeSums(query: SupportSQLiteQuery): Flow<FoundTotals>
 
+    /** Categories used most often for [type] since [from] (for the quick add widget). */
+    @Query(
+        """
+        SELECT categoryId FROM transactions
+        WHERE type = :type AND categoryId IS NOT NULL AND isDeleted = 0 AND lendBorrowId IS NULL AND localDate >= :from
+        GROUP BY categoryId ORDER BY COUNT(*) DESC, MAX(localDate) DESC LIMIT :limit
+        """
+    )
+    suspend fun mostUsedCategoryIds(type: TransactionType, from: Int, limit: Int): List<Long>
+
     /** Categories used most recently for [type], newest first (for the add sheet's chip order). */
     @Query(
         """

@@ -19,10 +19,22 @@ data class BudgetStatus(
     val spentMinor: Long,
     /** Expenses in this budget without a base amount (not counted). */
     val unconverted: Int,
+    /** The part of [spentMinor] that was spent today. */
+    val todayMinor: Long = 0,
 ) {
     val remainingMinor get() = limitMinor - spentMinor
     val fraction: Float get() = if (limitMinor <= 0) (if (spentMinor > 0) 1f else 0f) else spentMinor.toFloat() / limitMinor
     val percent: Int get() = if (limitMinor <= 0) (if (spentMinor > 0) 100 else 0) else (spentMinor * 100 / limitMinor).toInt()
+
+    /**
+     * What can still be spent [today] so that the budget lasts: every day that's left, today included, gets the same share of
+     * what was there this morning. Negative once today took more than its share, or the budget is used up.
+     */
+    fun leftToday(today: LocalDate): Long {
+        val morning = remainingMinor + todayMinor
+        val days = java.time.temporal.ChronoUnit.DAYS.between(today, range.endInclusive) + 1
+        return if (remainingMinor < 0 || days <= 0) remainingMinor else morning / days - todayMinor
+    }
 }
 
 object BudgetMath {
@@ -68,7 +80,7 @@ object BudgetMath {
         val range = period(b, today, monthStartDay, firstDay) ?: return null
         val (spent, unconverted) = spent(b, rows, range)
         val carry = if (b.rollover) previous(b, range, monthStartDay)?.let { b.amountMinor - spent(b, rows, it).first } ?: 0 else 0
-        return BudgetStatus(b, range, b.amountMinor + carry, spent, unconverted)
+        return BudgetStatus(b, range, b.amountMinor + carry, spent, unconverted, spent(b, rows, DateRange(today, today)).first)
     }
 
     /** The full date range evaluation needs (current period, plus the previous one for rollover). */

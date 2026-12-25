@@ -67,6 +67,9 @@
 
     <!-- Onboarding -->
     <string name="onboarding_step">Step %1$d of %2$d</string>
+    <string name="onboarding_look_title">Choose your look</string>
+    <string name="onboarding_look_body">Tap one and see it right away. You can change it any time in the settings.</string>
+    <string name="onboarding_look_pick">Pick one to go on</string>
     <string name="onboarding_welcome_title">Welcome</string>
     <string name="onboarding_welcome_body">Confirm your language and region. They decide how amounts, dates and weeks look.</string>
     <string name="onboarding_preview">Preview: %1$s · weeks start on %2$s · %3$s</string>
@@ -947,6 +950,12 @@
     <string name="tx_swipe_hint">Swipe for more categories</string>
     <string name="tx_paid_with">Paid with</string>
     <string name="reminder_section">Reminders</string>
+    <string name="background_title">Let the app run in the background</string>
+    <string name="background_hint">So widgets and reminders come on time</string>
+    <string name="background_why">Many phones stop apps to save power. Then widgets, reminders and automatic payments wait until you open the app.</string>
+    <string name="background_steps_autostart">In the settings that open now:\n1. Turn on Autostart (some phones call it Auto launch).\n2. Under Battery, choose No restrictions.</string>
+    <string name="background_steps">In the settings that open now, tap Battery and choose Unrestricted.</string>
+    <string name="background_open">Open settings</string>
     <string name="reminder_daily_title">Daily reminder</string>
     <string name="reminder_daily_hint">A short nudge to add what you spent</string>
     <string name="reminder_state_on">On, %1$s</string>
@@ -1076,7 +1085,6 @@
     <string name="widget_month">Month</string>
     <string name="design_title">Design</string>
     <string name="design_intro">A wallpaper and colours for the whole app. Tap one to try it. The app\'s icon follows a few seconds after you leave the app.</string>
-    <string name="design_sets_theme">Set by your design</string>
     <string name="design_none">Classic</string>
     <string name="design_none_hint">The app\'s plain look, light or dark</string>
     <string name="design_aurora">Aurora</string>
@@ -1095,6 +1103,16 @@
     <string name="design_pop_hint">Playful and colourful</string>
     <string name="design_gold">Midnight gold</string>
     <string name="design_gold_hint">Fine gold lines on black</string>
+    <string name="design_emerald">Emerald deco</string>
+    <string name="design_emerald_hint">Golden fans of the 1920s on deep green</string>
+    <string name="design_rose">Rose noir</string>
+    <string name="design_rose_hint">Rose gold silk on dark wine red</string>
+    <string name="design_celestial">Celestial</string>
+    <string name="design_celestial_hint">Moon, stars and orbits on midnight blue</string>
+    <string name="design_marble">Black marble</string>
+    <string name="design_marble_hint">Silver veins in black stone</string>
+    <string name="design_amethyst">Amethyst</string>
+    <string name="design_amethyst_hint">Violet crystals in the dark</string>
     <string name="chat_failed">That didn\'t work, so nothing changed.</string>
     <string name="chat_yes">Yes, do it</string>
     <string name="chat_no">No</string>
@@ -1397,6 +1415,31 @@
     <string name="widget_this_month">This month</string>
     <string name="widget_left_of">%1$s left of %2$s</string>
     <string name="widget_no_budget">No monthly budget yet</string>
+    <string name="widget_name_summary">Today and this month</string>
+    <string name="widget_desc_summary">Both totals side by side, with your budget as a thin line</string>
+    <string name="widget_name_left">Left for today</string>
+    <string name="widget_desc_left">What you can still spend today so that your budget lasts</string>
+    <string name="widget_name_quick">Quick add</string>
+    <string name="widget_desc_quick">The categories you use most: tap one and just type the amount</string>
+    <string name="widget_name_days">Last 7 days</string>
+    <string name="widget_desc_days">A small bar for each day, and the total</string>
+    <string name="widget_name_goal">Savings goal</string>
+    <string name="widget_desc_goal">The goal you\'re closest to, and what\'s missing</string>
+    <string name="widget_name_next">Next payment</string>
+    <string name="widget_desc_next">The recurring payment that comes next, and when</string>
+    <string name="widget_left_today">Left for today</string>
+    <string name="widget_over_today">Over for today</string>
+    <string name="widget_over_budget">Over budget</string>
+    <string name="widget_until">%1$s until %2$s</string>
+    <string name="widget_7_days">7 days</string>
+    <string name="widget_tomorrow">Tomorrow</string>
+    <string name="widget_no_goal">No savings goal yet</string>
+    <string name="widget_no_payment">No recurring payment yet</string>
+    <string name="widget_add_in">Add: %1$s</string>
+    <string name="widgets_stuck_title">Your widgets were stuck on an earlier day</string>
+    <string name="widgets_stuck_text">Your phone had stopped the app in the background, so it couldn\'t show the new day. A setting of the phone fixes that.</string>
+    <string name="widgets_stuck_fix">Show me how</string>
+    <string name="widgets_stuck_hide">Don\'t show again</string>
 
     <!-- Phase 5: auto-detection -->
     <string name="channel_detected">Detected transactions</string>

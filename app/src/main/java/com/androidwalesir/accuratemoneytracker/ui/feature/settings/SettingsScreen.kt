@@ -8,6 +8,8 @@ import com.androidwalesir.accuratemoneytracker.domain.FxRates
 import com.androidwalesir.accuratemoneytracker.ui.components.AskDismiss
 import com.androidwalesir.accuratemoneytracker.ui.components.AskConfirm
 import com.androidwalesir.accuratemoneytracker.ui.components.AskDialog
+import com.androidwalesir.accuratemoneytracker.ui.components.KeepAlive
+import com.androidwalesir.accuratemoneytracker.ui.components.KeepAliveDialog
 import com.androidwalesir.accuratemoneytracker.ui.components.MonthDaySheet
 import com.androidwalesir.accuratemoneytracker.ui.components.ChoiceSheet
 import com.androidwalesir.accuratemoneytracker.data.prefs.AppDesign
@@ -116,10 +118,11 @@ fun SettingsScreen(onBack: () -> Unit, onCategories: () -> Unit, onProjects: () 
             GroupCard(title = stringResource(R.string.settings_section_appearance)) {
                 NavRow("🖼️", stringResource(R.string.design_title), onDesign, Modifier.testTag("setting_design"), subtitle = stringResource(p.design.labelRes()), tone = Tone.TERTIARY)
                 GroupDivider()
-                // A design brings its own colours, light or dark.
-                if (p.design == AppDesign.NONE) ValueRow(stringResource(R.string.settings_theme), stringResource(p.theme.labelRes()), { dialog = "theme" }, icon = "🌗", tone = Tone.SECONDARY)
-                else ValueRow(stringResource(R.string.settings_theme), stringResource(R.string.design_sets_theme), onDesign, icon = "🌗", tone = Tone.SECONDARY)
-                GroupDivider()
+                // A design brings its own colours, light or dark: there's no theme to choose then.
+                if (p.design == AppDesign.NONE) {
+                    ValueRow(stringResource(R.string.settings_theme), stringResource(p.theme.labelRes()), { dialog = "theme" }, icon = "🌗", tone = Tone.SECONDARY)
+                    GroupDivider()
+                }
                 NavRow(
                     "🎬", stringResource(R.string.anim_title), onAnimations, Modifier.testTag("setting_animations"),
                     subtitle = stringResource(R.string.anim_setting_state, stringResource(p.screenAnimation.labelRes())),
@@ -138,6 +141,10 @@ fun SettingsScreen(onBack: () -> Unit, onCategories: () -> Unit, onProjects: () 
                 )
                 GroupDivider()
                 NavRow("🤝", stringResource(R.string.loan_remind_title), { dialog = "loans" }, Modifier.testTag("setting_loan_reminder"), subtitle = loanRemindLabel(p.loanDays), tone = Tone.SECONDARY)
+                if (KeepAlive.worthKnowing) {
+                    GroupDivider()
+                    NavRow("🔋", stringResource(R.string.background_title), { dialog = "background" }, Modifier.testTag("setting_background"), subtitle = stringResource(R.string.background_hint), tone = Tone.SECONDARY)
+                }
             }
 
             val fxRates by vm.fxRates.collectAsStateWithLifecycle()
@@ -229,6 +236,7 @@ fun SettingsScreen(onBack: () -> Unit, onCategories: () -> Unit, onProjects: () 
             { it?.getDisplayName(TextStyle.FULL, locale) ?: stringResource(R.string.settings_first_day_auto_short) }, vm::setFirstDayOfWeek, { dialog = null },
             emoji = "🗓️", columns = 2,
         )
+        "background" -> KeepAliveDialog { dialog = null }
         "theme" -> ChoiceSheet(
             stringResource(R.string.settings_theme), ThemeMode.entries, p.theme, { stringResource(it.labelRes()) }, vm::setTheme, { dialog = null },
             emoji = "🌗", columns = 2, badge = { when (it) { ThemeMode.SYSTEM -> "📱"; ThemeMode.LIGHT -> "☀️"; ThemeMode.DARK -> "🌙"; ThemeMode.AMOLED -> "⚫" } },

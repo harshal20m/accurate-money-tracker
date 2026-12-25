@@ -75,6 +75,20 @@ class Phase3RepositoryTest {
             categoryId = cat, projectId = project, merchant = merchant, toAccountId = if (type == TransactionType.TRANSFER) usd else null,
             dateTime = 0, zoneId = "UTC", localDate = day, createdAt = 0, updatedAt = 0)
 
+    @Test fun categoriesUsedMostComeFirst() = runTest {
+        repeat(3) { txRepo.save(tx(100, 20261205 + it, coffee)) }
+        repeat(2) { txRepo.save(tx(9_000, 20261205 + it, rent)) }
+        txRepo.save(tx(1, 20261220, food))
+        // Deleted, older, and other kinds of entries don't count.
+        repeat(4) { txRepo.delete(txRepo.save(tx(1, 20261206, food))) }
+        repeat(5) { txRepo.save(tx(1, 20260801, food)) }
+        repeat(5) { txRepo.save(tx(1, 20261207, food, type = TransactionType.INCOME)) }
+        repeat(5) { txRepo.save(tx(700, 20261209, null, type = TransactionType.TRANSFER)) }
+        suspend fun used(limit: Int) = db.transactionDao().mostUsedCategoryIds(TransactionType.EXPENSE, 20260926, limit)
+        assertEquals(listOf(coffee, rent, food), used(6))
+        assertEquals(listOf(coffee, rent), used(2))
+    }
+
     @Test fun statsQueryFiltersAndExcludesProjectsAndTransfers() = runTest {
         // No ProjectDao until Phase 4: insert the project directly.
         db.openHelper.writableDatabase.execSQL(

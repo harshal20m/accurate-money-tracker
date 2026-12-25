@@ -6,6 +6,7 @@ import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import com.androidwalesir.accuratemoneytracker.ui.StartPicture
 import com.androidwalesir.accuratemoneytracker.ui.components.AddButton
+import com.androidwalesir.accuratemoneytracker.ui.components.WidgetsStuckCard
 import com.androidwalesir.accuratemoneytracker.ui.theme.solidCard
 import com.androidwalesir.accuratemoneytracker.ui.theme.LocalDesign
 import com.androidwalesir.accuratemoneytracker.domain.Notice
@@ -288,6 +289,7 @@ fun HomeScreen(
                     )
                 }
                 AiDownloadCard()
+                WidgetsStuckCard()
                 if (reviewCount > 0) {
                     HeroCard(Modifier.fillMaxWidth().testTag("review_banner"), Tone.TERTIARY, onClick = onOpenReview) {
                         Row(verticalAlignment = Alignment.CenterVertically) {

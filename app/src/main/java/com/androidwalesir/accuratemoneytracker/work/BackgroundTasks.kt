@@ -70,7 +70,7 @@ class BackgroundTasks @Inject constructor(
         lending.syncAll()
         remindLoans(p)
         detections.cleanUp()
-        com.androidwalesir.accuratemoneytracker.widget.Widgets.updateAll(app)
+        com.androidwalesir.accuratemoneytracker.widget.Widgets.draw(app)
     }
 
     /** One reminder per person when something of theirs comes due, and again every few days while it's open (the user's choice). */

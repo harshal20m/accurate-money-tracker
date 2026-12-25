@@ -83,6 +83,8 @@ data class AddRequest(
     val projectId: Long = 0,
     /** Review a transaction found in a bank SMS or notification. */
     val detectionId: Long = 0,
+    /** A new expense in this category (the quick add widget). */
+    val categoryId: Long? = null,
 ) {
     /** The type a new entry starts with. A transfer needs two accounts, so with one it starts as an expense. */
     fun startType(last: TransactionType?, accounts: Int): TransactionType =
@@ -323,12 +325,15 @@ class AddTxViewModel @Inject constructor(
                 val draft = saved.get<String>(DRAFT)?.let(AddDraft::fromJson)
                     ?.let { d -> if (accounts.any { it.id == d.accountId }) d else d.copy(accountId = defaultAccount) }
                 val type = req.startType(p.lastType, accounts.size)
-                draft?.toForm(req, day) ?: AddTxForm(
+                val wanted = req.categoryId?.takeIf { id -> categoryRepo.observeAll().first().any { it.id == id } }
+                // An entry that was begun goes on, but only as what the tapped category is for.
+                val form = draft?.toForm(req, day)?.takeIf { wanted == null || it.type == type } ?: AddTxForm(
                     visible = true, ready = true, type = type, accountId = defaultAccount,
                     date = day, projectId = autoProject, plainNew = true, openedFor = day,
                     categoryId = lastCategory(type), categoryPreset = true,
                     paymentMode = p.lastPaymentMode?.takeIf { it in RegionDefaults.paymentModesFor(p.region) },
                 )
+                if (wanted == null) form else form.copy(categoryId = wanted, categoryPreset = false)
             }
         }
     }

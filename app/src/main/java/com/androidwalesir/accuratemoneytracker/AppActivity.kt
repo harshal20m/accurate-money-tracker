@@ -39,7 +39,7 @@ import com.androidwalesir.accuratemoneytracker.ui.uiLocale
 import dagger.hilt.android.AndroidEntryPoint
 
 /** A shortcut or notification tap for the UI to act on once. */
-data class LaunchEvent(val seq: Int, val action: String, val ruleId: Long = 0, val date: Int = 0, val detectionId: Long = 0)
+data class LaunchEvent(val seq: Int, val action: String, val ruleId: Long = 0, val date: Int = 0, val detectionId: Long = 0, val categoryId: Long = 0)
 
 // AppCompatActivity (not ComponentActivity) so AppCompatDelegate per-app language works on API 29–32.
 @AndroidEntryPoint
@@ -119,6 +119,7 @@ class AppActivity : AppCompatActivity() {
         val seq = (launchEvents.value?.seq ?: 0) + 1
         launchEvents.value = LaunchEvent(
             seq, action, intent.getLongExtra(EXTRA_RULE_ID, 0), intent.getIntExtra(EXTRA_DATE, 0), intent.getLongExtra(EXTRA_DETECTION_ID, 0),
+            intent.getLongExtra(EXTRA_CATEGORY_ID, 0),
         )
     }
 
@@ -135,12 +136,15 @@ class AppActivity : AppCompatActivity() {
         const val ACTION_OPEN_REVIEW = "com.androidwalesir.accuratemoneytracker.OPEN_REVIEW"
         const val ACTION_REVIEW_DETECTION = "com.androidwalesir.accuratemoneytracker.REVIEW_DETECTION"
         const val ACTION_OPEN_UPDATE = "com.androidwalesir.accuratemoneytracker.OPEN_UPDATE"
+        const val ACTION_OPEN_GOALS = "com.androidwalesir.accuratemoneytracker.OPEN_GOALS"
+        const val ACTION_OPEN_RECURRING = "com.androidwalesir.accuratemoneytracker.OPEN_RECURRING"
         const val EXTRA_RULE_ID = "rule_id"
+        const val EXTRA_CATEGORY_ID = "category_id"
         const val EXTRA_DETECTION_ID = "detection_id"
         const val EXTRA_DATE = "date"
         private val HANDLED = setOf(
             ACTION_TELL_AI, ACTION_ADD, ACTION_ADD_EXPENSE, ACTION_ADD_FROM_RULE, ACTION_OPEN_BUDGETS, ACTION_OPEN_REPORTS, ACTION_OPEN_LENDING, ACTION_OPEN_HABITS,
-            ACTION_OPEN_REVIEW, ACTION_REVIEW_DETECTION, ACTION_OPEN_UPDATE,
+            ACTION_OPEN_REVIEW, ACTION_REVIEW_DETECTION, ACTION_OPEN_UPDATE, ACTION_OPEN_GOALS, ACTION_OPEN_RECURRING,
         )
     }
 }

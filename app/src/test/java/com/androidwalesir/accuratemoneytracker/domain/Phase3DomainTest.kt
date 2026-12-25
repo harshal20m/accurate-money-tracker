@@ -102,6 +102,20 @@ class Phase3DomainTest {
     private fun budget(amount: Long, period: BudgetPeriod = BudgetPeriod.MONTHLY, cat: Long? = null, rollover: Boolean = false, thresholds: String = "50,80,100") =
         BudgetEntity(id = 7, categoryId = cat, amountMinor = amount, period = period, rollover = rollover, alertThresholds = thresholds)
 
+    @Test fun whatIsLeftForTodaySoTheBudgetLasts() {
+        fun left(day: String, spent: Long, today: Long = 0, limit: Long = 3100) =
+            BudgetStatus(budget(limit), DateRange(d("2026-12-01"), d("2026-12-31")), limit, spent, 0, today).leftToday(d(day))
+        assertEquals("an even share for each of the 31 days", 100, left("2026-12-01", 0))
+        assertEquals("less what today took already", 60, left("2026-12-01", 40, today = 40))
+        assertEquals("over for today, not over the budget", -50, left("2026-12-01", 150, today = 150))
+        // What a day took too much is spread over the days that are left.
+        assertEquals((3100L - 150) / 30, left("2026-12-02", 150))
+        assertEquals("the last day gets all that's left", 700, left("2026-12-31", 2400))
+        // Used up: that's what counts, not today.
+        assertEquals(-200, left("2026-12-20", 1200, limit = 1000))
+        assertEquals(-200, left("2026-12-20", 1200, today = 300, limit = 1000))
+    }
+
     @Test fun monthlyBudgetFollowsMonthStartDayAndCategoryTree() {
         val b = budget(1000, cat = 1)
         val rows = listOf(
@@ -118,6 +132,8 @@ class Phase3DomainTest {
         assertEquals(1, s.unconverted)
         assertEquals(50, s.percent)
         assertEquals(500L, s.remainingMinor)
+        assertEquals("nothing today", 0L, s.todayMinor)
+        assertEquals("only this category and what's below it", 200L, BudgetMath.evaluate(b, rows, d("2027-01-10"), 25, DayOfWeek.MONDAY)!!.todayMinor)
     }
 
     @Test fun rolloverCarriesLeftoverAndOverspend() {
