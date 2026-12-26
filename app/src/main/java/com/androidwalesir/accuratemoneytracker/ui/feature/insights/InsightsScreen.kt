@@ -31,6 +31,7 @@ fun InsightsScreen(
     onEditBudget: (Long) -> Unit,
     onRequestNotifications: () -> Unit,
     onOpenYear: (Int) -> Unit = {},
+    onOpenTx: (Long) -> Unit = {},
     vm: InsightsViewModel = hiltViewModel(),
 ) {
     Scaffold(topBar = { TopAppBar(title = { Text(stringResource(R.string.nav_insights)) }) }) { padding ->
@@ -53,7 +54,9 @@ fun InsightsScreen(
             when (tab) {
                 InsightsTab.CHARTS -> {
                     val s by vm.state.collectAsStateWithLifecycle()
-                    ChartsTab(s, vm::update)
+                    val entries by vm.entries.collectAsStateWithLifecycle()
+                    ChartsTab(s, vm::update, vm::open)
+                    entries?.let { ChartEntriesSheet(it, s, vm, onOpenTx) }
                 }
                 InsightsTab.BUDGETS -> BudgetsTab(onEditBudget)
                 InsightsTab.REPORTS -> ReportsTab(onRequestNotifications, onOpenYear)

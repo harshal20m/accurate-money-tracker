@@ -111,6 +111,8 @@ import com.androidwalesir.accuratemoneytracker.ui.feature.accounts.AccountsScree
 import com.androidwalesir.accuratemoneytracker.ui.feature.addtx.AddRequest
 import com.androidwalesir.accuratemoneytracker.ui.feature.addtx.AddTransactionSheet
 import com.androidwalesir.accuratemoneytracker.ui.feature.addtx.AddTxViewModel
+import com.androidwalesir.accuratemoneytracker.ui.feature.addtx.FavouriteSheets
+import com.androidwalesir.accuratemoneytracker.ui.feature.addtx.FavouritesViewModel
 import com.androidwalesir.accuratemoneytracker.ui.feature.categories.CategoriesScreen
 import com.androidwalesir.accuratemoneytracker.ui.feature.categories.CategoryEditScreen
 import com.androidwalesir.accuratemoneytracker.ui.feature.home.HomeScreen
@@ -166,6 +168,7 @@ fun MainScaffold(prefs: UserPrefs, launch: LaunchEvent? = null) {
     val dest = entry?.destination
     val addVm: AddTxViewModel = hiltViewModel()
     val accountVm: AccountSheetsViewModel = hiltViewModel()
+    val favVm: FavouritesViewModel = hiltViewModel()
     val snackbar = remember { SnackbarHostState() }
     val wide = currentWindowAdaptiveInfo().windowSizeClass.isWidthAtLeastBreakpoint(WindowSizeClass.WIDTH_DP_EXPANDED_LOWER_BOUND)
 
@@ -195,6 +198,9 @@ fun MainScaffold(prefs: UserPrefs, launch: LaunchEvent? = null) {
     val requestNotifications = rememberNotificationPermission()
     LaunchedEffect(launch?.seq) {
         val e = launch ?: return@LaunchedEffect
+        // A sheet still open would cover what was asked for. What was typed into the add sheet stays as a draft.
+        favVm.closeForm(); favVm.closeList()
+        if (e.action !in setOf(AppActivity.ACTION_ADD, AppActivity.ACTION_ADD_EXPENSE, AppActivity.ACTION_ADD_FROM_RULE, AppActivity.ACTION_REVIEW_DETECTION)) addVm.close()
         when (e.action) {
             AppActivity.ACTION_TELL_AI -> { goTop(CalendarRoute); nav.navigate(SmartAddRoute()) { launchSingleTop = true } }
             AppActivity.ACTION_ADD -> addVm.open(AddRequest())
@@ -285,6 +291,7 @@ fun MainScaffold(prefs: UserPrefs, launch: LaunchEvent? = null) {
                         Setting.DETECTION -> nav.navigate(DetectionSettingsRoute)
                         Setting.CATEGORIES -> nav.navigate(CategoriesRoute)
                         Setting.PROJECTS -> if (projectsTab) goTop(ProjectsRoute) else nav.navigate(ProjectsRoute)
+                        Setting.FAVOURITES -> favVm.openList()
                         Setting.CLEAR -> nav.navigate(ClearDataRoute)
                         Setting.TOUR -> { nav.popBackStack(MoreRoute, inclusive = false); tour.start() }
                         Setting.ABOUT -> nav.navigate(AboutRoute)
@@ -388,6 +395,7 @@ fun MainScaffold(prefs: UserPrefs, launch: LaunchEvent? = null) {
                             onEditBudget = { id -> requestNotifications(); nav.navigate(BudgetEditRoute(id)) },
                             onRequestNotifications = requestNotifications,
                             onOpenYear = { nav.navigate(YearRoute(it)) { launchSingleTop = true } },
+                            onOpenTx = openTx,
                         )
                     }
                     composable<YearRoute> { com.androidwalesir.accuratemoneytracker.ui.feature.year.YearScreen(onBack = { back() }) }
@@ -529,7 +537,8 @@ fun MainScaffold(prefs: UserPrefs, launch: LaunchEvent? = null) {
                 goTop(CalendarRoute)
             }
         }
-        AddTransactionSheet(addVm)
+        AddTransactionSheet(addVm, onFavourites = { if (it == null) favVm.openList() else favVm.edit(it) })
+        FavouriteSheets(favVm)
         AccountSheets(accountVm)
     }
 }

@@ -60,6 +60,8 @@ fun TransactionItem(
     perspectiveAccountId: Long? = null,
     /** Off in a project's own list, where every row would repeat its name. */
     showProject: Boolean = true,
+    /** In lists that aren't grouped by day. */
+    day: String? = null,
 ) {
     val tx = row.tx
     val f = LocalFormatting.current.money
@@ -80,7 +82,7 @@ fun TransactionItem(
     val place = row.projectName?.takeIf { showProject }?.let { "$accountOnly · ${row.projectIcon.orEmpty()} $it".replace("  ", " ") } ?: accountOnly
     // Whose money it is: the shares of a split bill all carry the bill's name.
     val person = row.personName?.takeIf { tx.lendBorrowId != null && (tx.note != null || tx.merchant != null) }
-    val account = if (person != null) stringResource(R.string.loan_payment_with, person) + " · " + place else place
+    val account = listOfNotNull(day, person?.let { stringResource(R.string.loan_payment_with, it) }, place).joinToString(" · ")
     val spoken = "$title, $account, ${if (sign < 0) "−" else ""}${f.formatSpoken(shown)}"
 
     ListItem(

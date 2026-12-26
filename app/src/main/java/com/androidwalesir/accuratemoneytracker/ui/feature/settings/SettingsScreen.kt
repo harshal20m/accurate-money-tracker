@@ -156,6 +156,8 @@ enum class Setting(val topic: SettingsTopic, @param:StringRes val title: Int, @p
     DRIVE(SettingsTopic.BACKUP, R.string.cloud_title, R.string.cloud_off_hint, R.string.set_find_drive),
     CATEGORIES(SettingsTopic.DATA, R.string.categories_title, R.string.settings_categories_hint, R.string.set_find_categories),
     PROJECTS(SettingsTopic.DATA, R.string.projects_title, R.string.settings_projects_hint, R.string.set_find_projects),
+    FAVOURITES(SettingsTopic.DATA, R.string.fav_title, R.string.fav_setting_hint, R.string.set_find_favourites),
+    TILES(SettingsTopic.DATA, R.string.tiles_title, R.string.tiles_hint, R.string.set_find_tiles),
     CLEAR(SettingsTopic.DATA, R.string.clear_title, R.string.clear_setting_hint, R.string.set_find_clear),
     TOUR(SettingsTopic.HELP, R.string.tour_setting, R.string.tour_setting_hint, R.string.set_find_tour),
     RERUN(SettingsTopic.HELP, R.string.settings_rerun_setup, R.string.settings_rerun_setup_hint, R.string.set_find_rerun),
@@ -468,6 +470,8 @@ private fun SettingRow(s: Setting, p: UserPrefs, vm: SettingsViewModel, onOpen: 
         Setting.DRIVE -> opens("☁️", hint, "setting_drive")
         Setting.CATEGORIES -> opens("🏷️", hint, "setting_categories")
         Setting.PROJECTS -> opens("🧳", hint, "setting_projects")
+        Setting.FAVOURITES -> opens("⭐", hint, "setting_favourites")
+        Setting.TILES -> opens("⚡", hint, "setting_tiles", dialog = "tiles")
         Setting.CLEAR -> opens("🧹", hint, "setting_clear_data", Tone.ERROR)
         Setting.TOUR -> opens("🧭", hint, "setting_tour")
         Setting.RERUN -> opens("🔁", hint, "setting_rerun", dialog = "rerun")
@@ -492,6 +496,7 @@ private fun SettingsDialogs(dialog: String?, p: UserPrefs, vm: SettingsViewModel
             emoji = "🗓️", columns = 2,
         )
         "background" -> KeepAliveDialog { onClose() }
+        "tiles" -> TilesSheet { onClose() }
         "theme" -> ChoiceSheet(
             stringResource(R.string.settings_theme), ThemeMode.entries, p.theme, { stringResource(it.labelRes()) }, vm::setTheme, { onClose() },
             emoji = "🌗", columns = 2, badge = { when (it) { ThemeMode.SYSTEM -> "📱"; ThemeMode.LIGHT -> "☀️"; ThemeMode.DARK -> "🌙"; ThemeMode.AMOLED -> "⚫" } },

@@ -1626,4 +1626,39 @@
     <string name="balance_note">शिल्लक दुरुस्ती</string>
     <plurals name="card_bill_in"><item quantity="one">%d दिवसात</item><item quantity="other">%d दिवसांत</item></plurals>
     <plurals name="card_notice_in"><item quantity="one">कार्डचे बिल %d दिवसात भरायचे आहे</item><item quantity="other">कार्डचे बिल %d दिवसांत भरायचे आहे</item></plurals>
+    <string name="slice_newest">नवीन आधी</string>
+    <string name="slice_biggest">मोठे आधी</string>
+    <string name="slice_empty">इथे एकही नोंद नाही.</string>
+    <string name="slice_open">नोंदी दाखवा</string>
+    <string name="slice_hint">नोंदी पाहण्यासाठी एखाद्या पट्टीवर टॅप करा</string>
+    <string name="fav_title">आवडते</string>
+    <string name="fav_hint">जे तुम्ही पुन्हा पुन्हा घेता. जास्तीत जास्त %1$d.</string>
+    <string name="fav_setting_hint">चहा किंवा बसचा खर्च एका टॅपमध्ये सेव्ह करा</string>
+    <string name="fav_strip">टॅप करताच सेव्ह</string>
+    <string name="fav_type_amount">⭐ %1$s: रक्कम लिहा</string>
+    <string name="fav_make">आवडते करा</string>
+    <string name="fav_often">हे तुम्ही वारंवार जोडता</string>
+    <string name="fav_add">जोडा</string>
+    <string name="fav_new">नवीन आवडते</string>
+    <string name="fav_change">आवडते बदला</string>
+    <string name="fav_name_example">उदा. चहा</string>
+    <string name="fav_fixed">एकच रक्कम</string>
+    <string name="fav_ask">दर वेळी विचारा</string>
+    <string name="fav_ask_short">रक्कम विचारा</string>
+    <string name="fav_choose">निवडा</string>
+    <string name="fav_saved">आवडते सेव्ह झाले</string>
+    <string name="fav_removed">आवडते काढले</string>
+    <string name="fav_up">वर न्या</string>
+    <string name="fav_down">खाली न्या</string>
+    <string name="tile_app">Money Tracker</string>
+    <string name="tiles_title">क्विक सेटिंग्ज बटण</string>
+    <string name="tiles_hint">कोणत्याही ॲपमधून जोडा, Wi-Fi आणि Bluetooth शेजारी</string>
+    <string name="tiles_text">कोणत्याही ॲपमध्ये वरून खाली स्वाइप करा आणि लगेच जोडा. तुमचे आवडतेही तिथेच असतील.</string>
+    <string name="tiles_put">तिथे ठेवा</string>
+    <string name="tiles_there">तिथे आहे</string>
+    <string name="tiles_by_hand">किंवा स्वतः ठेवा:</string>
+    <string name="tiles_steps">1. स्क्रीनच्या वरून दोनदा खाली स्वाइप करा.\n2. पेन्सिल किंवा “Edit” वर टॅप करा.\n3. खालच्या बटणांमध्ये हे शोधा आणि ओढून वर न्या.</string>
+    <string name="set_find_favourites">फेवरिट वारंवार पुन्हा एक टॅप चहा पटकन</string>
+    <string name="set_find_tiles">टाइल शॉर्टकट पॅनेल कंट्रोल सेंटर पटकन</string>
+    <plurals name="fav_times"><item quantity="one">30 दिवसांत %d वेळा</item><item quantity="other">30 दिवसांत %d वेळा</item></plurals>
 </resources>

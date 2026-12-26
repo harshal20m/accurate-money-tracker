@@ -111,10 +111,11 @@ import java.time.format.FormatStyle
  */
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class)
 @Composable
-fun AddTransactionSheet(vm: AddTxViewModel) {
+fun AddTransactionSheet(vm: AddTxViewModel, onFavourites: (FavouriteForm?) -> Unit = {}) {
     val form by vm.form.collectAsStateWithLifecycle()
     if (!form.visible) return
     val refs by vm.refs.collectAsStateWithLifecycle()
+    val favourites by vm.favourites.collectAsStateWithLifecycle()
     val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
     val separator = LocalFormatting.current.money.decimalSeparator
     var dialog by rememberSaveable { mutableStateOf<String?>(null) }
@@ -189,6 +190,20 @@ fun AddTransactionSheet(vm: AddTxViewModel) {
                     }
                 }
 
+                // Until something is typed: after that a tap would throw it away.
+                AnimatedVisibility(form.plainNew && !transfer && AddDraft.of(form) == null && form.favourite == null && favourites.any { it.type == form.type }) {
+                    FavouriteStrip(favourites.filter { it.type == form.type }, refs.categories, vm::useFavourite) { onFavourites(null) }
+                }
+                form.favourite?.let { fav ->
+                    Surface(shape = MaterialTheme.shapes.large, color = MaterialTheme.colorScheme.tertiaryContainer, modifier = Modifier.fillMaxWidth().testTag("fav_filled")) {
+                        Row(Modifier.padding(start = 16.dp, end = 4.dp), verticalAlignment = Alignment.CenterVertically) {
+                            val name = favouriteName(fav, refs.categories)
+                            Text(if (fav.amountMinor == null) stringResource(R.string.fav_type_amount, name) else "⭐ $name", Modifier.weight(1f), style = MaterialTheme.typography.bodyMedium)
+                            TextButton(onClick = vm::startOver, modifier = Modifier.testTag("fav_clear")) { Text(stringResource(R.string.tx_draft_clear)) }
+                        }
+                    }
+                }
+
                 AmountDisplay(form.expr, currency)
 
                 if (!transfer) {
@@ -245,6 +260,13 @@ fun AddTransactionSheet(vm: AddTxViewModel) {
                         onClick = { vm.update { it.copy(showMore = !it.showMore) } },
                         label = { Text(stringResource(R.string.tx_more)) },
                         trailingIcon = { Icon(if (form.showMore) Icons.Filled.KeyboardArrowUp else Icons.Filled.KeyboardArrowDown, null) },
+                    )
+                    // The way in before there are any, and from an entry that is made again and again.
+                    val old = form.original
+                    if (!transfer && (form.plainNew && favourites.isEmpty() || old != null && old.lendBorrowId == null && old.categoryId != null)) AssistChip(
+                        onClick = { onFavourites(old?.let(FavouriteForm::from)) },
+                        label = { Text("⭐ " + stringResource(if (old == null) R.string.fav_title else R.string.fav_make)) },
+                        modifier = Modifier.testTag("chip_favourite"),
                     )
                 }
 
@@ -424,7 +446,7 @@ private fun SwipeHint(onClick: () -> Unit) {
 }
 
 @Composable
-private fun PaymentModes(modes: List<String>, selected: String?, onSelect: (String?) -> Unit) {
+internal fun PaymentModes(modes: List<String>, selected: String?, onSelect: (String?) -> Unit) {
     Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
         Text(stringResource(R.string.tx_paid_with), style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
         modes.forEach { m ->

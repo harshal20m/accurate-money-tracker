@@ -31,6 +31,7 @@ import com.androidwalesir.accuratemoneytracker.data.repo.AccountRepository
 import com.androidwalesir.accuratemoneytracker.data.repo.CategoryRepository
 import com.androidwalesir.accuratemoneytracker.data.repo.TransactionRepository
 import com.androidwalesir.accuratemoneytracker.domain.BuildResult
+import com.androidwalesir.accuratemoneytracker.domain.Favourite
 import com.androidwalesir.accuratemoneytracker.domain.QuickEntryParser
 import com.androidwalesir.accuratemoneytracker.domain.TransactionBuilder
 import com.androidwalesir.accuratemoneytracker.domain.TransactionInput
@@ -140,6 +141,8 @@ data class AddTxForm(
     val splitWith: List<String> = emptyList(),
     /** Editing: the entry belongs to a loan, so its type and its currency stay what they are. */
     val loan: LoanLink? = null,
+    /** Filled in from this favourite, which needs something more (mostly the amount). */
+    val favourite: Favourite? = null,
 )
 
 /** Data the sheet needs besides the form. */
@@ -204,6 +207,8 @@ class AddTxViewModel @Inject constructor(
     ) { accounts, cats, p, rates, ps ->
         AddTxRefs(accounts, cats, p.baseCurrency, RegionDefaults.paymentModesFor(p.region), rates, ps, showSwipeHint = !p.categorySwipeSeen)
     }.stateIn(viewModelScope, SharingStarted.Eagerly, AddTxRefs())
+
+    val favourites: StateFlow<List<Favourite>> = prefs.prefs.map { it.favourites }.distinctUntilChanged().stateIn(viewModelScope, SharingStarted.Eagerly, emptyList())
 
     /** People the user already has loans with, for splitting. */
     val people: StateFlow<List<String>> = lending.observePeople().map { l -> l.map { it.name } }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
@@ -506,14 +511,52 @@ class AddTxViewModel @Inject constructor(
                     val savedId = if (split == null) txRepo.save(entity, tags)
                     else lending.saveSplit(entity, tags, amount, split, entity.note ?: entity.merchant ?: f.splitLabel)
                     f.detectionId?.let { detections.markAccepted(it, savedId) }
-                    prefs.setLastUsedAccount(f.accountId)
-                    if (f.plainNew) prefs.setLastType(f.type)
-                    if (f.plainNew && f.type != TransactionType.TRANSFER) prefs.setLastChoices(f.type == TransactionType.INCOME, f.categoryId, f.paymentMode)
+                    // A favourite brings its own choices; the next entry starts like the one before it.
+                    if (f.favourite == null) prefs.setLastUsedAccount(f.accountId)
+                    val usual = f.plainNew && f.favourite == null
+                    if (usual) prefs.setLastType(f.type)
+                    if (usual && f.type != TransactionType.TRANSFER) prefs.setLastChoices(f.type == TransactionType.INCOME, f.categoryId, f.paymentMode)
                     o?.let { lending.corrected(it, entity) }
                     scheduler.checkBudgetsSoon()
                     announce(entity.copy(id = savedId), isNew = o == null, f.detectionId, split?.people?.joinToString(", ") { it.name }?.let { "👥 $it" })
                 }
             }
+        }
+    }
+
+    /**
+     * One tap: saves [fav] on the sheet's day, or fills it in when something is missing (its amount changes, or its
+     * account or category is gone). The choices kept for the next entry stay as they are.
+     */
+    fun useFavourite(fav: Favourite) {
+        val f = _form.value
+        if (!f.visible || !f.ready || f.id != 0L) return
+        val currency = currencyOf(fav.accountId)
+        val fits = currency?.code == fav.currency
+        val category = fav.categoryId.takeIf { id -> refs.value.categories.any { it.id == id } }
+        val amount = fav.amountMinor?.takeIf { fits }?.let { Money(it, CurrencyCode(fav.currency)) }
+        val filled = f.copy(
+            type = fav.type, accountId = if (currency != null) fav.accountId else f.accountId, categoryId = category, categoryPreset = false,
+            paymentMode = fav.paymentMode, note = fav.note.orEmpty(), merchant = fav.merchant.orEmpty(), expr = amount?.let(::plain).orEmpty(), favourite = fav, error = null,
+        )
+        if (amount == null || category == null) { _form.value = filled; return }
+        val input = TransactionInput(
+            type = fav.type, amount = amount, accountId = fav.accountId, categoryId = category, note = filled.note, merchant = filled.merchant,
+            paymentMode = fav.paymentMode, date = f.date, projectId = f.projectId,
+        )
+        val zone = ZoneId.systemDefault()
+        val built = TransactionBuilder.build(input, refs.value.baseCurrency ?: amount.currency, zone, ZonedDateTime.now(clock.withZone(zone))) as? BuildResult.Ok
+        if (built == null) { _form.value = filled; return }
+        _form.update { it.copy(visible = false) }
+        val account = refs.value.accounts.firstOrNull { it.id == fav.accountId }?.name
+        viewModelScope.launch {
+            val id = txRepo.save(built.entity)
+            scheduler.checkBudgetsSoon()
+            // The second tea of a day is no mistake, so there's no warning about the same amount.
+            toasts.show(
+                ToastKind.SAVED, if (fav.type == TransactionType.INCOME) R.string.toast_added_income else R.string.toast_added_expense, amount, fav.type, categoryRepo.get(category),
+                listOfNotNull(fav.name.ifBlank { null }, account).joinToString(" · "), onUndo = { txRepo.delete(id); scheduler.checkBudgetsSoon() },
+            )
         }
     }
 

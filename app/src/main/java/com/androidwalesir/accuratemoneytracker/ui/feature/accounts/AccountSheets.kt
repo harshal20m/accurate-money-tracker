@@ -223,7 +223,7 @@ fun CardBillPanel(bill: CardBill, onPay: () -> Unit, modifier: Modifier = Modifi
 
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalComposeUiApi::class)
 @Composable
-private fun SheetFrame(tag: String, title: String, onClose: () -> Unit, content: @Composable ColumnScope.() -> Unit) =
+internal fun SheetFrame(tag: String, title: String, onClose: () -> Unit, content: @Composable ColumnScope.() -> Unit) =
     ModalBottomSheet(onDismissRequest = onClose, sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true), containerColor = sheetColor()) {
         Column(
             Modifier.semantics { testTagsAsResourceId = true }.imePadding().navigationBarsPadding().verticalScroll(rememberScrollState()).padding(horizontal = 24.dp).padding(bottom = 20.dp).testTag(tag),
@@ -236,7 +236,7 @@ private fun SheetFrame(tag: String, title: String, onClose: () -> Unit, content:
 
 /** Looks like the amount field above it, but opens a choice. */
 @Composable
-private fun PickField(label: String, value: String, tag: String, onClick: () -> Unit) {
+internal fun PickField(label: String, value: String, tag: String, onClick: () -> Unit) {
     val scheme = MaterialTheme.colorScheme
     Surface(onClick, Modifier.fillMaxWidth().semantics { role = Role.DropdownList }.testTag(tag), shape = MaterialTheme.shapes.extraSmall, color = androidx.compose.ui.graphics.Color.Transparent, contentColor = scheme.onSurface, border = BorderStroke(1.dp, scheme.outline)) {
         Row(Modifier.heightIn(min = 56.dp).padding(horizontal = 16.dp, vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {

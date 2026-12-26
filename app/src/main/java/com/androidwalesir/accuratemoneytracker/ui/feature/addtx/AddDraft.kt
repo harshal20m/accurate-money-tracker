@@ -52,6 +52,8 @@ data class AddDraft(
         /** Null when there is nothing worth keeping: only defaults were filled in. */
         fun of(f: AddTxForm): AddDraft? {
             if (!f.plainNew) return null
+            // A favourite waiting for its amount is one tap away again.
+            if (f.favourite != null && f.expr.isBlank()) return null
             if (listOf(f.expr, f.note, f.merchant, f.tagsText, f.toAmountText).all { it.isBlank() }) return null
             return AddDraft(
                 f.type, f.expr, f.accountId, f.toAccountId, f.toAmountText, f.rateText, f.categoryId, f.categoryPreset,

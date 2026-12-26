@@ -613,6 +613,27 @@
                 android:name="android.appwidget.provider"
                 android:resource="@xml/widget_next" />
         </receiver>
+        <!-- Buttons in the phone's Quick Settings. -->
+        <service
+            android:name=".tile.AddTile"
+            android:exported="true"
+            android:icon="@drawable/ic_tile_add"
+            android:label="@string/shortcut_add_expense"
+            android:permission="android.permission.BIND_QUICK_SETTINGS_TILE">
+            <intent-filter>
+                <action android:name="android.service.quicksettings.action.QS_TILE" />
+            </intent-filter>
+        </service>
+        <service
+            android:name=".tile.TellAiTile"
+            android:exported="true"
+            android:icon="@drawable/ic_tile_ai"
+            android:label="@string/smart_title"
+            android:permission="android.permission.BIND_QUICK_SETTINGS_TILE">
+            <intent-filter>
+                <action android:name="android.service.quicksettings.action.QS_TILE" />
+            </intent-filter>
+        </service>
         <!-- Takes the widgets into the new day after midnight. -->
         <receiver
             android:name=".widget.NewDayReceiver"

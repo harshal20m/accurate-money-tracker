@@ -1835,4 +1835,39 @@
     <string name="balance_note">Balance correction</string>
     <plurals name="card_bill_in"><item quantity="one">in %d day</item><item quantity="other">in %d days</item></plurals>
     <plurals name="card_notice_in"><item quantity="one">Card bill due in %d day</item><item quantity="other">Card bill due in %d days</item></plurals>
+    <string name="slice_newest">Newest first</string>
+    <string name="slice_biggest">Biggest first</string>
+    <string name="slice_empty">No entries here.</string>
+    <string name="slice_open">Show the entries</string>
+    <string name="slice_hint">Tap a bar to see its entries</string>
+    <string name="fav_title">Favourites</string>
+    <string name="fav_hint">What you buy again and again. Up to %1$d.</string>
+    <string name="fav_setting_hint">Save tea or bus with one tap</string>
+    <string name="fav_strip">Tap to save it at once</string>
+    <string name="fav_type_amount">⭐ %1$s: type the amount</string>
+    <string name="fav_make">Make a favourite</string>
+    <string name="fav_often">You add these often</string>
+    <string name="fav_add">Add</string>
+    <string name="fav_new">New favourite</string>
+    <string name="fav_change">Change favourite</string>
+    <string name="fav_name_example">e.g. Tea</string>
+    <string name="fav_fixed">Same amount</string>
+    <string name="fav_ask">Ask me each time</string>
+    <string name="fav_ask_short">Ask amount</string>
+    <string name="fav_choose">Choose</string>
+    <string name="fav_saved">Favourite saved</string>
+    <string name="fav_removed">Favourite removed</string>
+    <string name="fav_up">Move up</string>
+    <string name="fav_down">Move down</string>
+    <string name="tile_app">Money Tracker</string>
+    <string name="tiles_title">Quick Settings button</string>
+    <string name="tiles_hint">Add from any app, next to Wi-Fi and Bluetooth</string>
+    <string name="tiles_text">Swipe down from the top of any app and add at once. Your favourites are there too.</string>
+    <string name="tiles_put">Put it there</string>
+    <string name="tiles_there">It\'s there</string>
+    <string name="tiles_by_hand">Or by hand:</string>
+    <string name="tiles_steps">1. Swipe down twice from the top of the screen.\n2. Tap the pencil or “Edit”.\n3. Find the button among the others at the bottom and drag it to the top.</string>
+    <string name="set_find_favourites">favorites one tap template often repeat again tea quick</string>
+    <string name="set_find_tiles">tile shortcut panel swipe control centre status bar quick</string>
+    <plurals name="fav_times"><item quantity="one">%d time in 30 days</item><item quantity="other">%d times in 30 days</item></plurals>
 </resources>

@@ -1,5 +1,7 @@
 package com.androidwalesir.accuratemoneytracker.data.prefs
 
+import com.androidwalesir.accuratemoneytracker.domain.Favourite
+import com.androidwalesir.accuratemoneytracker.domain.Favourites
 import com.androidwalesir.accuratemoneytracker.domain.SettingsTips
 import kotlinx.coroutines.flow.distinctUntilChanged
 import com.androidwalesir.accuratemoneytracker.update.Release
@@ -77,6 +79,8 @@ data class UserPrefs(
     val lastExpenseCategoryId: Long? = null,
     val lastIncomeCategoryId: Long? = null,
     val lastPaymentMode: String? = null,
+    /** Saved with one tap in the add sheet, in this order. */
+    val favourites: List<Favourite> = emptyList(),
     val reminder: DailyReminder = DailyReminder(),
     /** The guided tour was finished or skipped. */
     val tourDone: Boolean = false,
@@ -190,6 +194,7 @@ class UserPrefsRepository @Inject constructor(private val store: DataStore<Prefe
             lastExpenseCategoryId = p[LAST_EXPENSE_CATEGORY],
             lastIncomeCategoryId = p[LAST_INCOME_CATEGORY],
             lastPaymentMode = p[LAST_PAYMENT_MODE],
+            favourites = Favourites.fromJson(p[FAVOURITES]),
             reminder = reminderOf(p),
             tourDone = p[TOUR_DONE] ?: false,
             categorySwipeSeen = p[CATEGORY_SWIPE_SEEN] ?: false,
@@ -259,6 +264,7 @@ class UserPrefsRepository @Inject constructor(private val store: DataStore<Prefe
     suspend fun markSetupDone(item: SetupItem) = store.edit {
         it[SETUP_COMPLETED] = it[SETUP_COMPLETED].orEmpty() + item.name
     }
+    suspend fun updateFavourites(change: (List<Favourite>) -> List<Favourite>) = store.edit { it[FAVOURITES] = Favourites.toJson(change(Favourites.fromJson(it[FAVOURITES]))) }
     suspend fun setLastUsedAccount(id: Long) = store.edit { it[LAST_ACCOUNT] = id }
     suspend fun setLastType(type: TransactionType) = store.edit { it[LAST_TYPE] = type.name }
     suspend fun setLastChoices(income: Boolean, categoryId: Long?, paymentMode: String?) = store.edit {
@@ -416,6 +422,7 @@ class UserPrefsRepository @Inject constructor(private val store: DataStore<Prefe
         private val LAST_EXPENSE_CATEGORY = longPreferencesKey("last_expense_category")
         private val LAST_INCOME_CATEGORY = longPreferencesKey("last_income_category")
         private val LAST_PAYMENT_MODE = stringPreferencesKey("last_payment_mode")
+        private val FAVOURITES = stringPreferencesKey("favourites")
         private val LOAN_REMIND_DAYS = intPreferencesKey("loan_remind_days")
         private val NOTICES_CLEARED = stringSetPreferencesKey("notices_cleared")
         private val BILLS_REMINDED = stringSetPreferencesKey("bills_reminded")

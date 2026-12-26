@@ -32,7 +32,7 @@ class SettingsSearchTest {
             "fingerprint" to Setting.APP_LOCK, "password" to Setting.APP_LOCK, "salary day" to Setting.MONTH_START, "wallpaper" to Setting.DESIGN, "hindi" to Setting.LANGUAGE,
             "dollar" to Setting.CURRENCY, "exchange rate" to Setting.RATES, "delete" to Setting.CLEAR, "version" to Setting.ABOUT, "monday" to Setting.FIRST_DAY,
             "how to change the theme" to Setting.THEME, "daily reminder" to Setting.DAILY, "notification" to Setting.DAILY, "trip" to Setting.PROJECTS, "App Lock" to Setting.APP_LOCK,
-            "speed" to Setting.ANIMATIONS, "gemini" to Setting.AI, "tutorial" to Setting.TOUR, "screenshot" to Setting.SCREENSHOTS, "backup" to Setting.BACKUP,
+            "speed" to Setting.ANIMATIONS, "gemini" to Setting.AI, "tutorial" to Setting.TOUR, "screenshot" to Setting.SCREENSHOTS, "backup" to Setting.BACKUP, "favorite" to Setting.FAVOURITES, "one tap" to Setting.FAVOURITES, "quick settings" to Setting.TILES, "tile" to Setting.TILES,
         )) assertEquals(query, setting, find(query).firstOrNull())
         assertEquals(listOf(Setting.HIDE_AMOUNTS, Setting.SCREENSHOTS), find("hide"))
     }

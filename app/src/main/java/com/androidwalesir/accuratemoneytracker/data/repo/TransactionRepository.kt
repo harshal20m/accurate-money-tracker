@@ -68,6 +68,10 @@ class TransactionRepository @Inject constructor(
     fun search(f: TransactionFilter, names: SearchNames = SearchNames(), limit: Int = 500): Flow<List<TransactionRow>> =
         dao.observeRaw(query(TransactionDao.ROW_SELECT, f, names, " ORDER BY t.localDate DESC, t.dateTime DESC, t.id DESC LIMIT $limit"))
 
+    /** These entries, in no particular order. */
+    fun observeRows(ids: List<Long>): Flow<List<TransactionRow>> =
+        dao.observeRaw(SimpleSQLiteQuery("${TransactionDao.ROW_SELECT} WHERE t.isDeleted = 0 AND t.id IN (${ids.joinToString()})"))
+
     /** All of what [search] would find without its limit, added up. */
     fun searchTotals(f: TransactionFilter, names: SearchNames = SearchNames()): Flow<FoundTotals> =
         dao.observeSums(query(TransactionDao.SUMS_SELECT, f, names))
