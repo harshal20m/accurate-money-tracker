@@ -19,6 +19,9 @@ whom. Nothing is sent by itself.
 The picture at the end of *Your year in money* leaves the app only when you tap Share and choose an app. It says no
 amounts and no shop unless you tick them.
 
+If you ask a friend for money, the message and the QR code with your UPI ID go only to the app and the person you
+choose. The UPI ID stays on your phone and isn't in your backups.
+
 ## When the app goes online
 
 Only for features you use or turn on, and the check for new versions, which you can switch off:

@@ -121,13 +121,13 @@ fun GroupLabel(text: String, modifier: Modifier = Modifier) {
  * [rowColors] (transparent) so the card's colour shows through.
  */
 @Composable
-fun GroupCard(modifier: Modifier = Modifier, title: String? = null, content: @Composable ColumnScope.() -> Unit) {
+fun GroupCard(modifier: Modifier = Modifier, title: String? = null, /** 0 in a sheet, which has its own margin. */ edge: androidx.compose.ui.unit.Dp = 16.dp, content: @Composable ColumnScope.() -> Unit) {
     Column(modifier.fillMaxWidth()) {
         if (title != null) GroupLabel(title)
         Surface(
             shape = RoundedCornerShape(28.dp),
             color = MaterialTheme.colorScheme.surfaceContainerLow, border = LocalDesign.current?.let { BorderStroke(1.dp, it.line) },
-            modifier = Modifier.padding(horizontal = 16.dp).fillMaxWidth(),
+            modifier = Modifier.padding(horizontal = edge).fillMaxWidth(),
         ) {
             Column(Modifier.padding(vertical = 6.dp), content = content)
         }

@@ -29,6 +29,7 @@ class StatsRepository @Inject constructor(private val dao: StatsDao) {
     suspend fun get(f: StatsFilter): List<StatRow> = dao.get(query(f))
     fun observeCurrencies(): Flow<List<String>> = dao.observeCurrencies()
     fun observeTags() = dao.observeTags()
+    fun observeSpending(from: java.time.LocalDate) = dao.observeSpending(com.androidwalesir.accuratemoneytracker.core.time.DayKey.of(from))
 
     companion object {
         fun query(f: StatsFilter): SimpleSQLiteQuery {

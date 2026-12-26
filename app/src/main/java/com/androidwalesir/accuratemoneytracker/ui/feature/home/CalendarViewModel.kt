@@ -28,7 +28,22 @@ import com.androidwalesir.accuratemoneytracker.data.db.entity.BudgetPeriod
 import com.androidwalesir.accuratemoneytracker.data.repo.BudgetRepository
 import com.androidwalesir.accuratemoneytracker.domain.BudgetStatus
 import kotlinx.coroutines.flow.map
+import java.math.BigDecimal
+import java.time.Clock
 import javax.inject.Inject
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.emitAll
+import kotlinx.coroutines.flow.flow
+import kotlinx.coroutines.flow.flowOn
+import com.androidwalesir.accuratemoneytracker.core.money.Money
+import com.androidwalesir.accuratemoneytracker.core.time.Periods
+import com.androidwalesir.accuratemoneytracker.data.db.entity.CategoryEntity
+import com.androidwalesir.accuratemoneytracker.data.repo.CategoryRepository
+import com.androidwalesir.accuratemoneytracker.data.repo.RecurringRepository
+import com.androidwalesir.accuratemoneytracker.data.repo.StatsRepository
+import com.androidwalesir.accuratemoneytracker.domain.Forecast
+import com.androidwalesir.accuratemoneytracker.domain.Forecaster
 
 /** [known] is false until the first read, here and in [HeaderBudget]. */
 data class CalendarSettings(
@@ -42,6 +57,9 @@ data class CalendarSettings(
 
 /** The overall monthly budget for the current period, if one is set (header ring). */
 data class HeaderBudget(val known: Boolean = false, val status: BudgetStatus? = null)
+
+/** What the running month will come to; null when too little is known. */
+data class HeaderForecast(val known: Boolean = false, val forecast: Forecast? = null, val categories: List<CategoryEntity> = emptyList())
 
 /** Totals for a range, keyed by day, plus the range sums (base currency). */
 data class RangeTotals(
@@ -58,12 +76,26 @@ class CalendarViewModel @Inject constructor(
     private val repo: TransactionRepository,
     private val prefs: UserPrefsRepository,
     budgets: BudgetRepository,
+    stats: StatsRepository,
+    recurring: RecurringRepository,
+    categories: CategoryRepository,
+    private val clock: Clock,
 ) : ViewModel() {
     private val weekMode = MutableStateFlow(false)
 
     val budget: StateFlow<HeaderBudget> = budgets.observeStatuses()
         .map { list -> HeaderBudget(true, list.firstOrNull { it.budget.categoryId == null && it.budget.period == BudgetPeriod.MONTHLY }) }
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), HeaderBudget())
+
+    val forecast: StateFlow<HeaderForecast> = combine(
+        flow { emitAll(stats.observeSpending(LocalDate.now(clock).minusDays(Forecaster.DAYS))) }, recurring.observeAll(), prefs.prefs, prefs.noticeState, categories.observeAll(includeArchived = true),
+    ) { rows, rules, p, notices, c ->
+        val today = LocalDate.now(clock)
+        val month = Periods.monthContaining(today, p.monthStartDay)
+        val base = p.baseCurrency ?: return@combine HeaderForecast(true)
+        val f = Forecaster.of(rows, rules, notices.bills, p.notSubscriptions, today, month, Periods.monthContaining(month.start.minusDays(1), p.monthStartDay), base.code, Money.ofMajor(BigDecimal.ONE, base).minor)
+        HeaderForecast(true, f, c)
+    }.distinctUntilChanged().flowOn(Dispatchers.Default).stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), HeaderForecast())
 
     /** What each range showed last: coming back to the calendar starts with that, not with zeros. */
     private val lastTotals = HashMap<Pair<LocalDate, LocalDate>, RangeTotals>()

@@ -100,6 +100,8 @@ data class AppToast(
     /** Extra words after the amount, e.g. a merchant or a name. */
     val detail: String? = null,
     val onUndo: (suspend () -> Unit)? = null,
+    /** What could come next, as a button of its own. */
+    val next: Pair<Int, () -> Unit>? = null,
     val shownAt: Long = SystemClock.elapsedRealtime(),
 ) {
     /** Part of [total] still left: one countdown, even when the toast moves from a closing sheet to the app. */
@@ -122,9 +124,9 @@ class ToastCenter @Inject constructor() {
 
     fun show(
         kind: ToastKind, @StringRes message: Int, money: Money? = null, type: TransactionType? = null,
-        category: CategoryEntity? = null, detail: String? = null, onUndo: (suspend () -> Unit)? = null,
+        category: CategoryEntity? = null, detail: String? = null, onUndo: (suspend () -> Unit)? = null, next: Pair<Int, () -> Unit>? = null,
     ) {
-        _current.value = AppToast(++nextId, kind, message, money, type, category, detail?.takeIf { it.isNotBlank() }, onUndo)
+        _current.value = AppToast(++nextId, kind, message, money, type, category, detail?.takeIf { it.isNotBlank() }, onUndo, next)
     }
 
     fun saved(@StringRes message: Int, detail: String? = null) = show(ToastKind.SAVED, message, detail = detail)
@@ -233,6 +235,7 @@ private fun ToastCard(t: AppToast, animate: Boolean, showMs: Long, onUndo: () ->
                 }
                 if (t.onUndo != null) FilledTonalButton(onClick = onUndo, modifier = Modifier.testTag("toast_undo")) { Text(stringResource(R.string.action_undo)) }
             }
+            t.next?.let { (label, go) -> androidx.compose.material3.TextButton({ onDismiss(); go() }, Modifier.align(Alignment.End).padding(end = 12.dp).testTag("toast_next")) { Text(stringResource(label)) } }
             // How long Undo stays available.
             if (animate && t.onUndo != null) Box(
                 Modifier.fillMaxWidth().height(3.dp).graphicsLayer { scaleX = left.value }.background(accent),

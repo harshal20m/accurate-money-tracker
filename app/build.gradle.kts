@@ -145,6 +145,7 @@ dependencies {
     implementation(libs.glance.appwidget)
     implementation(libs.glance.material3)
     implementation(libs.lottie)
+    implementation(libs.zxing.core)
     implementation(libs.androidx.biometric)
     implementation(libs.room.runtime)
     implementation(libs.room.ktx)

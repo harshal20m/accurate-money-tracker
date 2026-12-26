@@ -111,6 +111,9 @@ import com.androidwalesir.accuratemoneytracker.ui.feature.accounts.AccountsScree
 import com.androidwalesir.accuratemoneytracker.ui.feature.addtx.AddRequest
 import com.androidwalesir.accuratemoneytracker.ui.feature.addtx.AddTransactionSheet
 import com.androidwalesir.accuratemoneytracker.ui.feature.addtx.AddTxViewModel
+import com.androidwalesir.accuratemoneytracker.ui.feature.lending.AskSheet
+import com.androidwalesir.accuratemoneytracker.ui.feature.lending.AskViewModel
+import com.androidwalesir.accuratemoneytracker.ui.feature.recurring.SubscriptionsScreen
 import com.androidwalesir.accuratemoneytracker.ui.feature.addtx.FavouriteSheets
 import com.androidwalesir.accuratemoneytracker.ui.feature.addtx.FavouritesViewModel
 import com.androidwalesir.accuratemoneytracker.ui.feature.categories.CategoriesScreen
@@ -142,7 +145,7 @@ private data class TopLevel(
 private val projectRoutes = listOf(ProjectsRoute::class, ProjectDetailRoute::class, ProjectEditRoute::class)
 private val moreRoutes = listOf(
     CategoriesRoute::class, CategoryEditRoute::class, SettingsRoute::class, SettingsTopicRoute::class, RecurringRoute::class, RecurringEditRoute::class,
-    LendingRoute::class, LoanEditRoute::class, LoanDetailRoute::class, HabitsRoute::class, HabitEditRoute::class, GoalsRoute::class,
+    LendingRoute::class, LoanEditRoute::class, LoanDetailRoute::class, HabitsRoute::class, HabitEditRoute::class, GoalsRoute::class, SubscriptionsRoute::class,
     ReviewRoute::class, DetectionSettingsRoute::class, ImportRoute::class, AiSettingsRoute::class, AiPlaygroundRoute::class,
     AnimationSettingsRoute::class, DesignRoute::class, ReminderSettingsRoute::class, AboutRoute::class, ClearDataRoute::class,
 )
@@ -169,6 +172,8 @@ fun MainScaffold(prefs: UserPrefs, launch: LaunchEvent? = null) {
     val addVm: AddTxViewModel = hiltViewModel()
     val accountVm: AccountSheetsViewModel = hiltViewModel()
     val favVm: FavouritesViewModel = hiltViewModel()
+    val askVm: AskViewModel = hiltViewModel()
+    LaunchedEffect(addVm) { addVm.askFriends.collect { askVm.open(it) } }
     val snackbar = remember { SnackbarHostState() }
     val wide = currentWindowAdaptiveInfo().windowSizeClass.isWidthAtLeastBreakpoint(WindowSizeClass.WIDTH_DP_EXPANDED_LOWER_BOUND)
 
@@ -199,7 +204,7 @@ fun MainScaffold(prefs: UserPrefs, launch: LaunchEvent? = null) {
     LaunchedEffect(launch?.seq) {
         val e = launch ?: return@LaunchedEffect
         // A sheet still open would cover what was asked for. What was typed into the add sheet stays as a draft.
-        favVm.closeForm(); favVm.closeList()
+        favVm.closeForm(); favVm.closeList(); askVm.close()
         if (e.action !in setOf(AppActivity.ACTION_ADD, AppActivity.ACTION_ADD_EXPENSE, AppActivity.ACTION_ADD_FROM_RULE, AppActivity.ACTION_REVIEW_DETECTION)) addVm.close()
         when (e.action) {
             AppActivity.ACTION_TELL_AI -> { goTop(CalendarRoute); nav.navigate(SmartAddRoute()) { launchSingleTop = true } }
@@ -414,6 +419,7 @@ fun MainScaffold(prefs: UserPrefs, launch: LaunchEvent? = null) {
                             onLending = { nav.navigate(LendingRoute) },
                             onHabits = { nav.navigate(HabitsRoute) },
                             onGoals = { nav.navigate(GoalsRoute) },
+                            onSubscriptions = { nav.navigate(SubscriptionsRoute) },
                             onReview = { nav.navigate(ReviewRoute) },
                             onImport = { nav.navigate(ImportRoute) },
                             reviewCount = reviewCount,
@@ -480,12 +486,16 @@ fun MainScaffold(prefs: UserPrefs, launch: LaunchEvent? = null) {
                             onBack = { back() },
                             onOpen = { nav.navigate(LoanDetailRoute(it)) },
                             onAdd = { requestNotifications(); nav.navigate(LoanEditRoute) },
+                            onAsk = { askVm.open(listOf(it)) },
                         )
                     }
                     composable<LoanEditRoute> {
                         LoanEditScreen(onBack = { back() }, onSaved = { id -> back(); nav.navigate(LoanDetailRoute(id)) })
                     }
-                    composable<LoanDetailRoute> { LoanDetailScreen(onBack = { back() }, onOpenTx = openTx) }
+                    composable<LoanDetailRoute> { LoanDetailScreen(onBack = { back() }, onOpenTx = openTx, onAsk = { askVm.open(listOf(it)) }) }
+                    composable<SubscriptionsRoute> {
+                        SubscriptionsScreen(onBack = { back() }, onOpenTx = openTx, onOpenRule = { nav.navigate(RecurringEditRoute(it)) }, onReminder = requestNotifications)
+                    }
                     composable<GoalsRoute> { com.androidwalesir.accuratemoneytracker.ui.feature.goals.GoalsScreen(onBack = { back() }) }
                     composable<HabitsRoute> {
                         HabitsScreen(onBack = { back() }, onEdit = { id -> requestNotifications(); nav.navigate(HabitEditRoute(id)) })
@@ -539,6 +549,7 @@ fun MainScaffold(prefs: UserPrefs, launch: LaunchEvent? = null) {
         }
         AddTransactionSheet(addVm, onFavourites = { if (it == null) favVm.openList() else favVm.edit(it) })
         FavouriteSheets(favVm)
+        AskSheet(askVm)
         AccountSheets(accountVm)
     }
 }

@@ -41,6 +41,9 @@ A calendar-first expense tracker for Android with an AI assistant that runs **on
 - **Split bills with friends:** "dinner 1200 split with Raj and Amit". Only your share counts as spending, and you see who owes you
 - **Reminders behind a bell:** money to get back, bills to pay and budgets running low, each cleared with one tap
 - **Clear data:** delete old months, weeks or days for good, with your balances and open loans kept right
+- **Month forecast:** what the month will come to, from bills still due and your usual days
+- **Subscriptions:** found in your entries, with the yearly cost and price rises
+- **Ask a friend for money:** a ready message with your UPI QR code, the amount already in it
 - **Favourites and Quick Settings buttons:** tea or the bus fare with one tap, from any app
 - **13 designs:** a wallpaper with matching colours for the whole app, and nine home screen widgets that wear it too
 - **Several currencies:** entries are converted with the official rate of their day, if you turn exchange rates on

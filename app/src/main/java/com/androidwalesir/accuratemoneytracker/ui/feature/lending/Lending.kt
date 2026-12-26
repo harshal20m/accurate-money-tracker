@@ -196,7 +196,7 @@ class LendingBadgeViewModel @Inject constructor(repo: LendRepository) : ViewMode
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun LendingScreen(onBack: () -> Unit, onOpen: (Long) -> Unit, onAdd: () -> Unit, vm: LendingViewModel = hiltViewModel()) {
+fun LendingScreen(onBack: () -> Unit, onOpen: (Long) -> Unit, onAdd: () -> Unit, onAsk: (AskFor) -> Unit, vm: LendingViewModel = hiltViewModel()) {
     val s by vm.state.collectAsStateWithLifecycle()
     var settling by remember { mutableStateOf<LoanMath.Open?>(null) }
     var reminders by rememberSaveable { mutableStateOf(false) }
@@ -229,7 +229,7 @@ fun LendingScreen(onBack: () -> Unit, onOpen: (Long) -> Unit, onAdd: () -> Unit,
                 SectionHeader(pluralStringResource(R.plurals.lending_people_count, n, n), width)
             }
             items(s.open, key = { "o${it.personId}${it.currency}" }) { o ->
-                PersonCard(o, onOpen, onSettle = { settling = o }, modifier = width.padding(horizontal = 16.dp, vertical = 4.dp).animateItem())
+                PersonCard(o, onOpen, onSettle = { settling = o }, onAsk = onAsk, modifier = width.padding(horizontal = 16.dp, vertical = 4.dp).animateItem())
             }
             // How the user learns that nobody is forgotten, and where to change it.
             if (s.open.isNotEmpty()) item(key = "remind") {
@@ -266,7 +266,7 @@ private fun PersonAvatar(name: String) {
 
 /** One person in two lines, with "Settle up" in view. A tap opens what it is made of. */
 @Composable
-private fun PersonCard(o: LoanMath.Open, onOpen: (Long) -> Unit, onSettle: () -> Unit, modifier: Modifier) {
+private fun PersonCard(o: LoanMath.Open, onOpen: (Long) -> Unit, onSettle: () -> Unit, onAsk: (AskFor) -> Unit, modifier: Modifier) {
     val f = LocalFormatting.current.money
     val c = CurrencyCode(o.currency)
     val owed = o.net > 0
@@ -292,12 +292,15 @@ private fun PersonCard(o: LoanMath.Open, onOpen: (Long) -> Unit, onSettle: () ->
                         style = MaterialTheme.typography.bodySmall, color = if (late) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 2, overflow = TextOverflow.Ellipsis,
                     )
                 }
-                FilledTonalButton(onClick = onSettle, contentPadding = PaddingValues(horizontal = 14.dp), modifier = Modifier.testTag("person_settle")) { Text(stringResource(R.string.loan_settle_up)) }
+                if (!owed) FilledTonalButton(onClick = onSettle, contentPadding = PaddingValues(horizontal = 14.dp), modifier = Modifier.testTag("person_settle")) { Text(stringResource(R.string.loan_settle_up)) }
                 Icon(if (expanded) Icons.Filled.KeyboardArrowUp else Icons.Filled.KeyboardArrowDown, null, tint = MaterialTheme.colorScheme.onSurfaceVariant)
+            }
+            if (owed) Row(Modifier.fillMaxWidth().padding(start = 14.dp, end = 14.dp, bottom = 10.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                OutlinedButton(onClick = onSettle, contentPadding = PaddingValues(horizontal = 8.dp), modifier = Modifier.weight(1f).testTag("person_settle")) { Text(stringResource(R.string.loan_settle_up), maxLines = 1, overflow = TextOverflow.Ellipsis) }
+                AskButton(o.asking(), Modifier.weight(1f), onAsk)
             }
             if (expanded) Column(Modifier.padding(start = 16.dp, end = 16.dp, bottom = 12.dp)) {
                 o.loans.forEach { row -> LoanLine(row, showSign = o.mixed) { onOpen(row.loan.id) } }
-                if (owed) AskButton(o.name, Money(o.net, c), o.loans.filter { it.loan.direction == LendDirection.LENT }.mapNotNull { it.loan.note }.distinct().joinToString(", ").ifEmpty { null }, Modifier.fillMaxWidth())
             }
         }
     }
@@ -405,19 +408,14 @@ private fun SettledLine(row: LoanRow, onClick: () -> Unit) {
     }
 }
 
-/** Opens a ready message in an app of the user's choice; nothing is sent by itself. */
+/** Opens the sheet with a ready message; nothing is sent by itself. */
 @Composable
-private fun AskButton(name: String, left: Money, what: String?, modifier: Modifier = Modifier) {
-    val context = androidx.compose.ui.platform.LocalContext.current
-    val exact = LocalFormatting.current.exact.format(left)
-    val text = what?.let { stringResource(R.string.loan_ask_for, name, exact, it) } ?: stringResource(R.string.loan_ask, name, exact)
-    OutlinedButton(
-        onClick = {
-            val send = android.content.Intent(android.content.Intent.ACTION_SEND).setType("text/plain").putExtra(android.content.Intent.EXTRA_TEXT, text)
-            runCatching { context.startActivity(android.content.Intent.createChooser(send, null)) }
-        },
-        modifier = modifier.testTag("loan_ask"),
-    ) { Text("💬 " + stringResource(R.string.loan_ask_button)) }
+private fun AskButton(ask: AskFor, modifier: Modifier, onAsk: (AskFor) -> Unit) =
+    FilledTonalButton(onClick = { onAsk(ask) }, contentPadding = PaddingValues(horizontal = 8.dp), modifier = modifier.testTag("loan_ask")) { Text("💬 " + stringResource(R.string.loan_ask_button), maxLines = 1, overflow = TextOverflow.Ellipsis) }
+
+private fun LoanMath.Open.asking(): AskFor {
+    val lent = loans.filter { it.loan.direction == LendDirection.LENT }
+    return AskFor(name, net, currency, lent.mapNotNull { it.loan.note }.distinct().take(3).joinToString(", ").ifEmpty { null }, lent.singleOrNull()?.loan?.localDate)
 }
 
 // ---------------- New loan ----------------
@@ -641,7 +639,7 @@ class LoanDetailViewModel @Inject constructor(
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun LoanDetailScreen(onBack: () -> Unit, onOpenTx: (Long) -> Unit, vm: LoanDetailViewModel = hiltViewModel()) {
+fun LoanDetailScreen(onBack: () -> Unit, onOpenTx: (Long) -> Unit, onAsk: (AskFor) -> Unit, vm: LoanDetailViewModel = hiltViewModel()) {
     val s by vm.state.collectAsStateWithLifecycle()
     val f = LocalFormatting.current.money
     var dialog by rememberSaveable { mutableStateOf<String?>(null) }
@@ -685,7 +683,7 @@ fun LoanDetailScreen(onBack: () -> Unit, onOpenTx: (Long) -> Unit, vm: LoanDetai
                             onClick = { dialog = "settle" },
                             modifier = Modifier.fillMaxWidth().testTag("settle_up"),
                         ) { Text(stringResource(R.string.loan_settle_up)) }
-                        if (left > 0 && lent) AskButton(row.personName, Money(left, c), row.loan.note, Modifier.fillMaxWidth())
+                        if (left > 0 && lent) AskButton(AskFor(row.personName, left, row.loan.currency, row.loan.note, row.loan.localDate), Modifier.fillMaxWidth(), onAsk)
                     }
                 }
             }

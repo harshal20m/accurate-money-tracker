@@ -54,6 +54,7 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.androidwalesir.accuratemoneytracker.domain.BudgetStatus
+import com.androidwalesir.accuratemoneytracker.domain.Forecast
 import com.androidwalesir.accuratemoneytracker.ui.LocalFormatting
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -172,9 +173,12 @@ fun HomeScreen(
     val headerRead by remember(headerFrom, headerTo) { vm.totals(headerFrom, headerTo) }.collectAsState(vm.lastTotals(headerFrom, headerTo))
     val header = headerRead ?: RangeTotals()
     val budget by vm.budget.collectAsStateWithLifecycle()
+    val forecast by vm.forecast.collectAsStateWithLifecycle()
+    var forecastSheet by rememberSaveable { mutableStateOf(false) }
     // Nothing is shown before it's read: zeros would be wrong figures, and the calendar would jump when the budget comes.
-    val figuresRead = settings.known && headerRead != null && budget.known
+    val figuresRead = settings.known && headerRead != null && budget.known && forecast.known
     if (figuresRead) SideEffect { StartPicture.figuresAreThere() } else StartPicture.waitForFigures()
+    forecast.forecast?.takeIf { forecastSheet }?.let { f -> settings.baseCurrency?.let { ForecastSheet(f, it, budget.status?.limitMinor, forecast.categories) { forecastSheet = false } } }
     var totalsSheet by rememberSaveable { mutableStateOf<TotalKind?>(null) }
     var monthSheet by rememberSaveable { mutableStateOf(false) }
     fun goToMonth(m: YearMonth) {
@@ -307,7 +311,7 @@ fun HomeScreen(
                     }
                 }
                 val showsToday = !today.isBefore(headerFrom) && !today.isAfter(headerTo)
-                settings.baseCurrency?.let { Box(Modifier.tourTarget(TourTarget.TOTALS)) { SummaryHeader(header, it, budget.status?.takeIf { showsToday }, onConvert = if (settings.converts) null else ({ vm.convertCurrencies() })) { kind -> totalsSheet = kind } } }
+                settings.baseCurrency?.let { Box(Modifier.tourTarget(TourTarget.TOTALS)) { SummaryHeader(header, it, budget.status?.takeIf { showsToday }, forecast.forecast?.takeIf { showsToday }, onForecast = { forecastSheet = true }, onConvert = if (settings.converts) null else ({ vm.convertCurrencies() })) { kind -> totalsSheet = kind } } }
                 CalendarModeRow(settings.weekMode, onCurrent, onSwitch = ::switchMode, onToday = ::goToToday)
                 WeekdayHeader(settings.firstDayOfWeek)
 
@@ -448,10 +452,11 @@ private fun SwipePill() {
 }
 
 @Composable
-private fun SummaryHeader(t: RangeTotals, base: CurrencyCode, budget: BudgetStatus?, onConvert: (() -> Unit)?, onOpen: (TotalKind) -> Unit) {
+private fun SummaryHeader(t: RangeTotals, base: CurrencyCode, budget: BudgetStatus?, forecast: Forecast?, onForecast: () -> Unit, onConvert: (() -> Unit)?, onOpen: (TotalKind) -> Unit) {
     Surface(shape = RoundedCornerShape(28.dp), color = MaterialTheme.colorScheme.surfaceContainerLow, border = LocalDesign.current?.let { BorderStroke(1.dp, it.line) }, modifier = Modifier.fillMaxWidth()) {
         Column(Modifier.padding(bottom = 12.dp)) {
             if (budget != null) BudgetRing(budget, base)
+            if (forecast != null) ForecastLine(forecast, base, Modifier.padding(start = 12.dp, end = 12.dp, top = 12.dp), onForecast)
             Row(Modifier.fillMaxWidth().padding(start = 12.dp, end = 12.dp, top = 12.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 MoneyStatTile("💸", stringResource(R.string.cal_spent), Money(t.expenseMinor, base), expenseColor(),
                     Modifier.weight(1f).testTag("stat_spent")) { onOpen(TotalKind.SPENT) }

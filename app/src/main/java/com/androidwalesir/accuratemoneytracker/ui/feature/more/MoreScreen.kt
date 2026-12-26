@@ -51,6 +51,7 @@ fun MoreScreen(
     onLending: () -> Unit,
     onHabits: () -> Unit,
     onGoals: () -> Unit,
+    onSubscriptions: () -> Unit,
     onReview: () -> Unit,
     onImport: () -> Unit,
     reviewCount: Int,
@@ -85,6 +86,7 @@ fun MoreScreen(
                 Tile("🤝", R.string.lending_title, R.string.lending_more_hint, Tone.SECONDARY, "more_lending", lending.people, onLending),
                 Tile("🎯", R.string.habits_title, R.string.habits_more_hint, Tone.TERTIARY, "more_habits", habits, onHabits),
                 Tile("🐷", R.string.goals_title, R.string.goals_more_hint, Tone.PRIMARY, "more_goals", 0, onGoals),
+                Tile("🍿", R.string.subs_title, R.string.subs_more_hint, Tone.SECONDARY, "more_subscriptions", 0, onSubscriptions),
                 Tile("🔁", R.string.recurring_title, R.string.recurring_more_hint, Tone.PRIMARY, "more_recurring", bills, onRecurring),
             )
             BoxWithConstraints(Modifier.padding(horizontal = 16.dp, vertical = 8.dp)) {

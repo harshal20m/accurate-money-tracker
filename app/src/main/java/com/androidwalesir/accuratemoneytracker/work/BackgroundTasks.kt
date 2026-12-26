@@ -71,6 +71,7 @@ class BackgroundTasks @Inject constructor(
         lending.syncAll()
         remindLoans(p)
         remindCards(p)
+        remindBefore(p)
         detections.cleanUp()
         com.androidwalesir.accuratemoneytracker.widget.Widgets.draw(app)
     }
@@ -130,6 +131,26 @@ class BackgroundTasks @Inject constructor(
             atRisk.joinToString(" · ") { it.habit.name },
             Notifications.openApp(ctx, AppActivity.ACTION_OPEN_HABITS, Notifications.HABIT_NUDGE_ID),
         )
+    }
+
+    /** The day before a payment the user asked for in Subscriptions, while it can still be cancelled. */
+    suspend fun remindBefore(p: UserPrefs) {
+        val wanted = prefs.remindBefore()
+        if (wanted.isEmpty()) return
+        val tomorrow = DayKey.of(LocalDate.now(clock).plusDays(1))
+        val due = recurring.observeAll().first().filter { it.id in wanted && it.isActive && it.nextDueLocalDate == tomorrow }
+        val sent = prefs.sentBefore()
+        val ctx = localized()
+        val f = formatter(ctx, p)
+        for (rule in due.filter { "${it.id}:$tomorrow" !in sent }) {
+            val what = rule.merchant ?: rule.note ?: ctx.getString(kindLabel(rule.kind))
+            val id = Notifications.ruleId(rule.id)
+            Notifications.post(
+                ctx, id, Notifications.CH_BILLS, ctx.getString(R.string.notif_before_title, what), ctx.getString(R.string.notif_before_text, f.format(Money(rule.amountMinor, CurrencyCode(rule.currency)))),
+                Notifications.openApp(ctx, AppActivity.ACTION_OPEN_RECURRING, id),
+            )
+        }
+        prefs.setSentBefore(due.map { "${it.id}:$tomorrow" }.toSet())
     }
 
     private fun postReminders(reminders: List<Reminder>, p: UserPrefs) {

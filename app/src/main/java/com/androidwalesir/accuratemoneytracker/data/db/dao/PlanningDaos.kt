@@ -37,8 +37,27 @@ data class StatRow(
     val merchant: String?,
 )
 
+/** An expense, for finding what repeats ([com.androidwalesir.accuratemoneytracker.domain.Repeats]) and for the forecast. */
+data class SpendRow(
+    val id: Long, val localDate: Int, val amountMinor: Long, val currency: String, val baseAmountMinor: Long?, val merchant: String?, val note: String?,
+    val categoryId: Long?, val categoryKey: String?, val topCategoryKey: String?, val accountId: Long, val paymentMode: String?, val recurringRuleId: Long?,
+)
+
 @Dao
 interface StatsDao {
+    /** What the monthly totals and budgets count as spent, since [fromDay], oldest first. */
+    @Query(
+        """SELECT t.id, t.localDate, t.amountMinor, t.currency, t.baseAmountMinor, t.merchant, t.note, t.categoryId, c.nameResKey AS categoryKey,
+          COALESCE(top.nameResKey, c.nameResKey) AS topCategoryKey, t.accountId, t.paymentMode, t.recurringRuleId
+        FROM transactions t
+        LEFT JOIN categories c ON c.id = t.categoryId
+        LEFT JOIN categories top ON top.id = c.parentId
+        LEFT JOIN projects p ON p.id = t.projectId
+        WHERE t.isDeleted = 0 AND t.type = 'EXPENSE' AND t.lendBorrowId IS NULL AND (p.id IS NULL OR p.excludeFromMonthlyStats = 0) AND t.localDate >= :fromDay
+        ORDER BY t.localDate, t.id""",
+    )
+    fun observeSpending(fromDay: Int): Flow<List<SpendRow>>
+
     @RawQuery(observedEntities = [TransactionEntity::class, CategoryEntity::class, ProjectEntity::class, TransactionTagEntity::class])
     fun observe(query: SupportSQLiteQuery): Flow<List<StatRow>>
 

@@ -499,8 +499,6 @@
         <item quantity="other">%1$d चुकाए हुए दिखाएँ</item>
     </plurals>
     <string name="loan_ask_button">पैसे माँगें</string>
-    <string name="loan_ask">नमस्ते %1$s, एक छोटी सी याद: हमारे बीच %2$s अभी बाकी हैं। धन्यवाद!</string>
-    <string name="loan_ask_for">नमस्ते %1$s, %3$s के लिए आपका हिस्सा %2$s है। धन्यवाद!</string>
     <string name="split_chip">बाँटें</string>
     <string name="split_title">%1$s बाँटें</string>
     <string name="split_add">दोस्त जोड़ें</string>
@@ -1662,4 +1660,73 @@
     <string name="set_find_favourites">फेवरेट बार-बार अक्सर एक टैप चाय जल्दी</string>
     <string name="set_find_tiles">टाइल शॉर्टकट पैनल कंट्रोल सेंटर जल्दी</string>
     <plurals name="fav_times"><item quantity="one">30 दिनों में %d बार</item><item quantity="other">30 दिनों में %d बार</item></plurals>
+    <string name="ask_title">%1$s से %2$s माँगें</string>
+    <string name="ask_hint">भेजते आप खुद हैं, अपनी पसंद के ऐप में।</string>
+    <string name="ask_message">संदेश</string>
+    <string name="ask_open">नमस्ते %1$s, हमारे बीच %2$s अभी बाकी हैं।</string>
+    <string name="ask_open_for">नमस्ते %1$s, %2$s अभी बाकी हैं (%3$s)।</string>
+    <string name="ask_scan">आप कोड स्कैन कर सकते हैं या %1$s पर पैसे भेज सकते हैं।</string>
+    <string name="ask_pay_to">आप %1$s पर पैसे भेज सकते हैं।</string>
+    <string name="ask_thanks">धन्यवाद!</string>
+    <string name="ask_code">मेरा QR कोड जोड़ें</string>
+    <string name="ask_code_hint">रकम उसमें पहले से है</string>
+    <string name="ask_my_id">मेरी UPI ID: %1$s</string>
+    <string name="ask_id_hint">इसी फ़ोन पर रहती है। बदलने के लिए दबाएँ</string>
+    <string name="ask_add_id">अपनी UPI ID जोड़ें</string>
+    <string name="ask_add_id_hint">फिर दोस्त को रकम वाला QR कोड मिलेगा</string>
+    <string name="ask_send">भेजें</string>
+    <string name="ask_never">ऐप कभी पैसे नहीं भेजता।</string>
+    <string name="ask_now">💬 पैसे माँगें</string>
+    <string name="ask_picture_pay">%1$s को भुगतान करें</string>
+    <string name="ask_picture_scan">किसी भी UPI ऐप से स्कैन करें</string>
+    <string name="upi_title">मेरी UPI ID</string>
+    <string name="upi_text">यह दोस्तों के लिए QR कोड और संदेश में जाती है। यह आपके UPI ऐप में प्रोफ़ाइल या QR वाले पेज पर मिलेगी। यह इसी फ़ोन पर रहती है।</string>
+    <string name="upi_id">UPI ID</string>
+    <string name="upi_name">आपका नाम, जैसा दोस्त जानते हैं</string>
+    <string name="upi_check">हर अक्षर जाँचें: गलत ID से पैसे किसी और को चले जाएँगे।</string>
+    <string name="upi_wrong">यह UPI ID नहीं है। वह name@bank जैसी होती है।</string>
+    <string name="forecast_line">महीना करीब %1$s पर खत्म होगा</string>
+    <string name="forecast_title">%1$s कैसे खत्म होगा</string>
+    <string name="forecast_title_this">यह महीना कैसे खत्म होगा</string>
+    <string name="forecast_about">करीब %1$s</string>
+    <string name="forecast_between">%1$s से %2$s</string>
+    <string name="forecast_budget">बजट %1$s</string>
+    <string name="forecast_spent">अब तक खर्च</string>
+    <string name="forecast_until">%1$s तक</string>
+    <string name="forecast_bills">आने वाले बिल</string>
+    <string name="forecast_bill">नियमित भुगतान</string>
+    <string name="forecast_everyday">रोज़ का खर्च</string>
+    <string name="forecast_under">यह आपके बजट से %1$s कम है।</string>
+    <string name="forecast_over">यह आपके बजट से %1$s ज़्यादा है।</string>
+    <string name="forecast_daily">रोज़ %1$s खर्च करें तो बजट में रहेंगे।</string>
+    <string name="forecast_last">पिछला महीना %1$s पर खत्म हुआ था।</string>
+    <string name="forecast_note">आपके पिछले दो महीनों से लगाया अंदाज़ा, इसी फ़ोन पर। रोज़ के खर्च में एक बार की बड़ी खरीदारी नहीं गिनी जाती।</string>
+    <string name="subs_title">सब्सक्रिप्शन</string>
+    <string name="subs_more_hint">आपकी एंट्री में मिले</string>
+    <string name="subs_month">%1$s महीना</string>
+    <string name="subs_year">यानी साल में %1$s</string>
+    <string name="subs_next">%1$s · अगला %2$s को</string>
+    <string name="subs_due">%1$s · %2$s को आना था</string>
+    <string name="subs_raised">%2$s तक %1$s था</string>
+    <string name="subs_stopped">काफ़ी समय से भुगतान नहीं</string>
+    <string name="subs_last">आखिरी भुगतान %1$s को</string>
+    <string name="subs_bills">बिल और दूसरे नियमित भुगतान</string>
+    <string name="subs_none">अभी कोई सब्सक्रिप्शन नहीं मिला। एक ही दुकान या नोट के करीब तीन भुगतान के बाद वे यहाँ अपने आप दिखेंगे।</string>
+    <string name="subs_note">बार-बार आने वाले भुगतान देखकर इसी फ़ोन पर ढूँढे गए। ऐप कुछ भी बंद नहीं कर सकता: वह उसी सेवा के ऐप या वेबसाइट पर करें।</string>
+    <string name="subs_remind">पहले याद दिलाएँ</string>
+    <string name="subs_remind_hint">एक दिन पहले और उसी दिन</string>
+    <string name="subs_has_reminder">आपके आवर्ती भुगतान में है</string>
+    <string name="subs_has_reminder_hint">देखने या बदलने के लिए दबाएँ</string>
+    <string name="subs_reminder_set">रिमाइंडर लगाया</string>
+    <string name="subs_payments">सारे भुगतान</string>
+    <string name="subs_no">यह सब्सक्रिप्शन नहीं है</string>
+    <string name="subs_no_bill">यह नियमित भुगतान नहीं है</string>
+    <string name="subs_hidden">सूची से हटाया</string>
+    <string name="subs_put_back">सूची में वापस लाएँ</string>
+    <string name="notif_before_title">%1$s कल आएगा</string>
+    <string name="notif_before_text">%1$s। ज़रूरत न हो तो आज ही बंद करें।</string>
+    <plurals name="forecast_days"><item quantity="one">%1$d दिन × करीब %2$s</item><item quantity="other">%1$d दिन × करीब %2$s</item></plurals>
+    <plurals name="subs_found"><item quantity="one">आपकी एंट्री में %d मिला</item><item quantity="other">आपकी एंट्री में %d मिले</item></plurals>
+    <plurals name="subs_show_hidden"><item quantity="one">हटाया हुआ %d दिखाएँ</item><item quantity="other">हटाए हुए %d दिखाएँ</item></plurals>
+    <plurals name="subs_paid"><item quantity="one">%1$d भुगतान, %3$s से अब तक %2$s</item><item quantity="other">%1$d भुगतान, %3$s से अब तक %2$s</item></plurals>
 </resources>

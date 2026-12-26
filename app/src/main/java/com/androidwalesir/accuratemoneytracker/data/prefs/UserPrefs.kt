@@ -81,6 +81,11 @@ data class UserPrefs(
     val lastPaymentMode: String? = null,
     /** Saved with one tap in the add sheet, in this order. */
     val favourites: List<Favourite> = emptyList(),
+    /** For the QR code a friend gets; empty: not given. Stay on this phone. */
+    val upiId: String = "",
+    val upiName: String = "",
+    /** Payments that repeat, but aren't subscriptions ([com.androidwalesir.accuratemoneytracker.domain.Repeat.key]). */
+    val notSubscriptions: Set<String> = emptySet(),
     val reminder: DailyReminder = DailyReminder(),
     /** The guided tour was finished or skipped. */
     val tourDone: Boolean = false,
@@ -195,6 +200,9 @@ class UserPrefsRepository @Inject constructor(private val store: DataStore<Prefe
             lastIncomeCategoryId = p[LAST_INCOME_CATEGORY],
             lastPaymentMode = p[LAST_PAYMENT_MODE],
             favourites = Favourites.fromJson(p[FAVOURITES]),
+            upiId = p[UPI_ID].orEmpty(),
+            upiName = p[UPI_NAME].orEmpty(),
+            notSubscriptions = p[NOT_SUBSCRIPTIONS].orEmpty(),
             reminder = reminderOf(p),
             tourDone = p[TOUR_DONE] ?: false,
             categorySwipeSeen = p[CATEGORY_SWIPE_SEEN] ?: false,
@@ -265,6 +273,13 @@ class UserPrefsRepository @Inject constructor(private val store: DataStore<Prefe
         it[SETUP_COMPLETED] = it[SETUP_COMPLETED].orEmpty() + item.name
     }
     suspend fun updateFavourites(change: (List<Favourite>) -> List<Favourite>) = store.edit { it[FAVOURITES] = Favourites.toJson(change(Favourites.fromJson(it[FAVOURITES]))) }
+    suspend fun setUpi(id: String, name: String) = store.edit { it[UPI_ID] = id; it[UPI_NAME] = name }
+    suspend fun setNotSubscription(key: String, on: Boolean) = store.edit { p -> p[NOT_SUBSCRIPTIONS] = p[NOT_SUBSCRIPTIONS].orEmpty().let { if (on) it + key else it - key } }
+    /** Rules that get a notification the day before, too. */
+    suspend fun remindBefore(): Set<Long> = store.data.first()[REMIND_BEFORE].orEmpty().mapNotNull(String::toLongOrNull).toSet()
+    suspend fun setRemindBefore(ruleId: Long, on: Boolean) = store.edit { p -> p[REMIND_BEFORE] = p[REMIND_BEFORE].orEmpty().let { if (on) it + "$ruleId" else it - "$ruleId" } }
+    suspend fun sentBefore(): Set<String> = store.data.first()[BEFORE_SENT].orEmpty()
+    suspend fun setSentBefore(keys: Set<String>) = store.edit { it[BEFORE_SENT] = keys }
     suspend fun setLastUsedAccount(id: Long) = store.edit { it[LAST_ACCOUNT] = id }
     suspend fun setLastType(type: TransactionType) = store.edit { it[LAST_TYPE] = type.name }
     suspend fun setLastChoices(income: Boolean, categoryId: Long?, paymentMode: String?) = store.edit {
@@ -381,7 +396,9 @@ class UserPrefsRepository @Inject constructor(private val store: DataStore<Prefe
         val NOT_BACKED_UP = setOf(
             "app_lock", "secure_screen", "last_backup_at", "settings_tips_hidden",
             "updates", "update_version", "update_url", "update_notes", "update_notified", "update_checked",
-            "budget_alerts_sent", "summaries_sent", "loan_reminders_sent", "notices_cleared", "bills_reminded",
+            // Said to stay on this phone.
+            "upi_id", "upi_name",
+            "remind_before_sent", "budget_alerts_sent", "summaries_sent", "loan_reminders_sent", "notices_cleared", "bills_reminded",
             // Detection depends on permissions granted on this device.
             "detection_enabled", "sms_enabled",
             // AI providers depend on this device (model files, hardware) and the key never leaves it.
@@ -423,6 +440,11 @@ class UserPrefsRepository @Inject constructor(private val store: DataStore<Prefe
         private val LAST_INCOME_CATEGORY = longPreferencesKey("last_income_category")
         private val LAST_PAYMENT_MODE = stringPreferencesKey("last_payment_mode")
         private val FAVOURITES = stringPreferencesKey("favourites")
+        private val UPI_ID = stringPreferencesKey("upi_id")
+        private val UPI_NAME = stringPreferencesKey("upi_name")
+        private val NOT_SUBSCRIPTIONS = stringSetPreferencesKey("not_subscriptions")
+        private val REMIND_BEFORE = stringSetPreferencesKey("remind_before")
+        private val BEFORE_SENT = stringSetPreferencesKey("remind_before_sent")
         private val LOAN_REMIND_DAYS = intPreferencesKey("loan_remind_days")
         private val NOTICES_CLEARED = stringSetPreferencesKey("notices_cleared")
         private val BILLS_REMINDED = stringSetPreferencesKey("bills_reminded")

@@ -31,6 +31,7 @@ import com.androidwalesir.accuratemoneytracker.data.repo.AccountRepository
 import com.androidwalesir.accuratemoneytracker.data.repo.CategoryRepository
 import com.androidwalesir.accuratemoneytracker.data.repo.TransactionRepository
 import com.androidwalesir.accuratemoneytracker.domain.BuildResult
+import com.androidwalesir.accuratemoneytracker.ui.feature.lending.AskFor
 import com.androidwalesir.accuratemoneytracker.domain.Favourite
 import com.androidwalesir.accuratemoneytracker.domain.QuickEntryParser
 import com.androidwalesir.accuratemoneytracker.domain.TransactionBuilder
@@ -518,7 +519,7 @@ class AddTxViewModel @Inject constructor(
                     if (usual && f.type != TransactionType.TRANSFER) prefs.setLastChoices(f.type == TransactionType.INCOME, f.categoryId, f.paymentMode)
                     o?.let { lending.corrected(it, entity) }
                     scheduler.checkBudgetsSoon()
-                    announce(entity.copy(id = savedId), isNew = o == null, f.detectionId, split?.people?.joinToString(", ") { it.name }?.let { "👥 $it" })
+                    announce(entity.copy(id = savedId), isNew = o == null, f.detectionId, split?.people?.joinToString(", ") { it.name }?.let { "👥 $it" }, asks(split, amount, entity, f.splitLabel))
                 }
             }
         }
@@ -561,7 +562,15 @@ class AddTxViewModel @Inject constructor(
     }
 
     /** "Expense added" with Undo, or a warning when the same amount is already there for that day. */
-    private suspend fun announce(tx: TransactionEntity, isNew: Boolean, detectionId: Long?, detail: String? = null) {
+    /** Friends who now owe the user their share: they can be asked at once. */
+    val askFriends = kotlinx.coroutines.flow.MutableSharedFlow<List<AskFor>>(extraBufferCapacity = 1)
+
+    private fun asks(split: Split?, total: Money, tx: TransactionEntity, label: String?): List<AskFor> =
+        if (split == null || split.paidBy != null) emptyList()
+        else com.androidwalesir.accuratemoneytracker.domain.SplitMath.debts(total.minor, split).orEmpty().map { (name, minor) -> AskFor(name, minor, total.currency.code, tx.note ?: tx.merchant ?: label, tx.localDate) }
+
+    private suspend fun announce(tx: TransactionEntity, isNew: Boolean, detectionId: Long?, detail: String? = null, asks: List<AskFor> = emptyList()) {
+        val next = asks.takeIf { it.isNotEmpty() }?.let { l -> R.string.ask_now to { askFriends.tryEmit(l); Unit } }
         val money = Money(tx.amountMinor, CurrencyCode(tx.currency))
         val category = tx.categoryId?.let { categoryRepo.get(it) }
         val undo: suspend () -> Unit = {
@@ -572,14 +581,14 @@ class AddTxViewModel @Inject constructor(
         if (!isNew) {
             toasts.show(ToastKind.SAVED, R.string.toast_updated, money, tx.type, category)
         } else if (txRepo.sameDayTwin(tx) != null) {
-            toasts.show(ToastKind.WARNING, R.string.toast_added_twin, money, tx.type, category, onUndo = undo)
+            toasts.show(ToastKind.WARNING, R.string.toast_added_twin, money, tx.type, category, onUndo = undo, next = next)
         } else {
             val message = when (tx.type) {
                 TransactionType.EXPENSE -> R.string.toast_added_expense
                 TransactionType.INCOME -> R.string.toast_added_income
                 TransactionType.TRANSFER -> R.string.toast_added_transfer
             }
-            toasts.show(ToastKind.SAVED, message, money, tx.type, category, detail, undo)
+            toasts.show(ToastKind.SAVED, message, money, tx.type, category, detail, undo, next)
         }
     }
 
