@@ -8,21 +8,19 @@ Two separate things. Do only the one that was asked for:
 Both are signed with the project key (see "Release signing" in `CLAUDE.md`), so an update keeps the data. Run everything in Git Bash from the project folder.
 
 ## Before
-1. All checks pass on what is released, and it is committed:
+1. The checks pass for the **test app** (GitHub debug build), and the work is committed. The owner wants testing there only, not in all three editions (2026-12-26):
    ```
-   export ANDROID_SERIAL=emulator-5554
-   ./gradlew connectedPlayDebugAndroidTest
-   ./gradlew testGithubDebugUnitTest testPlayDebugUnitTest testFossDebugUnitTest
-   ./gradlew lintGithubDebug lintPlayDebug lintFossDebug
+   ./gradlew testGithubDebugUnitTest lintGithubDebug
    ```
 2. The owner has said yes to this release. Trying something on the phone, or "looks good", isn't a yes to publishing.
 
-## Build and rehearse
+## Build
 ```
 tools/build-release.sh 0.2.9            # raises versionCode and versionName, builds, checks the signature (5 to 11 min)
+# only when the owner asks, or agrees because R8 or the AI runtime changed:
 tools/rehearse.sh release/0.2.8/app-github-release.apk release/0.2.9/app-github-release.apk release/models/qwen3.5-0.8b.litertlm
 ```
-The rehearsal must say `SAME AMOUNTS`, `AI ANSWERS` and `NO CRASH`. The old APK is the one people have now; if `release/` lacks it, download it from GitHub's release page.
+A rehearsal must say `SAME AMOUNTS`, `AI ANSWERS` and `NO CRASH`. The old APK is the one people have now; if `release/` lacks it, download it from GitHub's release page.
 
 ## GitHub
 1. Add big new features to `README.md`.
@@ -57,6 +55,7 @@ Give a build for the phone its own version number, even without a GitHub release
 ## History
 | Version | Date | GitHub | Main news |
 |---|---|---|---|
+| 0.2.14 | 2026-12-26 | yes, with the Play APK | Your year in money, card bills, correcting a balance |
 | 0.2.13 | 2026-12-26 | yes, with the Play APK | Settings in nine topics, with search and suggestions |
 | 0.2.12 | 2026-12-25 | yes, with the Play APK | Five designs, 2x1 widgets, widgets on time at midnight, search |
 | 0.2.11 | 2026-12-23 | yes | Savings goals, voice input, crash reports, more in Tell AI |

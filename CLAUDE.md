@@ -19,7 +19,8 @@ The product spec is `theorder.md` and the approved Phase 0 plan is `PLAN.md`. Wo
 - **Releasing** (GitHub, and the Play version on the owner's phone): `docs/RELEASING.md`, scripts `tools/build-release.sh`, `rehearse.sh`, `release-page.py`, `phone.sh`. Add a line to its history with each release.
 - **Trying things** on the two emulators and the Xiaomi: `docs/TESTING.md`, helpers in `tools/device.sh`.
 - **Promo videos** (the ad, the app tour, YouTube thumbnails): on branch `promo` (worktree `../AccurateMoneyTracker-promo`), rendered by GitHub Actions into branch `promo-render`. Full how-to and the owner's likes: `docs/PROMO.md` (a copy of `promo/README.md` on that branch; keep both the same). Downloads go to `promo/out` here (not in Git).
-- A feature: build → tests → look at it on `api29` → test app on the phone → full checks → commit → tell the owner in simple words. Release only after their yes.
+- A feature: build → tests → look at it on `api29` → test app on the phone → checks → commit → tell the owner in simple words. Release only after their yes.
+- Testing is done in the test app only (GitHub debug), not in all three editions (the owner's wish, 2026-12-26). It has no payment detection and no Drive backup, and shows no R8 faults: when a change touches those, say so.
 
 ## Commands (Windows; use Git Bash or PowerShell)
 ```
