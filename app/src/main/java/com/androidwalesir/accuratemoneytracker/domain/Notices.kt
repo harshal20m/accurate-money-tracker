@@ -18,6 +18,7 @@ sealed interface Notice {
 
     data class Loan(override val key: String, val open: LoanMath.Open, val days: Long, override val urgent: Boolean) : Notice
     data class Bill(override val key: String, val rule: RecurringRuleEntity, val date: LocalDate, override val urgent: Boolean) : Notice
+    data class Card(override val key: String, val bill: CardBill, val step: Int) : Notice { override val urgent get() = step >= 2 }
     data class Budget(override val key: String, val status: BudgetStatus) : Notice { override val urgent get() = status.percent >= 100 }
     data class Review(override val key: String, val count: Int) : Notice { override val urgent get() = false }
     data class Habits(override val key: String, val names: List<String>) : Notice { override val urgent get() = false }
@@ -72,6 +73,11 @@ object Notices {
         val soon = rules.filter { it.isActive && it.mode == RecurringMode.REMIND }.map { it to DayKey.toDate(it.nextDueLocalDate) }.filter { (_, d) -> !d.isAfter(today.plusDays(SOON_DAYS)) }
         return (late + soon).distinct().filter { (r, d) -> open(r.id, d) }.sortedBy { it.second }
             .map { (r, d) -> Notice.Bill("B:${r.id}:${DayKey.of(d)}", r, d, d.isBefore(today)) }
+    }
+
+    /** Card bills due in the next days or late, the earliest first. */
+    fun cards(bills: Collection<CardBill>, today: LocalDate): List<Notice.Card> = bills.sortedBy { it.due }.mapNotNull { b ->
+        CardBills.step(b, today).takeIf { it > 0 }?.let { Notice.Card(CardBills.key(b, it), b, it) }
     }
 
     /** Budgets running low; the steps below [BUDGET_LOW] percent only send a notification. */

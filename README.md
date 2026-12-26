@@ -34,6 +34,8 @@ A calendar-first expense tracker for Android with an AI assistant that runs **on
   money go?" or "can I afford shoes for 3000?". English and Hinglish.
 - **Tell AI sets things up too:** "save 40000 for a new laptop by may", "put 5000 in laptop goal", "netflix 199 every
   month", "add account Kotak with 5000". Every change asks first and can be undone. Or tap 🎤 and say it
+- **Card bills:** what's on the bill, when it's due, a reminder before it, and one tap to note the payment
+- **Your year in money:** the year as a short animated story, with a picture to share
 - **Savings goals:** save up for a phone, a trip or a rainy day, with a ring that fills and what it takes each month
 - **Calendar, budgets, charts and reports**, recurring payments, loans, projects and habits
 - **Split bills with friends:** "dinner 1200 split with Raj and Amit". Only your share counts as spending, and you see who owes you

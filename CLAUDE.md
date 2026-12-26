@@ -210,6 +210,21 @@ The product spec is `theorder.md` and the approved Phase 0 plan is `PLAN.md`. Wo
 - Long explanations use `MoreNote`: one line, the rest with a tap.
 - Tags: `settings_search|found|often|tip|tip_go|tip_later|page`, `settings_topic_<NAME>`, `setting_<…>` on the rows.
 
+## Your year in money
+- `ui/feature/year/`: a story of up to seven moving pages (`YearScene`), the design the user approved in `ss/designs/next/year/` (not in Git). They disliked a still one: keep it moving. Figures come from `domain/YearReview` (needs 15 entries), words from `YearStory`, all drawing from `YearPainter.draw(canvas, scene, t, …)` in units of 400 x 868: it depends only on `t`, so tests and the shared picture draw any moment.
+- Offered on the calendar from 20 December to 31 January until it was watched or hidden (`year_seen`); always in Insights → Reports for this year and the last.
+- Moving emojis are Google's Animated Noto Emoji (CC BY 4.0, named in About and COPYRIGHT.md) in `assets/emoji/<code point>.json`, drawn with Lottie. A category's icon without a file is drawn as text. Scale the canvas and call `draw(canvas)`: the variant with a matrix is Lottie's own, and a field named `matrix` means the canvas's inside `Canvas` functions (the emojis were invisible once).
+- Large or tilted letters are drawn as shapes (`letters`): as text, Android 10 showed pieces of other letters while they turned.
+- Only the bar on top is hidden: hiding the one below makes Android show its "Viewing full screen" notice.
+- Sharing is always the user's tap; amounts and the shop are left out unless ticked, amounts never with Hide amounts on.
+- `YearPainterTest` draws every page at many moments and sizes, and writes `app/build/year/hi.png` and `mr.png` to look at. Sample: `tools/sample/one-year.py`. Tags: `year_offer|hide|open_<year>|screen|story|close|amounts|shop|share`.
+
+## Card bills and correcting a balance
+- `domain/CardBill` (tested) works a card's bill out from its statement day; nothing is stored. Bill = what was owed on that day minus everything that came onto the card since, so refunds count too. Shown in the accounts list (cards come first while a bill is open), on the card's page, behind the bell and as a notification three days before, on the day and once when late (`BackgroundTasks.remindCards`, sent keys in `card_reminders_sent`).
+- `AccountSheets` is hosted once in `MainScaffold` (`AccountSheetsViewModel.openPay` / `openCorrect`). A payment is a transfer to the card, never an expense: the purchases already counted. Paid from: the account used last time.
+- Correcting a balance changes `openingBalanceMinor` by the difference (default, spending stays as it is) or adds an entry of today in "Other". Both can be undone. On a card the user types what they owe, as a positive number.
+- Tags: `card_bill`, `card_pay`, `card_set_days`, `pay_sheet|bill|all|other|amount|from|date|save`, `account_correct`, `correct_sheet|amount|only|entry|save`. Sample: `tools/sample/card.py`.
+
 ## Clear data
 - Settings → Clear data (`ui/feature/settings/ClearDataScreen.kt`): choose months, weeks, days or everything older than a time, see the consequences, tick, delete. The choice is a set of days, so it survives switching. Rules in `domain/ClearData.plan` (tested), carried out by `ClearDataRepository` in one transaction. Real deletes (the trash of those days too), no undo; `BackupFirstButton` offers a backup.
 - Balances: what the deleted entries did goes into `openingBalanceMinor` unless the user turns that off. Loans go whole or not at all: settled ones with all payments in the chosen days; open ones only when asked for, and never when a payment lies outside (it would become income). Keep both rules for anything else that deletes entries.

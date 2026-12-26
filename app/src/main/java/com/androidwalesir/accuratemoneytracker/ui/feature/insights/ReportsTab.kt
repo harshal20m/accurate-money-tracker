@@ -198,7 +198,7 @@ class ReportsViewModel @Inject constructor(
 }
 
 @Composable
-fun ReportsTab(onRequestNotifications: () -> Unit, vm: ReportsViewModel = hiltViewModel()) {
+fun ReportsTab(onRequestNotifications: () -> Unit, onOpenYear: (Int) -> Unit = {}, vm: ReportsViewModel = hiltViewModel()) {
     val s by vm.state.collectAsStateWithLifecycle()
     val base = s.base ?: return
     val range = s.range ?: return
@@ -292,6 +292,7 @@ fun ReportsTab(onRequestNotifications: () -> Unit, vm: ReportsViewModel = hiltVi
                 }
             }
         }
+        com.androidwalesir.accuratemoneytracker.ui.feature.year.YearRows(onOpenYear, width)
         Row(width, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             FilledTonalButton(onClick = { csvLauncher.launch("$fileName.csv") }, modifier = Modifier.weight(1f)) { Text(stringResource(R.string.report_export_csv)) }
             FilledTonalButton(onClick = { pdfLauncher.launch("$fileName.pdf") }, modifier = Modifier.weight(1f)) { Text(stringResource(R.string.report_export_pdf)) }

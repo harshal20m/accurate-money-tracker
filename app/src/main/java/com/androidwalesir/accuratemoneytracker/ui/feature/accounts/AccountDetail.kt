@@ -41,6 +41,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -55,7 +56,9 @@ import com.androidwalesir.accuratemoneytracker.R
 import com.androidwalesir.accuratemoneytracker.core.money.CurrencyCode
 import com.androidwalesir.accuratemoneytracker.core.money.Money
 import com.androidwalesir.accuratemoneytracker.data.db.dao.TransactionRow
+import com.androidwalesir.accuratemoneytracker.data.db.entity.AccountType
 import com.androidwalesir.accuratemoneytracker.data.db.entity.AccountWithBalance
+import com.androidwalesir.accuratemoneytracker.domain.CardBill
 import com.androidwalesir.accuratemoneytracker.data.db.entity.TransactionType
 import com.androidwalesir.accuratemoneytracker.data.prefs.UserPrefsRepository
 import com.androidwalesir.accuratemoneytracker.data.repo.AccountRepository
@@ -83,6 +86,7 @@ data class AccountDetailState(
     val open: Map<Int, List<TransactionRow>> = emptyMap(),
     val loading: Boolean = true,
     val baseCurrency: CurrencyCode? = null,
+    val bill: CardBill? = null,
 )
 
 @OptIn(ExperimentalCoroutinesApi::class)
@@ -112,8 +116,8 @@ class AccountDetailViewModel @Inject constructor(
         }
         combine(
             accounts.observeWithBalances(includeArchived = true).map { l -> l.firstOrNull { it.account.id == aid } },
-            months, rows, prefs.prefs,
-        ) { a, m, r, p -> AccountDetailState(a, m, r, loading = false, p.baseCurrency) }
+            months, rows, prefs.prefs, accounts.observeCardBills(),
+        ) { a, m, r, p, bills -> AccountDetailState(a, m, r, loading = false, p.baseCurrency, bills[aid]) }
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), AccountDetailState())
 
     private fun newest(m: List<AccountMonth>): Map<Int, Int> = m.firstOrNull()?.let { mapOf(it.month to PAGE) }.orEmpty()
@@ -136,6 +140,8 @@ fun AccountDetailScreen(
     onOpenTx: (Long) -> Unit,
     onDuplicateTx: (Long) -> Unit,
     onDeleteTx: (Long) -> Unit,
+    onPayCard: (Long) -> Unit,
+    onCorrect: (Long) -> Unit,
 ) {
     LaunchedEffect(accountId) { vm.select(accountId) }
     val s by vm.state.collectAsStateWithLifecycle()
@@ -173,6 +179,9 @@ fun AccountDetailScreen(
                             }
                             OutlinedButton(onClick = { onAddTx(accountId, TransactionType.TRANSFER) }) { Text(stringResource(R.string.type_transfer)) }
                         }
+                        s.bill?.let { CardBillPanel(it, { onPayCard(accountId) }) }
+                        if (a.account.type == AccountType.CREDIT_CARD && a.account.statementDay == null) TextButton(onClick = { onEdit(accountId) }, modifier = Modifier.testTag("card_set_days")) { Text("📅  " + stringResource(R.string.card_set_days)) }
+                        TextButton(onClick = { onCorrect(accountId) }, modifier = Modifier.testTag("account_correct")) { Text("⚖️  " + stringResource(R.string.balance_correct)) }
                     }
                 }
             }

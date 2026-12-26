@@ -49,6 +49,7 @@ class BackgroundTasks @Inject constructor(
     private val lending: com.androidwalesir.accuratemoneytracker.data.repo.LendRepository,
     private val habits: com.androidwalesir.accuratemoneytracker.data.repo.HabitRepository,
     private val detections: com.androidwalesir.accuratemoneytracker.detection.DetectionRepository,
+    private val accounts: com.androidwalesir.accuratemoneytracker.data.repo.AccountRepository,
     private val clock: Clock,
 ) {
     /** A context in the app's chosen language (AppCompat per-app locales don't reach workers on API 29–32). */
@@ -69,8 +70,28 @@ class BackgroundTasks @Inject constructor(
         if (p.reportSummaryEnabled) sendSummaries(p, base)
         lending.syncAll()
         remindLoans(p)
+        remindCards(p)
         detections.cleanUp()
         com.androidwalesir.accuratemoneytracker.widget.Widgets.draw(app)
+    }
+
+    /** A card's bill three days before it's due, on the day, and once when it's late. */
+    suspend fun remindCards(p: UserPrefs) {
+        val today = LocalDate.now(clock)
+        val due = Notices.cards(accounts.observeCardBills().first().values, today)
+        val sent = prefs.sentCardReminders()
+        val ctx = localized()
+        val f = formatter(ctx, p)
+        val locale = formattingLocale(ctx.resources.configuration.locales[0] ?: Locale.getDefault(), p.region)
+        for (n in due.filter { it.key !in sent }) {
+            val b = n.bill
+            val days = b.daysLeft(today)?.toInt() ?: continue
+            val title = when { days > 0 -> ctx.resources.getQuantityString(R.plurals.card_notice_in, days, days); days == 0 -> ctx.getString(R.string.card_notice_today); else -> ctx.getString(R.string.card_notice_late) }
+            val text = ctx.getString(R.string.card_notice_text, b.account.name, f.format(Money(b.leftMinor, CurrencyCode(b.account.currency))), com.androidwalesir.accuratemoneytracker.ui.feature.accounts.dayAndMonth(b.due ?: continue, locale))
+            val id = Notifications.cardId(b.account.id)
+            Notifications.post(ctx, id, Notifications.CH_BILLS, title, text, Notifications.openApp(ctx, AppActivity.ACTION_PAY_CARD, id) { putExtra(AppActivity.EXTRA_ACCOUNT_ID, b.account.id) })
+        }
+        prefs.setSentCardReminders(due.map { it.key }.toSet())
     }
 
     /** One reminder per person when something of theirs comes due, and again every few days while it's open (the user's choice). */

@@ -1308,7 +1308,7 @@
         <item>Doing so anyway is copyright infringement. Copies will be reported and taken down.</item>
         <item>Only trust downloads from github.com/harshal20m. A copy from elsewhere may have been changed to steal data.</item>
         <item>The app comes as it is, without any warranty. Check important figures yourself: it is no financial advice.</item>
-        <item>Parts by others keep their own licences: AndroidX, Jetpack Compose, Kotlin, Hilt, Vico, PdfBox-Android and LiteRT-LM (Apache 2.0), Bouncy Castle (MIT), and the Qwen models (Apache 2.0, Alibaba Cloud).</item>
+        <item>Parts by others keep their own licences: AndroidX, Jetpack Compose, Kotlin, Hilt, Vico, PdfBox-Android, Lottie and LiteRT-LM (Apache 2.0), the animated emojis by Google (Noto, CC BY 4.0), the font Baloo 2 (Ek Type, OFL 1.1), Bouncy Castle (MIT), and the Qwen models (Apache 2.0, Alibaba Cloud).</item>
     </string-array>
     <string name="chat_new">New chat</string>
     <string name="chat_copy">Copy</string>
@@ -1755,4 +1755,84 @@
     <string name="set_find_about">version update privacy policy licence license developer app info</string>
     <plurals name="set_found"><item quantity="one">%d found</item><item quantity="other">%d found</item></plurals>
     <plurals name="set_tip_backup_old"><item quantity="one">Your last backup is %d week old</item><item quantity="other">Your last backup is %d weeks old</item></plurals>
+    <string name="year_title">Your %1$s in money</string>
+    <string name="year_offer">Your year as a short film. Tap to watch.</string>
+    <string name="year_hide">Hide</string>
+    <string name="year_watch">Watch the story</string>
+    <string name="year_so_far">The story so far</string>
+    <string name="year_too_little">Too few entries for a story yet</string>
+    <string name="year_next">Next page</string>
+    <string name="year_above">Your</string>
+    <string name="year_below">in money</string>
+    <string name="year_one_story">1 story</string>
+    <string name="year_spent">This year you spent</string>
+    <string name="year_dearest">your most expensive month</string>
+    <string name="year_where_a">Where did</string>
+    <string name="year_where_b">it all go?</string>
+    <string name="year_went_to">Most of it went to</string>
+    <string name="year_in_the_year">%1$s in the year</string>
+    <string name="year_biggest_day">Your biggest day</string>
+    <string name="year_one_day">in one day. Mostly %1$s!</string>
+    <string name="year_shop">The shop you love most</string>
+    <string name="year_shop_joke">They know your name by now!</string>
+    <string name="year_kept">You kept</string>
+    <string name="year_kept_share">%1$s of what you earned</string>
+    <string name="year_kept_of_mine">%1$s of my income</string>
+    <string name="year_best_month">Best month: %1$s</string>
+    <string name="year_best_hint">%1$s stayed with you</string>
+    <string name="year_best">Best month</string>
+    <string name="year_my">My</string>
+    <string name="year_top_category">Top category</string>
+    <string name="year_top_shop">Favourite shop</string>
+    <string name="year_show_amounts">Show amounts</string>
+    <string name="year_show_shop">Show shop</string>
+    <string name="year_share">Share picture</string>
+    <plurals name="year_entries"><item quantity="one">%d entry</item><item quantity="other">%d entries</item></plurals>
+    <plurals name="year_months"><item quantity="one">%d month</item><item quantity="other">%d months</item></plurals>
+    <plurals name="year_visits"><item quantity="one">visit</item><item quantity="other">visits</item></plurals>
+    <plurals name="year_left_out"><item quantity="one">%d entry in another currency isn\'t counted</item><item quantity="other">%d entries in other currencies aren\'t counted</item></plurals>
+    <string name="year_close">Close</string>
+    <string name="year_card_day">Biggest day</string>
+    <string name="year_card_kept">Kept</string>
+
+    <!-- Card bills and correcting a balance -->
+    <string name="card_bill_of">Bill of %1$s</string>
+    <string name="card_bill_paid">Bill of %1$s is paid</string>
+    <string name="card_bill_partly">%1$s of %2$s paid</string>
+    <string name="card_bill_due">Due on %1$s</string>
+    <string name="card_bill_late">Was due on %1$s</string>
+    <string name="card_bill_next">%1$s spent since then comes on the next bill</string>
+    <string name="card_pay">Pay bill</string>
+    <string name="card_pay_title">Pay %1$s</string>
+    <string name="card_pay_hint">Notes a payment you made in your bank app. No money moves from here.</string>
+    <string name="card_pay_bill">The bill</string>
+    <string name="card_pay_all">All</string>
+    <string name="card_pay_other">Other</string>
+    <string name="card_pay_from">Paid from</string>
+    <string name="card_pay_note">It doesn\'t count as spending again: what you bought with the card already did.</string>
+    <string name="card_pay_save">Save payment</string>
+    <string name="card_pay_saved">Payment saved</string>
+    <string name="card_pay_no_account">First add the account you pay from (in %1$s).</string>
+    <string name="card_set_days">Set the bill date to see your bills here</string>
+    <string name="card_notice_today">Card bill due today</string>
+    <string name="card_notice_late">Card bill is late</string>
+    <string name="card_notice_text">%1$s: %2$s, due on %3$s. Tap when you\'ve paid it.</string>
+    <string name="balance_correct">Correct balance</string>
+    <string name="balance_title">Correct %1$s</string>
+    <string name="balance_ask">What does your bank show now?</string>
+    <string name="balance_ask_cash">How much cash do you have now?</string>
+    <string name="balance_ask_card">How much do you owe on the card now?</string>
+    <string name="balance_in_app">In the app</string>
+    <string name="balance_diff">Difference</string>
+    <string name="balance_only">Only correct the balance</string>
+    <string name="balance_only_hint">Your spending stays as it is</string>
+    <string name="balance_expense">Add it as an expense</string>
+    <string name="balance_income">Add it as income</string>
+    <string name="balance_add_hint">%1$s today, for something you forgot</string>
+    <string name="balance_add_hint_plain">For something you forgot</string>
+    <string name="balance_same">The app shows the same. Nothing to correct.</string>
+    <string name="balance_done">Balance corrected</string>
+    <string name="balance_note">Balance correction</string>
+    <plurals name="card_bill_in"><item quantity="one">in %d day</item><item quantity="other">in %d days</item></plurals>
+    <plurals name="card_notice_in"><item quantity="one">Card bill due in %d day</item><item quantity="other">Card bill due in %d days</item></plurals>
 </resources>

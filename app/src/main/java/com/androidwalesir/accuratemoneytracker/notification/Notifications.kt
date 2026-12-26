@@ -31,6 +31,7 @@ object Notifications {
     fun ruleId(ruleId: Long) = 20_000 + ruleId.toInt()
     const val SUMMARY_ID = 30_000
     fun loanId(loanId: Long) = 40_000 + loanId.toInt()
+    fun cardId(accountId: Long) = 45_000 + accountId.toInt()
     const val HABIT_NUDGE_ID = 50_000
     const val DAILY_REMINDER_ID = 51_000
     fun detectionId(id: Long) = 60_000 + id.toInt()

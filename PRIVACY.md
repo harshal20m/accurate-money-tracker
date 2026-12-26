@@ -1,6 +1,6 @@
 # Privacy
 
-Last changed: 20 December 2026. Applies to Accurate Money Tracker by Harshal Mali.
+Last changed: 26 December 2026. Applies to Accurate Money Tracker by Harshal Mali.
 
 **In short: your entries stay on your phone.** There is no account, no advertising, no tracking or analytics, and no
 server of ours. The developer never sees your data.
@@ -15,6 +15,9 @@ If the app crashes, it saves a short report in its private storage: the app's ve
 version, and where in the app's code it broke. Error messages are left out, so none of your entries are in it. On the
 next start the app asks whether to send it; if you say yes, Android's share sheet opens and you choose how and to
 whom. Nothing is sent by itself.
+
+The picture at the end of *Your year in money* leaves the app only when you tap Share and choose an app. It says no
+amounts and no shop unless you tick them.
 
 ## When the app goes online
 

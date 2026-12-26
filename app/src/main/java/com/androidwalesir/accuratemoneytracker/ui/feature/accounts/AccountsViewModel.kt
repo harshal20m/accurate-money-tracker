@@ -44,6 +44,7 @@ data class AccountsUiState(
     val netWorthConverted: Money? = null,
     val fxDate: java.time.LocalDate? = null,
     val showArchived: Boolean = false,
+    val bills: Map<Long, com.androidwalesir.accuratemoneytracker.domain.CardBill> = emptyMap(),
 )
 
 @HiltViewModel
@@ -59,7 +60,8 @@ class AccountsViewModel @Inject constructor(
         prefs.prefs,
         showArchived,
         fx.latest,
-    ) { list, p, archived, rates ->
+        repo.observeCardBills(),
+    ) { list, p, archived, rates, bills ->
         val base = p.baseCurrency
         val active = list.filterNot { it.account.isArchived }
         val byCurrency = active.groupBy { it.account.currency }
@@ -74,6 +76,7 @@ class AccountsViewModel @Inject constructor(
             netWorthBase = base?.let { b -> byCurrency.firstOrNull { it.currency == b } ?: Money.zero(b) },
             otherCurrencyTotals = byCurrency.filter { it.currency != base }.sortedBy { it.currency.code },
             showArchived = archived,
+            bills = bills,
             otherConverted = converted,
             netWorthConverted = if (baseTotal != null && others.isNotEmpty() && converted.all { it != null })
                 converted.fold(baseTotal) { acc, m -> acc + m!! } else null,

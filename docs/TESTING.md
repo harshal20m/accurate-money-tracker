@@ -19,7 +19,7 @@ go; load_sample; go              # made-up accounts, entries and loans (tools/sa
 tapid fab_ai; ask_ai "lent 500 to Raj"; texts; shot lent      # build/device/lent.png
 stop_emulator
 ```
-`python tools/sample/many-entries.py` makes a database with 5000 more entries. Test tags are listed in `CLAUDE.md`.
+`python tools/sample/many-entries.py` makes a database with 5000 more entries. `one-year.py` makes a whole 2026 (the year story), `card.py` after it a credit card with a bill. Test tags are listed in `CLAUDE.md`.
 
 What cost time before:
 - Start the emulator as its own background task: a script with a time limit takes it down when it ends.

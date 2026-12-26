@@ -1546,4 +1546,84 @@
     <string name="set_find_about">आवृत्ती अपडेट गोपनीयता परवाना माहिती</string>
     <plurals name="set_found"><item quantity="one">%d सापडले</item><item quantity="other">%d सापडले</item></plurals>
     <plurals name="set_tip_backup_old"><item quantity="one">तुमचा मागील बॅकअप %d आठवडा जुना आहे</item><item quantity="other">तुमचा मागील बॅकअप %d आठवडे जुना आहे</item></plurals>
+    <string name="year_title">पैशांत तुमचे %1$s</string>
+    <string name="year_offer">तुमचे वर्ष, एका छोट्या फिल्ममध्ये. पाहण्यासाठी टॅप करा.</string>
+    <string name="year_hide">लपवा</string>
+    <string name="year_watch">गोष्ट पहा</string>
+    <string name="year_so_far">आतापर्यंतची गोष्ट</string>
+    <string name="year_too_little">गोष्टीसाठी अजून खूप कमी नोंदी आहेत</string>
+    <string name="year_next">पुढचे पान</string>
+    <string name="year_above">तुमचे</string>
+    <string name="year_below">पैशांत</string>
+    <string name="year_one_story">1 गोष्ट</string>
+    <string name="year_spent">या वर्षी तुम्ही खर्च केले</string>
+    <string name="year_dearest">तुमचा सर्वात महागडा महिना</string>
+    <string name="year_where_a">सगळे पैसे</string>
+    <string name="year_where_b">कुठे गेले?</string>
+    <string name="year_went_to">सर्वाधिक इथे गेले</string>
+    <string name="year_in_the_year">वर्षभरात %1$s</string>
+    <string name="year_biggest_day">तुमचा सर्वात मोठा दिवस</string>
+    <string name="year_one_day">एकाच दिवसात. जास्त करून %1$s!</string>
+    <string name="year_shop">तुमचे सर्वात आवडते दुकान</string>
+    <string name="year_shop_joke">आता तर त्यांना तुमचे नावही माहीत असेल!</string>
+    <string name="year_kept">तुम्ही वाचवले</string>
+    <string name="year_kept_share">तुमच्या कमाईचे %1$s</string>
+    <string name="year_kept_of_mine">माझ्या कमाईचे %1$s</string>
+    <string name="year_best_month">सर्वात चांगला महिना: %1$s</string>
+    <string name="year_best_hint">%1$s तुमच्याकडे राहिले</string>
+    <string name="year_best">सर्वात चांगला महिना</string>
+    <string name="year_my">माझे</string>
+    <string name="year_top_category">सर्वात वर</string>
+    <string name="year_top_shop">आवडते दुकान</string>
+    <string name="year_show_amounts">रक्कम दाखवा</string>
+    <string name="year_show_shop">दुकान दाखवा</string>
+    <string name="year_share">चित्र शेअर करा</string>
+    <plurals name="year_entries"><item quantity="one">%d नोंद</item><item quantity="other">%d नोंदी</item></plurals>
+    <plurals name="year_months"><item quantity="one">%d महिना</item><item quantity="other">%d महिने</item></plurals>
+    <plurals name="year_visits"><item quantity="one">भेट</item><item quantity="other">भेटी</item></plurals>
+    <plurals name="year_left_out"><item quantity="one">दुसऱ्या चलनातील %d नोंद मोजलेली नाही</item><item quantity="other">इतर चलनांतील %d नोंदी मोजलेल्या नाहीत</item></plurals>
+    <string name="year_close">बंद करा</string>
+    <string name="year_card_day">सर्वात मोठा दिवस</string>
+    <string name="year_card_kept">बचत</string>
+
+    <!-- Card bills and correcting a balance -->
+    <string name="card_bill_of">%1$s चे बिल</string>
+    <string name="card_bill_paid">%1$s चे बिल भरले</string>
+    <string name="card_bill_partly">%2$s पैकी %1$s भरले</string>
+    <string name="card_bill_due">%1$s पर्यंत भरा</string>
+    <string name="card_bill_late">%1$s ला भरायचे होते</string>
+    <string name="card_bill_next">त्यानंतरचे %1$s पुढच्या बिलात येतील</string>
+    <string name="card_pay">बिल भरा</string>
+    <string name="card_pay_title">%1$s चे बिल भरा</string>
+    <string name="card_pay_hint">बँक ॲपमध्ये केलेले पेमेंट इथे नोंदवले जाते. इथून पैसे जात नाहीत.</string>
+    <string name="card_pay_bill">बिल</string>
+    <string name="card_pay_all">सगळे</string>
+    <string name="card_pay_other">दुसरी रक्कम</string>
+    <string name="card_pay_from">कोणत्या खात्यातून</string>
+    <string name="card_pay_note">हा पुन्हा खर्च धरला जात नाही: कार्डने केलेली खरेदी आधीच धरली आहे.</string>
+    <string name="card_pay_save">पेमेंट सेव्ह करा</string>
+    <string name="card_pay_saved">पेमेंट सेव्ह झाले</string>
+    <string name="card_pay_no_account">आधी ज्या खात्यातून बिल भरता ते खाते जोडा (%1$s मध्ये).</string>
+    <string name="card_set_days">बिल इथे पाहण्यासाठी बिलाची तारीख निवडा</string>
+    <string name="card_notice_today">कार्डचे बिल आज भरायचे आहे</string>
+    <string name="card_notice_late">कार्डचे बिल भरायची तारीख उलटली</string>
+    <string name="card_notice_text">%1$s: %2$s, %3$s पर्यंत. भरले असेल तर टॅप करा.</string>
+    <string name="balance_correct">शिल्लक दुरुस्त करा</string>
+    <string name="balance_title">%1$s दुरुस्त करा</string>
+    <string name="balance_ask">तुमची बँक आता किती दाखवते?</string>
+    <string name="balance_ask_cash">तुमच्याकडे आता किती रोख आहे?</string>
+    <string name="balance_ask_card">कार्डवर आता किती बाकी आहे?</string>
+    <string name="balance_in_app">ॲपमध्ये</string>
+    <string name="balance_diff">फरक</string>
+    <string name="balance_only">फक्त शिल्लक दुरुस्त करा</string>
+    <string name="balance_only_hint">तुमचा खर्च तसाच राहील</string>
+    <string name="balance_expense">हे खर्चात जोडा</string>
+    <string name="balance_income">हे उत्पन्नात जोडा</string>
+    <string name="balance_add_hint">आज %1$s, जे लिहायचे राहिले होते</string>
+    <string name="balance_add_hint_plain">जे लिहायचे राहिले होते</string>
+    <string name="balance_same">ॲपमध्येही हेच आहे. दुरुस्त करायला काही नाही.</string>
+    <string name="balance_done">शिल्लक दुरुस्त झाली</string>
+    <string name="balance_note">शिल्लक दुरुस्ती</string>
+    <plurals name="card_bill_in"><item quantity="one">%d दिवसात</item><item quantity="other">%d दिवसांत</item></plurals>
+    <plurals name="card_notice_in"><item quantity="one">कार्डचे बिल %d दिवसात भरायचे आहे</item><item quantity="other">कार्डचे बिल %d दिवसांत भरायचे आहे</item></plurals>
 </resources>

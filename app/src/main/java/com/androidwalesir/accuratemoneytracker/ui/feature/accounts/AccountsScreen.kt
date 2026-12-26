@@ -47,7 +47,7 @@ import com.androidwalesir.accuratemoneytracker.ui.theme.expenseColor
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun AccountsScreen(onOpen: (Long) -> Unit, onAdd: () -> Unit, selectedId: Long = 0, vm: AccountsViewModel = hiltViewModel()) {
+fun AccountsScreen(onOpen: (Long) -> Unit, onAdd: () -> Unit, onPayCard: (Long) -> Unit, selectedId: Long = 0, vm: AccountsViewModel = hiltViewModel()) {
     val s by vm.state.collectAsStateWithLifecycle()
     Scaffold(
         topBar = { TopAppBar(title = { Text(stringResource(R.string.nav_accounts)) }) },
@@ -86,12 +86,15 @@ fun AccountsScreen(onOpen: (Long) -> Unit, onAdd: () -> Unit, selectedId: Long =
                 }
             }
             val (archived, active) = s.accounts.partition { it.account.isArchived }
-            active.groupBy { it.account.type }.toSortedMap().forEach { (type, list) ->
+            // Cards come first while there is a bill to pay.
+            val due = s.bills.values.any { it.leftMinor > 0 }
+            active.groupBy { it.account.type }.toSortedMap(compareBy({ !(due && it == AccountType.CREDIT_CARD) }, { it })).forEach { (type, list) ->
                 item(key = "g$type") {
                     GroupCard(Modifier.animateItem(), title = stringResource(type.labelRes())) {
                         list.forEachIndexed { i, a ->
                             if (i > 0) GroupDivider()
                             AccountRow(a, a.account.id == selectedId, onOpen)
+                            s.bills[a.account.id]?.let { CardBillPanel(it, { onPayCard(a.account.id) }, Modifier.padding(start = 12.dp, end = 12.dp, bottom = 12.dp)) }
                         }
                     }
                 }

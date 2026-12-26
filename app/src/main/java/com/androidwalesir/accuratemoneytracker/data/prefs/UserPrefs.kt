@@ -84,6 +84,8 @@ data class UserPrefs(
     val categorySwipeSeen: Boolean = false,
     /** The user has swiped the calendar to another month, so the hint can go. */
     val monthSwipeSeen: Boolean = false,
+    /** The last year whose story ("Your year in money") was watched or put away. */
+    val yearSeen: Int = 0,
     /** Opt-in: fetch ECB reference rates (only for showing converted values and suggesting rates). */
     val fxOnlineEnabled: Boolean = false,
     /** Weekly and monthly summary notifications. */
@@ -192,6 +194,7 @@ class UserPrefsRepository @Inject constructor(private val store: DataStore<Prefe
             tourDone = p[TOUR_DONE] ?: false,
             categorySwipeSeen = p[CATEGORY_SWIPE_SEEN] ?: false,
             monthSwipeSeen = p[MONTH_SWIPE_SEEN] ?: false,
+            yearSeen = p[YEAR_SEEN] ?: 0,
             tipsHidden = p[TIPS_HIDDEN] ?: emptySet(),
             fxOnlineEnabled = p[FX_ONLINE] ?: false,
             reportSummaryEnabled = p[REPORT_SUMMARY] ?: false,
@@ -306,6 +309,7 @@ class UserPrefsRepository @Inject constructor(private val store: DataStore<Prefe
         it[UPDATE_VERSION] = r.version; it[UPDATE_URL] = r.url; it[UPDATE_NOTES] = r.notes.joinToString("\n")
     }
     suspend fun hideTip(tip: SettingsTips.Tip) = store.edit { it[TIPS_HIDDEN] = SettingsTips.hide(tip, it[TIPS_HIDDEN] ?: emptySet(), System.currentTimeMillis()) }
+    suspend fun setYearSeen(year: Int) = store.edit { it[YEAR_SEEN] = maxOf(year, it[YEAR_SEEN] ?: 0) }
     suspend fun setMonthSwipeSeen() = store.edit { it[MONTH_SWIPE_SEEN] = true }
     suspend fun setCategorySwipeSeen() = store.edit { it[CATEGORY_SWIPE_SEEN] = true }
 
@@ -350,6 +354,10 @@ class UserPrefsRepository @Inject constructor(private val store: DataStore<Prefe
     /** Loan reminder keys ("loanId:dueDate") already notified. */
     suspend fun sentLoanReminders(): Set<String> = store.data.first()[LOAN_REMINDERS_SENT].orEmpty()
     suspend fun setSentLoanReminders(keys: Set<String>) = store.edit { it[LOAN_REMINDERS_SENT] = keys }
+
+    /** Card bills already notified about ([com.androidwalesir.accuratemoneytracker.domain.CardBills.key]). */
+    suspend fun sentCardReminders(): Set<String> = store.data.first()[CARD_REMINDERS_SENT].orEmpty()
+    suspend fun setSentCardReminders(keys: Set<String>) = store.edit { it[CARD_REMINDERS_SENT] = keys }
 
     /** Budget alert keys ("budgetId:periodStart:threshold") already notified, so each fires once per period. */
     suspend fun sentBudgetAlerts(): Set<String> = store.data.first()[BUDGET_ALERTS_SENT].orEmpty()
@@ -421,6 +429,7 @@ class UserPrefsRepository @Inject constructor(private val store: DataStore<Prefe
         private val UPDATE_CHECKED = longPreferencesKey("update_checked")
         private val TOUR_DONE = booleanPreferencesKey("tour_done")
         private val TIPS_HIDDEN = stringSetPreferencesKey("settings_tips_hidden")
+        private val YEAR_SEEN = intPreferencesKey("year_seen")
         private val MONTH_SWIPE_SEEN = booleanPreferencesKey("month_swipe_seen")
         private val CATEGORY_SWIPE_SEEN = booleanPreferencesKey("category_swipe_seen")
         private val REMINDER = booleanPreferencesKey("daily_reminder")
@@ -437,6 +446,7 @@ class UserPrefsRepository @Inject constructor(private val store: DataStore<Prefe
         private val HIDE_AMOUNTS = booleanPreferencesKey("hide_amounts")
         private val SECURE_SCREEN = booleanPreferencesKey("secure_screen")
         private val LAST_BACKUP = longPreferencesKey("last_backup_at")
+        private val CARD_REMINDERS_SENT = stringSetPreferencesKey("card_reminders_sent")
         private val LOAN_REMINDERS_SENT = stringSetPreferencesKey("loan_reminders_sent")
     }
 }

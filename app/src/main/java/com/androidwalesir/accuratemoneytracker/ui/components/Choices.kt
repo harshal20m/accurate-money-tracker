@@ -112,7 +112,7 @@ private fun ChoiceFrame(title: String, emoji: String?, hint: String?, onDismiss:
 
 /** One choice as a card; the chosen one is filled and has a tick. */
 @Composable
-private fun ChoiceCard(
+internal fun ChoiceCard(
     text: String, selected: Boolean, modifier: Modifier = Modifier, badge: String? = null, note: String? = null, checkbox: Boolean = false, onClick: () -> Unit,
 ) {
     val scheme = MaterialTheme.colorScheme

@@ -105,6 +105,8 @@ import com.androidwalesir.accuratemoneytracker.ui.components.LocalSnackbar
 import com.androidwalesir.accuratemoneytracker.ui.feature.accounts.AccountDetailScreen
 import com.androidwalesir.accuratemoneytracker.ui.feature.accounts.AccountDetailViewModel
 import com.androidwalesir.accuratemoneytracker.ui.feature.accounts.AccountEditScreen
+import com.androidwalesir.accuratemoneytracker.ui.feature.accounts.AccountSheets
+import com.androidwalesir.accuratemoneytracker.ui.feature.accounts.AccountSheetsViewModel
 import com.androidwalesir.accuratemoneytracker.ui.feature.accounts.AccountsScreen
 import com.androidwalesir.accuratemoneytracker.ui.feature.addtx.AddRequest
 import com.androidwalesir.accuratemoneytracker.ui.feature.addtx.AddTransactionSheet
@@ -147,7 +149,7 @@ private val moreRoutes = listOf(
 private fun topLevels(withProjects: Boolean) = listOfNotNull(
     TopLevel(CalendarRoute, CalendarRoute::class, R.string.nav_calendar, listOf(SearchRoute::class)) { rememberVectorPainter(Icons.Filled.DateRange) },
     TopLevel(AccountsRoute, AccountsRoute::class, R.string.nav_accounts, listOf(AccountDetailRoute::class, AccountEditRoute::class)) { painterResource(R.drawable.ic_wallet) },
-    TopLevel(InsightsRoute, InsightsRoute::class, R.string.nav_insights, listOf(BudgetEditRoute::class)) { painterResource(R.drawable.ic_insights) },
+    TopLevel(InsightsRoute, InsightsRoute::class, R.string.nav_insights, listOf(BudgetEditRoute::class, YearRoute::class)) { painterResource(R.drawable.ic_insights) },
     if (withProjects) TopLevel(ProjectsRoute, ProjectsRoute::class, R.string.nav_projects, projectRoutes) { rememberVectorPainter(Icons.Filled.Place) } else null,
     TopLevel(MoreRoute, MoreRoute::class, R.string.nav_more, moreRoutes + if (withProjects) emptyList() else projectRoutes) { rememberVectorPainter(Icons.Filled.Menu) },
 )
@@ -163,6 +165,7 @@ fun MainScaffold(prefs: UserPrefs, launch: LaunchEvent? = null) {
     val entry by nav.currentBackStackEntryAsState()
     val dest = entry?.destination
     val addVm: AddTxViewModel = hiltViewModel()
+    val accountVm: AccountSheetsViewModel = hiltViewModel()
     val snackbar = remember { SnackbarHostState() }
     val wide = currentWindowAdaptiveInfo().windowSizeClass.isWidthAtLeastBreakpoint(WindowSizeClass.WIDTH_DP_EXPANDED_LOWER_BOUND)
 
@@ -203,6 +206,7 @@ fun MainScaffold(prefs: UserPrefs, launch: LaunchEvent? = null) {
             }
             AppActivity.ACTION_OPEN_LENDING -> { goTop(MoreRoute); nav.navigate(LendingRoute) }
             AppActivity.ACTION_OPEN_HABITS -> { goTop(MoreRoute); nav.navigate(HabitsRoute) }
+            AppActivity.ACTION_PAY_CARD -> { goTop(AccountsRoute); accountVm.openPay(e.accountId) }
             AppActivity.ACTION_OPEN_GOALS -> { goTop(MoreRoute); nav.navigate(GoalsRoute) { launchSingleTop = true } }
             AppActivity.ACTION_OPEN_RECURRING -> { goTop(MoreRoute); nav.navigate(RecurringRoute) { launchSingleTop = true } }
             AppActivity.ACTION_OPEN_UPDATE -> { goTop(MoreRoute); nav.navigate(SettingsRoute) { launchSingleTop = true } }
@@ -310,6 +314,7 @@ fun MainScaffold(prefs: UserPrefs, launch: LaunchEvent? = null) {
                             onOpenCategories = { goTop(MoreRoute); nav.navigate(CategoriesRoute) },
                             onOpenSearch = { nav.navigate(SearchRoute) },
                             onOpenBudget = { nav.navigate(BudgetEditRoute()) },
+                            onOpenYear = { insightsTab = InsightsTab.REPORTS; goTop(InsightsRoute); nav.navigate(YearRoute(it)) { launchSingleTop = true } },
                             onOpenDetection = { goTop(MoreRoute); nav.navigate(DetectionSettingsRoute) },
                             onOpenAi = { goTop(MoreRoute); nav.navigate(AiSettingsRoute) },
                             reviewCount = reviewCount,
@@ -319,6 +324,7 @@ fun MainScaffold(prefs: UserPrefs, launch: LaunchEvent? = null) {
                                 when (n) {
                                     is Notice.Loan -> { goTop(MoreRoute); nav.navigate(LendingRoute) }
                                     is Notice.Bill -> addVm.open(AddRequest(ruleId = n.rule.id, date = minOf(n.date, java.time.LocalDate.now())))
+                                    is Notice.Card -> accountVm.openPay(n.bill.account.id)
                                     is Notice.Budget -> { insightsTab = InsightsTab.BUDGETS; goTop(InsightsRoute) }
                                     is Notice.Review -> { goTop(MoreRoute); nav.navigate(ReviewRoute) }
                                     is Notice.Habits -> { goTop(MoreRoute); nav.navigate(HabitsRoute) }
@@ -333,7 +339,7 @@ fun MainScaffold(prefs: UserPrefs, launch: LaunchEvent? = null) {
                         if (wide) {
                             Row(Modifier.fillMaxSize()) {
                                 Box(Modifier.weight(1f)) {
-                                    AccountsScreen(onOpen = { selected = it }, onAdd = { nav.navigate(AccountEditRoute()) }, selectedId = selected)
+                                    AccountsScreen(onOpen = { selected = it }, onAdd = { nav.navigate(AccountEditRoute()) }, onPayCard = accountVm::openPay, selectedId = selected)
                                 }
                                 VerticalDivider()
                                 Box(Modifier.weight(1.3f).fillMaxHeight()) {
@@ -347,6 +353,8 @@ fun MainScaffold(prefs: UserPrefs, launch: LaunchEvent? = null) {
                                             onOpenTx = openTx,
                                             onDuplicateTx = duplicateTx,
                                             onDeleteTx = deleteTx,
+                                            onPayCard = accountVm::openPay,
+                                            onCorrect = accountVm::openCorrect,
                                         )
                                     } else {
                                         EmptyState("🏦", stringResource(R.string.account_select_hint), Modifier.align(Alignment.Center))
@@ -354,7 +362,7 @@ fun MainScaffold(prefs: UserPrefs, launch: LaunchEvent? = null) {
                                 }
                             }
                         } else {
-                            AccountsScreen(onOpen = { nav.navigate(AccountDetailRoute(it)) }, onAdd = { nav.navigate(AccountEditRoute()) })
+                            AccountsScreen(onOpen = { nav.navigate(AccountDetailRoute(it)) }, onAdd = { nav.navigate(AccountEditRoute()) }, onPayCard = accountVm::openPay)
                         }
                     }
                     composable<AccountDetailRoute> { e ->
@@ -368,6 +376,8 @@ fun MainScaffold(prefs: UserPrefs, launch: LaunchEvent? = null) {
                             onOpenTx = openTx,
                             onDuplicateTx = duplicateTx,
                             onDeleteTx = deleteTx,
+                            onPayCard = accountVm::openPay,
+                            onCorrect = accountVm::openCorrect,
                         )
                     }
                     composable<AccountEditRoute> { AccountEditScreen(onBack = { back() }) }
@@ -377,8 +387,10 @@ fun MainScaffold(prefs: UserPrefs, launch: LaunchEvent? = null) {
                             onTab = { insightsTab = it },
                             onEditBudget = { id -> requestNotifications(); nav.navigate(BudgetEditRoute(id)) },
                             onRequestNotifications = requestNotifications,
+                            onOpenYear = { nav.navigate(YearRoute(it)) { launchSingleTop = true } },
                         )
                     }
+                    composable<YearRoute> { com.androidwalesir.accuratemoneytracker.ui.feature.year.YearScreen(onBack = { back() }) }
                     composable<BudgetEditRoute> { BudgetEditScreen(onBack = { back() }) }
                     composable<RecurringRoute> {
                         RecurringListScreen(onBack = { back() }, onEdit = { id -> requestNotifications(); nav.navigate(RecurringEditRoute(id)) })
@@ -518,6 +530,7 @@ fun MainScaffold(prefs: UserPrefs, launch: LaunchEvent? = null) {
             }
         }
         AddTransactionSheet(addVm)
+        AccountSheets(accountVm)
     }
 }
 

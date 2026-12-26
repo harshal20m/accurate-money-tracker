@@ -37,8 +37,10 @@ and license it as part of this project, at no cost.
 ## Parts by others
 
 Libraries and AI models keep their own licences, which this page doesn't change: AndroidX, Jetpack Compose, Kotlin,
-Hilt, Vico, PdfBox-Android and LiteRT-LM (Apache 2.0), Bouncy Castle (MIT), and the Qwen models by Alibaba Cloud
-(Apache 2.0), which are downloaded separately.
+Hilt, Vico, PdfBox-Android, Lottie and LiteRT-LM (Apache 2.0), Bouncy Castle (MIT), the font Baloo 2 (Ek Type, SIL OFL
+1.1), and the Qwen models by Alibaba Cloud (Apache 2.0), which are downloaded separately. The moving emojis in
+`app/src/main/assets/emoji` are [Animated Noto Emoji](https://googlefonts.github.io/noto-emoji-animation/) by Google,
+unchanged, under [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/).
 
 ## Permission
 

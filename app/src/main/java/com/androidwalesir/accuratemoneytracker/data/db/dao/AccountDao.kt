@@ -6,6 +6,7 @@ import androidx.room.Query
 import androidx.room.Update
 import com.androidwalesir.accuratemoneytracker.data.db.entity.AccountEntity
 import com.androidwalesir.accuratemoneytracker.data.db.entity.AccountWithBalance
+import com.androidwalesir.accuratemoneytracker.domain.CardMove
 import kotlinx.coroutines.flow.Flow
 
 @Dao
@@ -49,6 +50,29 @@ interface AccountDao {
         """
     )
     suspend fun useCount(id: Long): Int
+
+    /** What came onto the cards with a statement day and what was paid with them, by day. */
+    @Query(
+        """
+        SELECT accountId, day, SUM(inMinor) AS inMinor, SUM(outMinor) AS outMinor FROM (
+          SELECT t.accountId AS accountId, t.localDate AS day,
+            CASE t.type WHEN 'INCOME' THEN t.amountMinor ELSE 0 END AS inMinor, CASE t.type WHEN 'INCOME' THEN 0 ELSE t.amountMinor END AS outMinor
+          FROM transactions t WHERE t.isDeleted = 0 AND t.localDate >= :fromDay
+          UNION ALL
+          SELECT t.toAccountId, t.localDate, COALESCE(t.toAmountMinor, t.amountMinor), 0
+          FROM transactions t WHERE t.isDeleted = 0 AND t.type = 'TRANSFER' AND t.toAccountId IS NOT NULL AND t.localDate >= :fromDay
+        ) WHERE accountId IN (SELECT id FROM accounts WHERE type = 'CREDIT_CARD' AND statementDay IS NOT NULL)
+        GROUP BY accountId, day
+        """
+    )
+    fun observeCardMoves(fromDay: Int): Flow<List<CardMove>>
+
+    /** The account the last payment to this card came from. */
+    @Query("SELECT accountId FROM transactions WHERE toAccountId = :cardId AND type = 'TRANSFER' AND isDeleted = 0 ORDER BY localDate DESC, id DESC LIMIT 1")
+    suspend fun lastPaidFrom(cardId: Long): Long?
+
+    @Query("UPDATE accounts SET openingBalanceMinor = openingBalanceMinor + :byMinor, updatedAt = :now WHERE id = :id")
+    suspend fun shiftOpening(id: Long, byMinor: Long, now: Long)
 
     @Insert
     suspend fun insert(account: AccountEntity): Long

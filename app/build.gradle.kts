@@ -144,6 +144,7 @@ dependencies {
     implementation(libs.vico.compose.m3)
     implementation(libs.glance.appwidget)
     implementation(libs.glance.material3)
+    implementation(libs.lottie)
     implementation(libs.androidx.biometric)
     implementation(libs.room.runtime)
     implementation(libs.room.ktx)

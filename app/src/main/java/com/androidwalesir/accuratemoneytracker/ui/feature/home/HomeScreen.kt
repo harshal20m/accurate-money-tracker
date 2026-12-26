@@ -132,6 +132,7 @@ fun HomeScreen(
     onOpenCategories: () -> Unit,
     onOpenSearch: () -> Unit,
     onOpenBudget: () -> Unit,
+    onOpenYear: (Int) -> Unit = {},
     onOpenDetection: () -> Unit = {},
     onOpenAi: () -> Unit = {},
     /** Detected transactions waiting in the review inbox. */
@@ -288,6 +289,7 @@ fun HomeScreen(
                         onDismiss = { vm.dismissChecklist() },
                     )
                 }
+                com.androidwalesir.accuratemoneytracker.ui.feature.year.YearOfferCard(onOpenYear)
                 AiDownloadCard()
                 WidgetsStuckCard()
                 if (reviewCount > 0) {

@@ -15,6 +15,8 @@ import kotlinx.serialization.Serializable
 @Serializable data class SettingsTopicRoute(val topic: String, val backUpNow: Boolean = false)
 @Serializable data class AccountDetailRoute(val id: Long)
 @Serializable data object SearchRoute
+/** "Your year in money", the story of one calendar year. */
+@Serializable data class YearRoute(val year: Int)
 @Serializable data class BudgetEditRoute(val id: Long = 0)
 @Serializable data object RecurringRoute
 @Serializable data class RecurringEditRoute(val id: Long = 0)

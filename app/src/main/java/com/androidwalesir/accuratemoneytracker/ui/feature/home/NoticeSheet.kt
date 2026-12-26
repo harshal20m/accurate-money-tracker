@@ -54,6 +54,7 @@ import com.androidwalesir.accuratemoneytracker.core.money.Money
 import com.androidwalesir.accuratemoneytracker.data.db.dao.TransactionDao
 import com.androidwalesir.accuratemoneytracker.data.db.entity.CategoryEntity
 import com.androidwalesir.accuratemoneytracker.data.prefs.UserPrefsRepository
+import com.androidwalesir.accuratemoneytracker.data.repo.AccountRepository
 import com.androidwalesir.accuratemoneytracker.data.repo.BudgetRepository
 import com.androidwalesir.accuratemoneytracker.data.repo.CategoryRepository
 import com.androidwalesir.accuratemoneytracker.data.repo.HabitRepository
@@ -65,7 +66,9 @@ import com.androidwalesir.accuratemoneytracker.domain.Notice
 import com.androidwalesir.accuratemoneytracker.domain.Notices
 import com.androidwalesir.accuratemoneytracker.ui.LocalFormatting
 import com.androidwalesir.accuratemoneytracker.ui.components.AppCard
+import com.androidwalesir.accuratemoneytracker.ui.components.LocalToday
 import com.androidwalesir.accuratemoneytracker.ui.components.RowIcon
+import com.androidwalesir.accuratemoneytracker.ui.feature.accounts.dayAndMonth
 import com.androidwalesir.accuratemoneytracker.ui.components.ToastCenter
 import com.androidwalesir.accuratemoneytracker.ui.components.ToastHost
 import com.androidwalesir.accuratemoneytracker.ui.components.ToastKind
@@ -96,6 +99,7 @@ import kotlinx.coroutines.launch
 @HiltViewModel
 class NoticesViewModel @Inject constructor(
     lending: LendRepository,
+    accounts: AccountRepository,
     recurring: RecurringRepository,
     budgets: BudgetRepository,
     habits: HabitRepository,
@@ -112,8 +116,8 @@ class NoticesViewModel @Inject constructor(
     }.distinctUntilChanged()
 
     private val all = now.flatMapLatest { (today, evening) ->
-        val money = combine(lending.observeLoans(), recurring.observeAll(), tx.observeLastByRule(), prefs.noticeState) { loans, rules, paid, p ->
-            Notices.loans(loans, today, p.loanDays) + Notices.bills(rules, p.bills, paid.associate { it.id to it.day }, today)
+        val money = combine(lending.observeLoans(), recurring.observeAll(), tx.observeLastByRule(), prefs.noticeState, accounts.observeCardBills()) { loans, rules, paid, p, cards ->
+            Notices.cards(cards.values, today) + Notices.loans(loans, today, p.loanDays) + Notices.bills(rules, p.bills, paid.associate { it.id to it.day }, today)
         }
         combine(money, budgets.observeStatuses(), habits.observeProgress(), detections.observeOpenCount()) { m, b, h, review ->
             val due = if (evening) h.filter(HabitEvaluator::needsNudge).map { it.habit.name } else emptyList()
@@ -205,6 +209,14 @@ private fun NoticeCard(n: Notice, categories: Map<Long, CategoryEntity>, base: C
         is Notice.Bill -> {
             val name = n.rule.merchant ?: n.rule.note ?: stringResource(BackgroundTasks.kindLabel(n.rule.kind))
             Triple("🔁", name + " · " + f.format(Money(n.rule.amountMinor, CurrencyCode(n.rule.currency))), stringResource(if (n.urgent) R.string.notice_bill_late else R.string.notice_bill, dateLabel(n.date)))
+        }
+        is Notice.Card -> {
+            val b = n.bill
+            val days = b.daysLeft(LocalToday.current)?.toInt() ?: 0
+            Triple(
+                b.account.icon, if (days > 0) pluralStringResource(R.plurals.card_notice_in, days, days) else stringResource(if (days == 0) R.string.card_notice_today else R.string.card_notice_late),
+                stringResource(R.string.card_notice_text, b.account.name, f.format(Money(b.leftMinor, CurrencyCode(b.account.currency))), b.due?.let { dayAndMonth(it, LocalFormatting.current.locale) }.orEmpty()),
+            )
         }
         is Notice.Budget -> {
             val s = n.status
