@@ -109,7 +109,12 @@ class RepeatsAndForecastTest {
         assertEquals(60_000L * 30 + 64_900, f.lastMonthMinor)
     }
 
-    @Test fun todayCountsUntilSomethingWasBought() = assertEquals(14, forecast(steady.filter { it.localDate < DayKey.of(today) })!!.days)
+    @Test fun todayCountsUntilHalfOfAUsualDayWasSpent() {
+        val before = steady.filter { it.localDate < DayKey.of(today) }
+        assertEquals(14, forecast(before)!!.days)
+        assertEquals("a tea for one rupee", 14, forecast(before + row(today, 1, note = "Tea"))!!.days)
+        assertEquals(13, forecast(before + row(today, 300, note = "Lunch"))!!.days)
+    }
 
     @Test fun aNewPhoneSaysNothingAboutTomorrow() = assertEquals(60_000L, forecast(steady + row(d("2026-12-10"), 52_000, "Croma"))!!.perDayMinor)
 
@@ -125,7 +130,7 @@ class RepeatsAndForecastTest {
     @Test fun saysNothingWithTooLittle() {
         assertNull(forecast(emptyList()))
         assertNull(forecast(steady.filter { it.localDate >= 20261214 }))
-        assertNull("the month is over", Forecaster.of(steady + row(d("2026-12-31"), 90, note = "Tea"), emptyList(), emptySet(), emptySet(), d("2026-12-31"), december, november, "INR", 100))
+        assertNull("the month is over", Forecaster.of(steady + row(d("2026-12-31"), 400, note = "Dinner"), emptyList(), emptySet(), emptySet(), d("2026-12-31"), december, november, "INR", 100))
         assertNull("last month was only half written down", forecast(steady.filter { it.localDate >= 20261115 })!!.lastMonthMinor)
     }
 
@@ -151,13 +156,15 @@ class RepeatsAndForecastTest {
             }
             val real = rows.filter { it.localDate in december.startKey..december.endKey }.sumOf { it.amountMinor }
             for (on in listOf(d("2026-12-08"), d("2026-12-15"), d("2026-12-22"))) {
-                val f = assertNotNullAnd(forecast(rows.filter { it.localDate <= DayKey.of(on) }, on = on))
+                // Any time of the day: only some of today's entries are there yet.
+                val todays = rows.filter { it.localDate == DayKey.of(on) }.let { it.take(r.nextInt(0, it.size + 1)) }
+                val f = assertNotNullAnd(forecast(rows.filter { it.localDate < DayKey.of(on) } + todays, on = on))
                 errors += abs(f.totalMinor - real).toDouble() / real; n++
                 if (real in f.lowMinor..f.highMinor) inside++
             }
         }
         println("FORECAST mean error ${"%.1f".format(errors.average() * 100)}%, worst ${"%.0f".format(errors.max() * 100)}%, inside the range $inside of $n")
-        assertTrue("mean error ${errors.average()}", errors.average() < 0.09)
+        assertTrue("mean error ${errors.average()}", errors.average() < 0.1)
         assertTrue("inside $inside of $n", inside >= n * 7 / 10)
     }
 

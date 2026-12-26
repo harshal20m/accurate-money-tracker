@@ -20,7 +20,7 @@ data class Forecast(
     /** Spent up to each day from the first to today. */
     val soFar: List<Long>,
     val bills: List<Bill>,
-    /** Days still to come. Today is one of them until something everyday was entered. */
+    /** Days still to come. Today is one of them until about half of a usual day was spent. */
     val days: Int,
     val perDayMinor: Long,
     val lowMinor: Long,
@@ -71,8 +71,9 @@ object Forecaster {
         }
         val perDay = seen.sumOf { it.baseAmountMinor!! }.toDouble() / window
 
-        val begun = everyday.any { it.localDate == DayKey.of(today) }
-        val days = ChronoUnit.DAYS.between(today, range.endInclusive).toInt() + if (begun) 0 else 1
+        // One cup of tea doesn't make a day: today still counts until about half of the usual was spent.
+        val spentToday = everyday.filter { it.localDate == DayKey.of(today) }.sumOf { it.baseAmountMinor!! }
+        val days = ChronoUnit.DAYS.between(today, range.endInclusive).toInt() + if (spentToday * 2 >= perDay) 0 else 1
         val bills = bills(money, rules, reminded, repeats, today, range.endInclusive, base)
         if (days <= 0 && bills.isEmpty()) return null
 
