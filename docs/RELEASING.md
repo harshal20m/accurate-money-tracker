@@ -55,6 +55,7 @@ Give a build for the phone its own version number, even without a GitHub release
 ## History
 | Version | Date | GitHub | Main news |
 |---|---|---|---|
+| 0.2.15 | 2026-12-26 | yes, with the Play APK | Month forecast, subscriptions, asking a friend with a QR code, favourites, Quick Settings buttons |
 | 0.2.14 | 2026-12-26 | yes, with the Play APK | Your year in money, card bills, correcting a balance |
 | 0.2.13 | 2026-12-26 | yes, with the Play APK | Settings in nine topics, with search and suggestions |
 | 0.2.12 | 2026-12-25 | yes, with the Play APK | Five designs, 2x1 widgets, widgets on time at midnight, search |
